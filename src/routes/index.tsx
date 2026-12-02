@@ -1,15 +1,12 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { ProductHomePage } from '../components/home/ProductHomePage'
 import { supabase } from '../lib/supabase'
-import { createSeoHead, organizationJsonLd, softwareApplicationJsonLd } from '../lib/seo'
+import { createPublicSeoHead } from '../lib/public-seo-head'
+import { organizationJsonLd, softwareApplicationJsonLd } from '../lib/seo'
 
 export const Route = createFileRoute('/')({
   head: () =>
-    createSeoHead({
-      title: 'Plan runs, track outcomes, choose upgrades',
-      description:
-        'Plan Path of Exile strategies, keep party and character context aligned, track PoE1 stash outcomes, and turn build analysis into the next upgrade.',
-      path: '/',
+    createPublicSeoHead('/', {
       jsonLd: [organizationJsonLd, softwareApplicationJsonLd],
     }),
   beforeLoad: async () => {

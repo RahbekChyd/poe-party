@@ -13,6 +13,7 @@ import {
   useGroupMembers,
   useIsSoloGroup,
   useMyGroupRole,
+  useSetPartyGameplayRole,
   useUpdateAvatarColor,
   useUpdateMemberRole,
   useUpdatePobCodes,
@@ -38,6 +39,29 @@ import { AscendancyArt } from '../shared/AscendancyArt'
 import { DropdownCaret, FieldInput, ListBox, SelectField, UserAvatar } from '../ui/heroui-native'
 import { DashboardPage, DashboardPageHeader } from '../ui/dashboard'
 import { QueryStatePanel } from '../ui/QueryStatePanel'
+
+function GameplayRoleForm({
+  groupId, memberId, savedRole,
+}: {
+  groupId: string
+  memberId: string
+  savedRole: string | null
+}) {
+  const [role, setRole] = useState(savedRole ?? '')
+  const save = useSetPartyGameplayRole(groupId)
+  return (
+    <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => {
+      event.preventDefault()
+      save.mutate({ memberId, gameplayRole: role.trim() })
+    }}>
+      <FieldInput size="sm" label="Gameplay role" value={role} onValueChange={setRole}
+        maxLength={40} placeholder="e.g. Aurabot" className="max-w-60" />
+      <Button size="sm" type="submit" variant="secondary"
+        isDisabled={save.isPending || role.trim() === (savedRole ?? '')}>Save role</Button>
+      {save.isError ? <p role="alert" className="text-sm text-danger">The gameplay role could not be saved.</p> : null}
+    </form>
+  )
+}
 
 function OtherPobSection({
   pob_code,
@@ -441,6 +465,9 @@ export function MembersPage() {
                           <Chip size="sm" variant="soft">
                             {roleChip.label}
                           </Chip>
+                          {!isSolo && member.gameplay_role && (
+                            <Chip size="sm" variant="soft" className="max-w-full">{member.gameplay_role}</Chip>
+                          )}
                           {ascendancy && (
                             <Chip size="sm" variant="soft">
                               {ascendancy}
@@ -580,7 +607,7 @@ export function MembersPage() {
                         <Dropdown>
                           <Dropdown.Trigger className="select__trigger h-9 min-h-9 min-w-0 items-center" isDisabled={rolePending}>
                             <span className="select__value min-w-0 truncate">
-                              Role: {selectedRoleChip?.label ?? 'Permissions'}
+                              Permissions: {selectedRoleChip?.label ?? 'Permissions'}
                             </span>
                             <DropdownCaret className="select__indicator" />
                           </Dropdown.Trigger>
@@ -616,6 +643,14 @@ export function MembersPage() {
                   </div>
                 </div>
 
+                {!isSolo && activeGroupId && (isSelectedMe || myRole === 'admin') && (
+                  <GameplayRoleForm
+                    key={`${activeGroupId}:${selectedMember.user.id}:${selectedMember.gameplay_role ?? ''}`}
+                    groupId={activeGroupId}
+                    memberId={selectedMember.user.id}
+                    savedRole={selectedMember.gameplay_role}
+                  />
+                )}
                 {(characterError || roleError || colorError || visibilityError) && (
                   <p role="alert" className="text-danger text-sm">
                     {characterError ? 'Couldn’t change the character.' : roleError ? 'Couldn’t change the role.' : colorError ? 'Couldn’t update the avatar color.' : 'Couldn’t change profile visibility.'} Try again.

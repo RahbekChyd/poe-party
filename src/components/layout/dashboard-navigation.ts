@@ -1,6 +1,7 @@
 import {
   Compass,
   Handshake,
+  History,
   LayoutDashboard,
   Search,
   Sparkles,
@@ -20,6 +21,7 @@ export type DashboardRoute =
   | '/dashboard/search'
   | '/dashboard/services'
   | '/dashboard/strategies'
+  | '/dashboard/runs'
 
 export interface DashboardNavItem {
   label: string
@@ -42,6 +44,17 @@ export const dashboardNavigation: readonly DashboardNavSection[] = [
         label: 'Today',
         to: '/dashboard',
         icon: LayoutDashboard,
+      },
+    ],
+  },
+  {
+    label: 'Party',
+    icon: Users,
+    items: [
+      {
+        label: 'Members',
+        to: '/dashboard/members',
+        icon: Users,
       },
     ],
   },
@@ -78,17 +91,6 @@ export const dashboardNavigation: readonly DashboardNavSection[] = [
     ],
   },
   {
-    label: 'Party',
-    icon: Users,
-    items: [
-      {
-        label: 'Members',
-        to: '/dashboard/members',
-        icon: Users,
-      },
-    ],
-  },
-  {
     label: 'Discover',
     icon: Compass,
     items: [
@@ -105,6 +107,12 @@ export const dashboardNavigation: readonly DashboardNavSection[] = [
     ],
   },
 ] as const
+
+export const dashboardNavigationWithHistory: readonly DashboardNavSection[] = dashboardNavigation.map(
+  (section) => section.label === 'Runs'
+    ? { ...section, items: [{ label: 'Run history', to: '/dashboard/runs', icon: History }, ...section.items] }
+    : section,
+)
 
 export function isDashboardNavItemActive(pathname: string, item: DashboardNavItem) {
   if (item.to === '/dashboard') return pathname === '/dashboard' || pathname === '/dashboard/'

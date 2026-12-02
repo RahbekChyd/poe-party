@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from './fixture'
+import { finderListing } from './ui-data'
 
 const publicRoutes = [
   '/',
@@ -36,11 +37,26 @@ test.describe('public application shell', () => {
     })
   }
 
-  test('home presents the two acquisition paths', async ({ page }) => {
+  test('home leads with joining a party and exploring the sample', async ({ page }) => {
     await page.goto('/')
 
-    await expect(page.getByRole('link', { name: /try public analysis/i })).toBeVisible()
-    await expect(page.getByRole('link', { name: /connect poe account/i })).toBeVisible()
+    const hero = page.getByTestId('home-hero-ctas')
+    await expect(hero.getByRole('link', { name: 'Create or join a party' }))
+      .toHaveAttribute('href', '/auth/login?next=%2Fdashboard')
+    await expect(hero.getByRole('link', { name: 'Explore a sample party' }))
+      .toHaveAttribute('href', '/preview')
+    await expect(page.getByRole('link', { name: 'Try public analysis' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Find a party' })).toHaveCount(0)
+    await hero.getByRole('link', { name: 'Explore a sample party' }).click()
+    await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible()
+  })
+
+  test('home offers Party Finder when recruitment is open', async ({ page }) => {
+    await page.route('**/rest/v1/rpc/list_party_finder_listings', (route) =>
+      route.fulfill({ json: [finderListing] }),
+    )
+    await page.goto('/')
+    await expect(page.getByRole('link', { name: 'Find a party' })).toHaveAttribute('href', '/party-finder')
   })
 
   test('login keeps the OAuth action in the initial mobile viewport', async ({ page }) => {

@@ -3,8 +3,8 @@
   "routes": [
     {
       "path": "/",
-      "title": "Plan runs, track outcomes, choose upgrades",
-      "description": "Plan Path of Exile strategies, keep party and character context aligned, track PoE1 stash outcomes, and turn build analysis into the next upgrade.",
+      "title": "Path of Exile party planner",
+      "description": "PoE Party is a workspace for Path of Exile parties. Coordinate characters, plan farming strategies, and track group wealth with PoE1 stash snapshots.",
       "priority": 1,
       "changefreq": "weekly",
       "prerender": true,
@@ -12,8 +12,8 @@
     },
     {
       "path": "/preview",
-      "title": "Path of Exile group economy and planning tool",
-      "description": "Preview PoE Party, a Path of Exile group tool for shared stash snapshots, party wealth tracking, strategy coordination, gear planning, and upgrade analysis.",
+      "title": "Sample Path of Exile party workspace",
+      "description": "Explore a sample PoE1 party roster, active farming strategy, group wealth history, and shared gear plans in PoE Party.",
       "priority": 1,
       "changefreq": "weekly",
       "prerender": true,
@@ -130,7 +130,7 @@
     {
       "path": "/tools/poe-wealth-tracker",
       "title": "PoE wealth tracker for stash and party progress",
-      "description": "Track Path of Exile wealth with stash snapshots, member totals, value history, and strategy context for solo players and parties.",
+      "description": "Track your PoE1 party's wealth with stash snapshots, member totals, value history, and strategy context.",
       "priority": 0.95,
       "changefreq": "weekly",
       "prerender": true,

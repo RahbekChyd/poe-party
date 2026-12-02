@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Button } from '@heroui/react/button'
 import { Description } from '@heroui/react/description'
 import { Dropdown } from '@heroui/react/dropdown'
@@ -8,6 +8,7 @@ import { Modal } from '@heroui/react/modal'
 import { Separator } from '@heroui/react/separator'
 import { Spinner } from '@heroui/react/spinner'
 import { Copy, LogIn, LogOut, Plus, Trash2 } from 'lucide-react'
+import { useCopyGroupInvite } from '../../hooks/useCopyGroupInvite'
 import { useDeleteGroup, useLeaveGroup, useMyGroups } from '../../hooks/useGroups'
 import { useGroupStore } from '../../store/group-store'
 import { getPoeGameShortLabel } from '../../lib/poe-game'
@@ -28,7 +29,7 @@ export function GroupSwitcher() {
   const [createOpen, setCreateOpen] = useState(false)
   const [joinOpen, setJoinOpen] = useState(false)
   const [pendingAction, setPendingAction] = useState<GroupAction | null>(null)
-  const [inviteFeedback, setInviteFeedback] = useState('')
+  const { copyInvite, inviteFeedback } = useCopyGroupInvite()
 
   const activeMembership = memberships?.find((membership) => membership.group.id === activeGroupId)
   const activeGroup = activeMembership?.group
@@ -36,21 +37,6 @@ export function GroupSwitcher() {
   const isMutating = leaveGroup.isPending || deleteGroup.isPending
   const mutation = pendingAction?.intent === 'delete' ? deleteGroup : leaveGroup
   const destructiveActionLabel = pendingAction?.intent === 'delete' ? 'Delete group' : 'Leave group'
-
-  useEffect(() => {
-    if (!inviteFeedback) return
-    const timeout = window.setTimeout(() => setInviteFeedback(''), 5000)
-    return () => window.clearTimeout(timeout)
-  }, [inviteFeedback])
-
-  async function copyInvite(code: string) {
-    try {
-      await navigator.clipboard.writeText(code)
-      setInviteFeedback('Invite code copied')
-    } catch {
-      setInviteFeedback('Couldn’t copy the invite code')
-    }
-  }
 
   return (
     <>

@@ -1,6 +1,6 @@
 # PoE Party
 
-PoE Party is an independent open-source Path of Exile web app for group economy tracking, stash snapshots, public strategy and service listings, gear planning, and upgrade analysis for PoE 1 and Path of Exile 2.
+PoE Party is an independent, open-source workspace for Path of Exile parties. Bring your characters into a shared roster, choose a strategy for the next run, and plan upgrades together. PoE1 parties can link stash snapshots to strategies and track group wealth. PoE2 beta workspaces support shared strategy notes, character sync, and gear suggestions.
 
 The source is licensed under Apache-2.0. The public repo includes the app, Supabase schema/functions, optimizer worker, analyser logic, and local development tooling. Hosted production secrets, comp grants, live deploy automation, incident response, and abuse-sensitive runbooks are private operations material.
 
@@ -117,6 +117,10 @@ After changing public SEO metadata, run:
 ```powershell
 npm exec --yes pnpm@10.33.2 -- generate:seo
 ```
+
+## Party Pilot
+
+The [party pilot guide](docs/party-pilot.md) covers staging, workspace admission, and validation for recruitment and private run recaps.
 
 ## Optimizer Worker
 

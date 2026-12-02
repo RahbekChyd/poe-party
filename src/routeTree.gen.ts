@@ -15,6 +15,7 @@ import { Route as PoeStrategiesRouteRouteImport } from './routes/poe-strategies/
 import { Route as DashboardRouteRouteImport } from './routes/dashboard/route'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as PreviewIndexRouteImport } from './routes/preview/index'
+import { Route as PartyFinderIndexRouteImport } from './routes/party-finder/index'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard/index'
 import { Route as ToolsToolSlugRouteImport } from './routes/tools/$toolSlug'
 import { Route as PreviewMembersRouteImport } from './routes/preview/members'
@@ -22,6 +23,7 @@ import { Route as PreviewGearRouteImport } from './routes/preview/gear'
 import { Route as PreviewEconomyRouteImport } from './routes/preview/economy'
 import { Route as PreviewAnalysisRouteImport } from './routes/preview/analysis'
 import { Route as PoeStrategiesStrategySlugRouteImport } from './routes/poe-strategies/$strategySlug'
+import { Route as PartyFinderListingIdRouteImport } from './routes/party-finder/$listingId'
 import { Route as LegalTermsRouteImport } from './routes/legal/terms'
 import { Route as LegalSecurityRouteImport } from './routes/legal/security'
 import { Route as LegalPrivacyRouteImport } from './routes/legal/privacy'
@@ -29,6 +31,7 @@ import { Route as LegalFaqRouteImport } from './routes/legal/faq'
 import { Route as LegalCookiesRouteImport } from './routes/legal/cookies'
 import { Route as DashboardSupportRouteImport } from './routes/dashboard/support'
 import { Route as DashboardSubscriptionRouteImport } from './routes/dashboard/subscription'
+import { Route as DashboardRunsRouteImport } from './routes/dashboard/runs'
 import { Route as AuthLoginRouteImport } from './routes/auth/login'
 import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
 import { Route as PreviewStrategiesIndexRouteImport } from './routes/preview/strategies/index'
@@ -85,6 +88,11 @@ const PreviewIndexRoute = PreviewIndexRouteImport.update({
   path: '/',
   getParentRoute: () => PreviewRouteRoute,
 } as any)
+const PartyFinderIndexRoute = PartyFinderIndexRouteImport.update({
+  id: '/party-finder/',
+  path: '/party-finder/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DashboardIndexRoute = DashboardIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -121,6 +129,11 @@ const PoeStrategiesStrategySlugRoute =
     path: '/$strategySlug',
     getParentRoute: () => PoeStrategiesRouteRoute,
   } as any)
+const PartyFinderListingIdRoute = PartyFinderListingIdRouteImport.update({
+  id: '/party-finder/$listingId',
+  path: '/party-finder/$listingId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LegalTermsRoute = LegalTermsRouteImport.update({
   id: '/legal/terms',
   path: '/legal/terms',
@@ -154,6 +167,11 @@ const DashboardSupportRoute = DashboardSupportRouteImport.update({
 const DashboardSubscriptionRoute = DashboardSubscriptionRouteImport.update({
   id: '/subscription',
   path: '/subscription',
+  getParentRoute: () => DashboardRouteRoute,
+} as any)
+const DashboardRunsRoute = DashboardRunsRouteImport.update({
+  id: '/runs',
+  path: '/runs',
   getParentRoute: () => DashboardRouteRoute,
 } as any)
 const AuthLoginRoute = AuthLoginRouteImport.update({
@@ -301,6 +319,7 @@ export interface FileRoutesByFullPath {
   '/tools': typeof ToolsRouteRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/login': typeof AuthLoginRoute
+  '/dashboard/runs': typeof DashboardRunsRoute
   '/dashboard/subscription': typeof DashboardSubscriptionRoute
   '/dashboard/support': typeof DashboardSupportRoute
   '/legal/cookies': typeof LegalCookiesRoute
@@ -308,6 +327,7 @@ export interface FileRoutesByFullPath {
   '/legal/privacy': typeof LegalPrivacyRoute
   '/legal/security': typeof LegalSecurityRoute
   '/legal/terms': typeof LegalTermsRoute
+  '/party-finder/$listingId': typeof PartyFinderListingIdRoute
   '/poe-strategies/$strategySlug': typeof PoeStrategiesStrategySlugRoute
   '/preview/analysis': typeof PreviewAnalysisRoute
   '/preview/economy': typeof PreviewEconomyRoute
@@ -315,6 +335,7 @@ export interface FileRoutesByFullPath {
   '/preview/members': typeof PreviewMembersRoute
   '/tools/$toolSlug': typeof ToolsToolSlugRoute
   '/dashboard/': typeof DashboardIndexRoute
+  '/party-finder/': typeof PartyFinderIndexRoute
   '/preview/': typeof PreviewIndexRoute
   '/dashboard/analysis/new': typeof DashboardAnalysisNewRoute
   '/dashboard/economy/$userId': typeof DashboardEconomyUserIdRoute
@@ -346,6 +367,7 @@ export interface FileRoutesByTo {
   '/tools': typeof ToolsRouteRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/login': typeof AuthLoginRoute
+  '/dashboard/runs': typeof DashboardRunsRoute
   '/dashboard/subscription': typeof DashboardSubscriptionRoute
   '/dashboard/support': typeof DashboardSupportRoute
   '/legal/cookies': typeof LegalCookiesRoute
@@ -353,6 +375,7 @@ export interface FileRoutesByTo {
   '/legal/privacy': typeof LegalPrivacyRoute
   '/legal/security': typeof LegalSecurityRoute
   '/legal/terms': typeof LegalTermsRoute
+  '/party-finder/$listingId': typeof PartyFinderListingIdRoute
   '/poe-strategies/$strategySlug': typeof PoeStrategiesStrategySlugRoute
   '/preview/analysis': typeof PreviewAnalysisRoute
   '/preview/economy': typeof PreviewEconomyRoute
@@ -360,6 +383,7 @@ export interface FileRoutesByTo {
   '/preview/members': typeof PreviewMembersRoute
   '/tools/$toolSlug': typeof ToolsToolSlugRoute
   '/dashboard': typeof DashboardIndexRoute
+  '/party-finder': typeof PartyFinderIndexRoute
   '/preview': typeof PreviewIndexRoute
   '/dashboard/analysis/new': typeof DashboardAnalysisNewRoute
   '/dashboard/economy/$userId': typeof DashboardEconomyUserIdRoute
@@ -394,6 +418,7 @@ export interface FileRoutesById {
   '/tools': typeof ToolsRouteRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/login': typeof AuthLoginRoute
+  '/dashboard/runs': typeof DashboardRunsRoute
   '/dashboard/subscription': typeof DashboardSubscriptionRoute
   '/dashboard/support': typeof DashboardSupportRoute
   '/legal/cookies': typeof LegalCookiesRoute
@@ -401,6 +426,7 @@ export interface FileRoutesById {
   '/legal/privacy': typeof LegalPrivacyRoute
   '/legal/security': typeof LegalSecurityRoute
   '/legal/terms': typeof LegalTermsRoute
+  '/party-finder/$listingId': typeof PartyFinderListingIdRoute
   '/poe-strategies/$strategySlug': typeof PoeStrategiesStrategySlugRoute
   '/preview/analysis': typeof PreviewAnalysisRoute
   '/preview/economy': typeof PreviewEconomyRoute
@@ -408,6 +434,7 @@ export interface FileRoutesById {
   '/preview/members': typeof PreviewMembersRoute
   '/tools/$toolSlug': typeof ToolsToolSlugRoute
   '/dashboard/': typeof DashboardIndexRoute
+  '/party-finder/': typeof PartyFinderIndexRoute
   '/preview/': typeof PreviewIndexRoute
   '/dashboard/analysis/new': typeof DashboardAnalysisNewRoute
   '/dashboard/economy/$userId': typeof DashboardEconomyUserIdRoute
@@ -443,6 +470,7 @@ export interface FileRouteTypes {
     | '/tools'
     | '/auth/callback'
     | '/auth/login'
+    | '/dashboard/runs'
     | '/dashboard/subscription'
     | '/dashboard/support'
     | '/legal/cookies'
@@ -450,6 +478,7 @@ export interface FileRouteTypes {
     | '/legal/privacy'
     | '/legal/security'
     | '/legal/terms'
+    | '/party-finder/$listingId'
     | '/poe-strategies/$strategySlug'
     | '/preview/analysis'
     | '/preview/economy'
@@ -457,6 +486,7 @@ export interface FileRouteTypes {
     | '/preview/members'
     | '/tools/$toolSlug'
     | '/dashboard/'
+    | '/party-finder/'
     | '/preview/'
     | '/dashboard/analysis/new'
     | '/dashboard/economy/$userId'
@@ -488,6 +518,7 @@ export interface FileRouteTypes {
     | '/tools'
     | '/auth/callback'
     | '/auth/login'
+    | '/dashboard/runs'
     | '/dashboard/subscription'
     | '/dashboard/support'
     | '/legal/cookies'
@@ -495,6 +526,7 @@ export interface FileRouteTypes {
     | '/legal/privacy'
     | '/legal/security'
     | '/legal/terms'
+    | '/party-finder/$listingId'
     | '/poe-strategies/$strategySlug'
     | '/preview/analysis'
     | '/preview/economy'
@@ -502,6 +534,7 @@ export interface FileRouteTypes {
     | '/preview/members'
     | '/tools/$toolSlug'
     | '/dashboard'
+    | '/party-finder'
     | '/preview'
     | '/dashboard/analysis/new'
     | '/dashboard/economy/$userId'
@@ -535,6 +568,7 @@ export interface FileRouteTypes {
     | '/tools'
     | '/auth/callback'
     | '/auth/login'
+    | '/dashboard/runs'
     | '/dashboard/subscription'
     | '/dashboard/support'
     | '/legal/cookies'
@@ -542,6 +576,7 @@ export interface FileRouteTypes {
     | '/legal/privacy'
     | '/legal/security'
     | '/legal/terms'
+    | '/party-finder/$listingId'
     | '/poe-strategies/$strategySlug'
     | '/preview/analysis'
     | '/preview/economy'
@@ -549,6 +584,7 @@ export interface FileRouteTypes {
     | '/preview/members'
     | '/tools/$toolSlug'
     | '/dashboard/'
+    | '/party-finder/'
     | '/preview/'
     | '/dashboard/analysis/new'
     | '/dashboard/economy/$userId'
@@ -588,6 +624,8 @@ export interface RootRouteChildren {
   LegalPrivacyRoute: typeof LegalPrivacyRoute
   LegalSecurityRoute: typeof LegalSecurityRoute
   LegalTermsRoute: typeof LegalTermsRoute
+  PartyFinderListingIdRoute: typeof PartyFinderListingIdRoute
+  PartyFinderIndexRoute: typeof PartyFinderIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -633,6 +671,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/preview/'
       preLoaderRoute: typeof PreviewIndexRouteImport
       parentRoute: typeof PreviewRouteRoute
+    }
+    '/party-finder/': {
+      id: '/party-finder/'
+      path: '/party-finder'
+      fullPath: '/party-finder/'
+      preLoaderRoute: typeof PartyFinderIndexRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/dashboard/': {
       id: '/dashboard/'
@@ -683,6 +728,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PoeStrategiesStrategySlugRouteImport
       parentRoute: typeof PoeStrategiesRouteRoute
     }
+    '/party-finder/$listingId': {
+      id: '/party-finder/$listingId'
+      path: '/party-finder/$listingId'
+      fullPath: '/party-finder/$listingId'
+      preLoaderRoute: typeof PartyFinderListingIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/legal/terms': {
       id: '/legal/terms'
       path: '/legal/terms'
@@ -730,6 +782,13 @@ declare module '@tanstack/react-router' {
       path: '/subscription'
       fullPath: '/dashboard/subscription'
       preLoaderRoute: typeof DashboardSubscriptionRouteImport
+      parentRoute: typeof DashboardRouteRoute
+    }
+    '/dashboard/runs': {
+      id: '/dashboard/runs'
+      path: '/runs'
+      fullPath: '/dashboard/runs'
+      preLoaderRoute: typeof DashboardRunsRouteImport
       parentRoute: typeof DashboardRouteRoute
     }
     '/auth/login': {
@@ -911,6 +970,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface DashboardRouteRouteChildren {
+  DashboardRunsRoute: typeof DashboardRunsRoute
   DashboardSubscriptionRoute: typeof DashboardSubscriptionRoute
   DashboardSupportRoute: typeof DashboardSupportRoute
   DashboardIndexRoute: typeof DashboardIndexRoute
@@ -934,6 +994,7 @@ interface DashboardRouteRouteChildren {
 }
 
 const DashboardRouteRouteChildren: DashboardRouteRouteChildren = {
+  DashboardRunsRoute: DashboardRunsRoute,
   DashboardSubscriptionRoute: DashboardSubscriptionRoute,
   DashboardSupportRoute: DashboardSupportRoute,
   DashboardIndexRoute: DashboardIndexRoute,
@@ -1030,6 +1091,8 @@ const rootRouteChildren: RootRouteChildren = {
   LegalPrivacyRoute: LegalPrivacyRoute,
   LegalSecurityRoute: LegalSecurityRoute,
   LegalTermsRoute: LegalTermsRoute,
+  PartyFinderListingIdRoute: PartyFinderListingIdRoute,
+  PartyFinderIndexRoute: PartyFinderIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

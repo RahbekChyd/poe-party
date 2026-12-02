@@ -7,6 +7,20 @@ export const serviceId = '40000000-0000-0000-0000-000000000001'
 export const strategyId = '50000000-0000-0000-0000-000000000001'
 export const gearId = '60000000-0000-0000-0000-000000000001'
 
+export const finderListing = {
+  id: '550e8400-e29b-41d4-a716-446655440000',
+  title: 'Weekend maps',
+  game: 'poe1',
+  league: 'Covens',
+  roles: 'Aurabot',
+  activity: 'T16 mapping',
+  schedule: 'Saturday at 19:00 UTC',
+  gateway: 'Amsterdam',
+  language: 'English',
+  loot_split: 'Equal split',
+  expires_at: '2099-01-01T00:00:00Z',
+}
+
 const date = '2026-11-18T00:00:00Z'
 export const groupName = 'FixturePartyWithAnUnbrokenName'.repeat(3)
 export const characterName = 'FixtureCharacterWithAnUnbrokenName'.repeat(2)

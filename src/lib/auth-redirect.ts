@@ -5,22 +5,21 @@ function sanitizeTarget(target: string | null | undefined): string | null {
   if (!target) return null
 
   const trimmed = target.trim()
-  if (!trimmed) return null
+  if (!trimmed || trimmed.includes('\\')) return null
+  if (Array.from(trimmed).some(character => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)) {
+    return null
+  }
+  if (trimmed.startsWith('//')) return null
+  if (!trimmed.startsWith('/') && !/^https?:\/\//i.test(trimmed)) return null
 
   try {
-    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-      const url = new URL(trimmed)
-      if (typeof window !== 'undefined' && url.origin !== window.location.origin) return null
-      return `${url.pathname}${url.search}${url.hash}`
-    }
+    const origin = typeof window === 'undefined' ? 'https://poe-party.com' : window.location.origin
+    const url = new URL(trimmed, origin)
+    if (url.origin !== origin || url.pathname.startsWith('//')) return null
+    return `${url.pathname}${url.search}${url.hash}`
   } catch {
     return null
   }
-
-  if (!trimmed.startsWith('/')) return null
-  if (trimmed.startsWith('//')) return null
-
-  return trimmed
 }
 
 function mapPreviewPathToDashboard(path: string): string {

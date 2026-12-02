@@ -1,0 +1,361 @@
+import { useState, type FormEvent, type ReactNode } from 'react'
+import { Button } from '@heroui/react/button'
+import { ArrowLeft, Users } from 'lucide-react'
+import { getLoginHref } from '../../lib/auth-redirect'
+import {
+  usePartyFinderAction,
+  usePartyFinderApplications,
+  usePartyFinderGroups,
+  usePartyFinderListing,
+  usePartyFinderListings,
+  usePartyFinderUser,
+  type FinderFields,
+  type FinderListing,
+} from './usePartyFinder'
+
+const fieldClass = 'w-full rounded-lg border border-control bg-surface px-3 py-2 text-sm'
+const panelClass = 'rounded-xl border border-divider bg-content1 p-4 sm:p-5'
+const linkClass = 'text-brand-readable underline-offset-4 hover:underline'
+const listingPath = (id: string) => `/party-finder/${id}`
+
+const listingInputs = [
+  { key: 'title', label: 'Public group name', max: 70 },
+  { key: 'roles', label: 'Open roles', max: 120, placeholder: 'Aurabot, carry, or flexible' },
+  { key: 'activity', label: 'Farming activity and tier', max: 100 },
+  { key: 'schedule', label: 'Usual play times and time zone', max: 140 },
+  { key: 'gateway', label: 'Gateway', max: 40 },
+  { key: 'language', label: 'Language', max: 40 },
+  { key: 'loot_split', label: 'Loot split', max: 240 },
+] as const
+
+function FinderLayout({ children, detail = false }: { children: ReactNode; detail?: boolean }) {
+  return (
+    <main className="mx-auto min-h-screen w-full max-w-5xl space-y-6 p-4 sm:p-8">
+      <a href={detail ? '/party-finder' : '/'} className={`inline-flex items-center gap-2 text-sm ${linkClass}`}>
+        <ArrowLeft size={16} aria-hidden />
+        {detail ? 'Find a group' : 'PoE Party'}
+      </a>
+      {children}
+    </main>
+  )
+}
+
+function ListingFacts({ listing }: { listing: FinderListing }) {
+  return (
+    <dl className="grid gap-3 break-words text-sm sm:grid-cols-2">
+      {listingInputs.slice(1).map(({ key, label }) => (
+        <div key={key} className="min-w-0">
+          <dt className="text-default-500">{label}</dt>
+          <dd>{listing[key]}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+function ShareListingButton({ listing }: { listing: FinderListing }) {
+  const [message, setMessage] = useState('')
+
+  async function copyPost() {
+    const url = new URL(listingPath(listing.id), window.location.origin)
+    const post = [
+      `${listing.title} — PoE1 · ${listing.league}`,
+      `Open roles: ${listing.roles}`,
+      `Farming: ${listing.activity}`,
+      `Usual play times: ${listing.schedule}`,
+      url.href,
+    ].join('\n')
+    try {
+      await navigator.clipboard.writeText(post)
+      setMessage('Discord post copied.')
+    } catch {
+      setMessage('Copy the listing URL from the address bar to share it.')
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <Button variant="secondary" onPress={() => void copyPost()}>Copy Discord post</Button>
+      <span role="status" className="text-sm text-default-500">{message}</span>
+    </div>
+  )
+}
+
+function FinderOrganizer({
+  groupId, groupName, listing, listingOpen,
+}: {
+  groupId: string
+  groupName: string
+  listing: FinderListing | null
+  listingOpen: boolean
+}) {
+  const action = usePartyFinderAction()
+
+  function publish(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const data = new FormData(event.currentTarget)
+    const fields = Object.fromEntries(
+      listingInputs.map(({ key }) => [key, String(data.get(key) ?? '').trim()]),
+    ) as unknown as FinderFields
+    action.mutate({ type: 'publish', groupId, fields })
+  }
+
+  return (
+    <details className={panelClass}>
+      <summary className="cursor-pointer font-semibold">
+        {groupName} · {listingOpen ? 'Manage recruitment' : 'Post a listing'}
+      </summary>
+      <form className="mt-4 space-y-4" onSubmit={publish}>
+        <p className="text-sm text-default-500">
+          Listings are public and expire after seven days. Keep contact details and workspace invites out of the listing.
+        </p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {listingInputs.map(({ key, label, max, ...rest }) => (
+            <label key={key} className="grid gap-1 text-sm font-medium">
+              {label}
+              <input
+                className={fieldClass}
+                name={key}
+                required
+                maxLength={max}
+                defaultValue={listing?.[key] ?? (key === 'title' ? groupName.slice(0, max) : '')}
+                {...rest}
+              />
+            </label>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="submit" isPending={action.isPending}>
+            {listingOpen ? 'Save and renew' : 'Publish for seven days'}
+          </Button>
+          {listingOpen && listing && (
+            <>
+              <a className={linkClass} href={listingPath(listing.id)}>View public listing</a>
+              <Button variant="secondary" isDisabled={action.isPending}
+                onPress={() => action.mutate({ type: 'close', listingId: listing.id })}
+              >
+                Close listing
+              </Button>
+            </>
+          )}
+        </div>
+        {action.error && <p role="alert" className="text-sm text-danger">{action.error.message}</p>}
+      </form>
+    </details>
+  )
+}
+
+function FinderApplications({
+  applications,
+}: {
+  applications: NonNullable<ReturnType<typeof usePartyFinderApplications>['data']>
+}) {
+  const mutation = usePartyFinderAction()
+  if (!applications.length) return null
+
+  return (
+    <section className="space-y-3" aria-labelledby="finder-applications">
+      <h2 id="finder-applications" className="text-xl font-semibold">Applications</h2>
+      {mutation.error && <p role="alert" className="text-sm text-danger">{mutation.error.message}</p>}
+      {applications.map(application => (
+        <article className={`${panelClass} space-y-3 break-words`} key={application.id}>
+          <h3 className="font-semibold">{application.title}</h3>
+          <p className="text-sm capitalize text-default-500">
+            {application.is_applicant ? 'Sent' : 'Received'} · {application.status}
+          </p>
+          <p className="whitespace-pre-wrap text-sm">{application.note}</p>
+          {!application.is_applicant && application.status === 'pending' && (
+            <p className="text-sm text-default-500">
+              Accepting shares your PoE account name with the applicant so you can arrange a trial.
+            </p>
+          )}
+          {application.contact_name && (
+            <p className="text-sm">
+              {application.is_applicant ? 'Organizer' : 'Applicant'} PoE account <strong>{application.contact_name}</strong>
+            </p>
+          )}
+          {application.status === 'accepted' && (
+            <p className="text-sm text-default-500">
+              {application.played_again
+                ? 'Played together again.'
+                : application.trial_played
+                  ? 'Trial played.'
+                  : 'Arrange your trial in-game. An organizer can share a workspace invite after you play.'}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {application.is_applicant && ['pending', 'accepted'].includes(application.status) && (
+              <Button size="sm" variant="secondary" isDisabled={mutation.isPending}
+                onPress={() => mutation.mutate({ type: 'decide', applicationId: application.id, action: 'withdraw' })}
+              >
+                Withdraw
+              </Button>
+            )}
+            {!application.is_applicant && application.status === 'pending' && (
+              <>
+                <Button size="sm" isDisabled={mutation.isPending}
+                  onPress={() => mutation.mutate({ type: 'decide', applicationId: application.id, action: 'accepted' })}
+                >
+                  Accept for trial
+                </Button>
+                <Button size="sm" variant="secondary" isDisabled={mutation.isPending}
+                  onPress={() => mutation.mutate({ type: 'decide', applicationId: application.id, action: 'declined' })}
+                >
+                  Decline
+                </Button>
+              </>
+            )}
+            {!application.is_applicant && application.status === 'accepted' && !application.played_again && (
+              <Button size="sm" variant="secondary" isDisabled={mutation.isPending}
+                onPress={() => mutation.mutate({
+                  type: 'decide', applicationId: application.id,
+                  action: application.trial_played ? 'played_again' : 'trial_played',
+                })}
+              >
+                {application.trial_played ? 'Mark second run played' : 'Mark trial played'}
+              </Button>
+            )}
+          </div>
+        </article>
+      ))}
+    </section>
+  )
+}
+
+export function PartyFinderPage() {
+  const [filter, setFilter] = useState('')
+  const userId = usePartyFinderUser()
+  const listings = usePartyFinderListings()
+  const groups = usePartyFinderGroups(true)
+  const applications = usePartyFinderApplications(userId)
+  const term = filter.trim().toLowerCase()
+  const visibleListings = listings.data?.filter(listing =>
+    [listing.title, listing.roles, listing.activity, listing.gateway, listing.language]
+      .some(value => value.toLowerCase().includes(term)),
+  ) ?? []
+
+  return (
+    <FinderLayout>
+      <header className="space-y-2">
+        <h1 className="text-3xl font-semibold">Find a group</h1>
+        <p className="text-default-500">Find a regular farming party and see which roles they need.</p>
+        {userId && <a className={linkClass} href="/dashboard">Open workspace</a>}
+      </header>
+      {listings.data?.length ? (
+        <label className="grid max-w-md gap-1 text-sm font-medium">
+          Filter listings
+          <input type="search" className={fieldClass} value={filter}
+            placeholder="Role, activity, gateway, or language"
+            onChange={event => setFilter(event.target.value)}
+          />
+        </label>
+      ) : null}
+      <section className="grid gap-4" aria-label="Recruiting groups">
+        {listings.isPending && <p role="status">Loading recruiting groups…</p>}
+        {listings.isError && <p role="alert">Couldn’t load recruiting groups.</p>}
+        {listings.isSuccess && visibleListings.length === 0 && (
+          <p className="text-default-500">
+            {term ? 'No listings match your search.' : 'No groups are recruiting right now.'}
+          </p>
+        )}
+        {visibleListings.map(listing => (
+          <article className={`${panelClass} min-w-0 space-y-3`} key={listing.id}>
+            <p className="text-sm text-default-500">PoE1 · {listing.league}</p>
+            <h2 className="break-words text-xl font-semibold">
+              <a className={linkClass} href={listingPath(listing.id)}>{listing.title}</a>
+            </h2>
+            <ListingFacts listing={listing} />
+          </article>
+        ))}
+      </section>
+      {(groups.data ?? []).map(group => (
+        <FinderOrganizer
+          key={`${group.id}:${group.listing_id ?? ''}:${group.listing?.expires_at ?? ''}:${group.listing_open}`}
+          groupId={group.id} groupName={group.name} listing={group.listing}
+          listingOpen={group.listing_open}
+        />
+      ))}
+      {userId && (groups.isError || applications.isError) && (
+        <p role="alert">Couldn’t load your Finder activity.</p>
+      )}
+      {userId && <FinderApplications applications={applications.data ?? []} />}
+    </FinderLayout>
+  )
+}
+
+export function PartyFinderListingPage({ listingId }: { listingId: string }) {
+  const validId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(listingId)
+  const listing = usePartyFinderListing(validId ? listingId : undefined)
+  const userId = usePartyFinderUser()
+  const applications = usePartyFinderApplications(userId)
+  const action = usePartyFinderAction()
+  const report = usePartyFinderAction()
+  const existingApplication = applications.data?.find(item => item.is_applicant && item.listing_id === listingId)
+
+  return (
+    <FinderLayout detail>
+      {validId && listing.isPending && <p role="status">Loading listing…</p>}
+      {listing.isError && <p role="alert">Couldn’t load this listing.</p>}
+      {(!validId || (listing.isSuccess && !listing.data)) && (
+        <h1 className="text-xl font-semibold">This listing is no longer available.</h1>
+      )}
+      {listing.data && (
+        <>
+          <header className="space-y-2">
+            <p className="inline-flex items-center gap-2 text-sm text-default-500">
+              <Users size={16} aria-hidden /> PoE1 · {listing.data.league}
+            </p>
+            <h1 className="break-words text-3xl font-semibold">{listing.data.title}</h1>
+          </header>
+          <section aria-label="Recruiting details" className={panelClass}>
+            <ListingFacts listing={listing.data} />
+          </section>
+          <ShareListingButton listing={listing.data} />
+          <section className={`${panelClass} space-y-3`}>
+            <h2 className="text-xl font-semibold">Apply for a trial run</h2>
+            {!userId ? (
+              <a className={linkClass} href={getLoginHref(listingPath(listingId))}>Sign in with PoE to apply</a>
+            ) : existingApplication ? (
+              <a className={linkClass} href="/party-finder">View your application</a>
+            ) : (
+              <form className="space-y-3" onSubmit={event => {
+                event.preventDefault()
+                const note = String(new FormData(event.currentTarget).get('note') ?? '').trim()
+                action.mutate({ type: 'apply', listingId, note })
+              }}>
+                <label className="grid gap-1 text-sm font-medium">
+                  Your role, availability, and farming experience
+                  <textarea name="note" className={fieldClass} required maxLength={400} rows={3} />
+                </label>
+                <p className="text-sm text-default-500">
+                  Group admins can see your note. Your PoE account name is shared with the organizer who accepts.
+                </p>
+                <Button type="submit" isPending={action.isPending}>Send application</Button>
+                {action.error && <p role="alert" className="text-sm text-danger">{action.error.message}</p>}
+              </form>
+            )}
+          </section>
+          {userId && (
+            <details className={panelClass}>
+              <summary className="cursor-pointer text-sm">Report listing</summary>
+              {report.isSuccess ? <p role="status" className="mt-3 text-sm">Report sent.</p> : (
+                <form className="mt-3 space-y-3" onSubmit={event => {
+                  event.preventDefault()
+                  const reason = String(new FormData(event.currentTarget).get('reason') ?? '').trim()
+                  report.mutate({ type: 'report', listingId, reason })
+                }}>
+                  <label className="grid gap-1 text-sm">
+                    Reason for reporting
+                    <textarea name="reason" className={fieldClass} required maxLength={300} rows={3} />
+                  </label>
+                  <Button type="submit" variant="secondary" isPending={report.isPending}>Send report</Button>
+                  {report.error && <p role="alert" className="text-sm text-danger">{report.error.message}</p>}
+                </form>
+              )}
+            </details>
+          )}
+        </>
+      )}
+    </FinderLayout>
+  )
+}

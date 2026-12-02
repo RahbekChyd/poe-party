@@ -10,6 +10,7 @@ import {
   ArrowUpRight,
   ArrowDownRight,
   Coins,
+  Copy,
   Sword,
   Minus,
 } from 'lucide-react'
@@ -24,6 +25,7 @@ import {
 } from 'recharts'
 import { Link } from '@tanstack/react-router'
 import { useGroupStore } from '../../store/group-store'
+import { useCopyGroupInvite } from '../../hooks/useCopyGroupInvite'
 import {
   useActiveGroupContext,
   useGroupMembers,
@@ -49,14 +51,28 @@ import { filterHistoryByRange, formatWealthAxisTick, type WealthHistoryRange } f
 import { useCurrencyStore } from '../../store/currency-store'
 import { STATUS_COLOR, DIFFICULTY_CHIP, IMPORTANCE_CHIP } from '../../lib/constants'
 import { WealthHistoryRangeSelector } from '../economy/WealthHistoryRangeSelector'
+import { PartyPilotActions } from '../party-runs/PartyPilotActions'
 import { DashboardPage, DashboardPageHeader } from '../ui/dashboard'
 import { QueryStatePanel } from '../ui/QueryStatePanel'
 import { RunOverviewData, RunSummary } from './RunSummary'
 
+function CopyInviteAction({ code }: { code: string }) {
+  const { copyInvite, inviteFeedback } = useCopyGroupInvite()
+
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <Button variant="outline" className="min-h-11" onPress={() => void copyInvite(code)}>
+        <Copy size={16} aria-hidden="true" /> Copy party invite code
+      </Button>
+      <p role="status" className="text-default-500 text-xs">{inviteFeedback}</p>
+    </div>
+  )
+}
+
 export function OverviewPage() {
   const activeGroupId = useGroupStore((s) => s.activeGroupId)
   const isSolo = useIsSoloGroup(activeGroupId)
-  const { game, league: activeLeague, capabilities } = useActiveGroupContext()
+  const { group, game, league: activeLeague, capabilities } = useActiveGroupContext()
   const { data: members } = useGroupMembers(activeGroupId)
   const { data: snapshots, isLoading: snapsLoading } = useLatestSnapshots(activeGroupId)
   const { data: economy, isLoading: economyLoading, isError: economyError } = useGroupEconomy(activeGroupId)
@@ -229,7 +245,13 @@ export function OverviewPage() {
 
   return (
     <DashboardPage className="@container">
-      <DashboardPageHeader title="Today" />
+      <DashboardPageHeader
+        title="Today"
+        actions={!isSolo && members?.length === 1 && group?.invite_code
+          ? <CopyInviteAction key={group.id} code={group.invite_code} />
+          : undefined}
+      />
+      <PartyPilotActions />
       {snapshotModal}
       <RunSummary
         strategy={strategiesLoading ? (

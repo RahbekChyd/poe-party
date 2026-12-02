@@ -4,7 +4,7 @@ import { CONTACT_MAILTO, DISCORD_URL, GITHUB_URL } from '../../lib/seo'
 type ProductLink =
   | {
       type: 'route'
-      to: '/preview' | '/preview/strategies' | '/preview/services' | '/preview/search'
+      to: '/preview' | '/preview/members' | '/preview/strategies' | '/preview/search'
       label: string
     }
   | {
@@ -14,11 +14,10 @@ type ProductLink =
     }
 
 const productLinks: ProductLink[] = [
-  { type: 'route', to: '/preview', label: 'Product Preview' },
-  { type: 'href', href: '/tools/poe-wealth-tracker', label: 'Wealth Tracker' },
+  { type: 'route', to: '/preview', label: 'Sample Party' },
+  { type: 'route', to: '/preview/members', label: 'Party Roster' },
   { type: 'href', href: '/tools/poe-group-economy-tracker', label: 'Group Economy' },
   { type: 'route', to: '/preview/strategies', label: 'Public Strategies' },
-  { type: 'route', to: '/preview/services', label: 'Services' },
   { type: 'route', to: '/preview/search', label: 'Directory' },
 ]
 
@@ -73,8 +72,8 @@ export function Footer({ variant = 'public' }: { variant?: 'public' | 'workspace
       <div className="text-default-400 flex flex-col gap-3 text-xs">
         <div className="flex flex-col gap-1">
           <p className="text-default-500">
-            PoE Party is an independent Path of Exile group tool for economy tracking, stash
-            snapshots, public strategies, service listings, gear planning, and upgrade analysis.
+            PoE Party is an independent workspace for Path of Exile parties to coordinate
+            characters, plan strategies, and track shared progress.
           </p>
           <p>This product isn&apos;t affiliated with or endorsed by Grinding Gear Games.</p>
         </div>

@@ -1,8 +1,10 @@
 import { useState, useEffect, type ReactNode } from 'react'
 import { Spinner } from '@heroui/react/spinner'
-import { ChevronRight, Plus, LogIn, User } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import { ChevronRight, Plus, LogIn, Search, User } from 'lucide-react'
 import { useMyGroups } from '../../hooks/useGroups'
 import { useGroupStore } from '../../store/group-store'
+import { usePartyFinderListings } from '../party-finder/usePartyFinder'
 import { CreateGroupModal } from './CreateGroupModal'
 import { JoinGroupModal } from './JoinGroupModal'
 import { SoloGroupModal } from './SoloGroupModal'
@@ -12,8 +14,11 @@ interface GroupGateProps {
   children: ReactNode
 }
 
+const choiceClass = 'bg-content1 hover:bg-default-50 focus-visible:outline-primary flex min-h-16 w-full cursor-pointer items-center gap-4 px-4 py-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2'
+
 export function GroupGate({ children }: GroupGateProps) {
   const { data: memberships, isLoading, isFetching, isError, refetch } = useMyGroups()
+  const { data: finderListings } = usePartyFinderListings(memberships?.length === 0)
   const activeGroupId = useGroupStore((s) => s.activeGroupId)
   const setActiveGroupId = useGroupStore((s) => s.setActiveGroupId)
   const [createOpen, setCreateOpen] = useState(false)
@@ -52,19 +57,18 @@ export function GroupGate({ children }: GroupGateProps) {
     content = (
       <main id="main-content" className="flex min-h-dvh items-center justify-center bg-background px-4 py-6">
         <div className="w-full max-w-md">
-          <h1 className="text-foreground text-2xl font-semibold">Welcome to PoE Party</h1>
-          <p className="text-default-500 mt-2 text-sm">Choose how you want to play.</p>
+          <h1 className="text-foreground text-2xl font-semibold">Set up your party</h1>
+          <p className="text-default-500 mt-2 text-sm">Share your roster and run plans in a league workspace.</p>
 
           <div className="border-divider divide-divider mt-6 divide-y overflow-hidden rounded-xl border">
             {[
-              { id: 'join', title: 'Join Group', description: 'Enter an invite code from your party.', Icon: LogIn, open: setJoinOpen },
-              { id: 'create', title: 'Create Group', description: 'Start a group and invite your friends.', Icon: Plus, open: setCreateOpen },
-              { id: 'solo', title: 'Play Solo', description: 'Track your own progress in a solo workspace.', Icon: User, open: setSoloOpen },
+              { id: 'create', title: 'Create Group', description: 'Choose your league and invite your teammates.', Icon: Plus, open: setCreateOpen },
+              { id: 'join', title: 'Join Group', description: 'Enter the invite code your party shared.', Icon: LogIn, open: setJoinOpen },
             ].map(({ id, title, description, Icon, open }) => (
               <button
                 key={title}
                 type="button"
-                className="bg-content1 hover:bg-default-50 focus-visible:outline-primary flex min-h-16 w-full cursor-pointer items-center gap-4 px-4 py-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2"
+                className={choiceClass}
                 onClick={() => open(true)}
                 aria-label={title}
                 aria-describedby={`workspace-choice-${id}`}
@@ -77,7 +81,24 @@ export function GroupGate({ children }: GroupGateProps) {
                 <ChevronRight size={17} className="text-default-500 shrink-0" aria-hidden="true" />
               </button>
             ))}
+            {!!finderListings?.length && (
+              <Link to="/party-finder" className={choiceClass} aria-labelledby="finder-label" aria-describedby="finder-choice">
+                <Search size={19} className="text-default-500 shrink-0" aria-hidden="true" />
+                <span className="min-w-0 flex-1">
+                  <span id="finder-label" className="text-foreground block text-sm font-semibold">Find a party</span>
+                  <span id="finder-choice" className="text-default-500 mt-0.5 block text-sm">Browse PoE1 groups with open spots.</span>
+                </span>
+                <ChevronRight size={17} className="text-default-500 shrink-0" aria-hidden="true" />
+              </Link>
+            )}
           </div>
+          <button
+            type="button"
+            className="button button--tertiary mt-3 min-h-11"
+            onClick={() => setSoloOpen(true)}
+          >
+            <User size={16} aria-hidden="true" /> Play Solo
+          </button>
         </div>
       </main>
     )

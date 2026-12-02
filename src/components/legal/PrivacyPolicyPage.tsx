@@ -2,7 +2,7 @@ import { CONTACT_EMAIL, CONTACT_MAILTO } from '../../lib/seo'
 import { LegalLayout } from './LegalLayout'
 export function PrivacyPolicyPage() {
   return (
-    <LegalLayout title="Privacy Policy" lastUpdated="July 20, 2026">
+    <LegalLayout title="Privacy Policy" lastUpdated="December 2, 2026">
       <p>
         Your privacy is important to us. This Privacy Policy explains what information PoE Party
         collects for its Path of Exile group tools, how we use it, and your rights regarding your
@@ -36,6 +36,18 @@ export function PrivacyPolicyPage() {
           discovery views
         </li>
         <li>
+          <strong>Party recruitment:</strong> Listings you publish, applications you submit, trial
+          outcomes, and reports. Other users can see a published listing. Applications are shared
+          with the applicant and group organizers, and an accepted trial shares both parties&apos;
+          PoE account names. Reports are available to moderators.
+        </li>
+        <li>
+          <strong>Run recaps:</strong> Members of a participating group can see saved recaps,
+          including participants, strategy, map activity, and timing. Selecting a game log reads it
+          locally in your browser. The service receives the reviewed summary, and the original file
+          stays on your device. If enabled, your browser can remember access to your selected file.
+        </li>
+        <li>
           <strong>Usage data:</strong> High-level app usage and performance data collected through
           Vercel Analytics
         </li>
@@ -60,6 +72,7 @@ export function PrivacyPolicyPage() {
           features
         </li>
         <li>Show public strategy, service, character, and group discovery pages</li>
+        <li>Help players recruit for recurring parties and review their shared runs</li>
         <li>Understand product usage and improve reliability during early access</li>
       </ul>
       <p>
@@ -110,7 +123,7 @@ export function PrivacyPolicyPage() {
       <h2>6. Data Retention</h2>
       <p>
         We retain your data for as long as your account is active. Snapshot history data, economy
-        tracking summaries, stash snapshots, strategy data, and service listing data may be retained
+        tracking summaries, stash snapshots, strategy data, listings, applications, and run recaps may be retained
         to provide historical insights and group workflows. If you want data removed, contact us and
         we will review the request and handle deletion manually where supported.
       </p>
