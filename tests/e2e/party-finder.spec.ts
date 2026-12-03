@@ -117,7 +117,9 @@ test('anonymous players can filter older listings and keep the deep link at sign
   await page.getByRole('button', { name: 'Clear filters' }).click()
   await expect(search).toHaveValue('')
   await search.fill('Amsterdam')
-  await page.getByRole('link', { name: listing.title }).click()
+  await page.getByRole('link', { name: listing.title, exact: true })
+    .getByText(listing.gateway, { exact: true }).click()
+  await expect(page).toHaveURL(new RegExp(`${listingPath}$`))
   await expect(page.getByRole('heading', { name: listing.title, level: 1 })).toBeVisible()
   const details = page.getByRole('region', { name: 'Recruiting details' })
   for (const value of [listing.roles, listing.schedule, listing.gateway, listing.language, listing.activity, listing.loot_split]) {
@@ -203,6 +205,24 @@ test('an eligible founder can open and explicitly publish a public listing', asy
   const formattedRoles = 'Carry, Aurabot, Culler, Crybot'
   await expect(roles).toHaveText(formattedRoles)
   await expect(editor.getByRole('textbox', { name: /\bother\b/i })).toHaveValue('')
+  const schedule = editor.getByRole('group', { name: 'Play times' })
+  const flexible = schedule.getByRole('switch', { name: 'Flexible' })
+  const timeZone = schedule.getByRole('button', { name: /\btime zone\b/i })
+  const publish = editor.getByRole('button', { name: 'Publish for seven days' })
+  await expect(flexible).toBeChecked()
+  await expect(timeZone).toBeHidden()
+  await flexible.press('Space')
+  await expect(flexible).not.toBeChecked()
+  await publish.click()
+  expect(published).toBeNull()
+  await expect(schedule.getByRole('alert')).toHaveText('Set hours for at least one weekday or turn on Flexible.')
+  await chooseListingOption(page, schedule, /\btime zone\b/i, privateDetails.time_zone)
+  await setPlayTime(page, schedule, '18:00', '21:00')
+  await expect(playDay(schedule, 'Monday')).toHaveAccessibleName('Monday, configured')
+  await flexible.press('Space')
+  await expect(flexible).toBeChecked()
+  await expect(timeZone).toBeHidden()
+  await expect(schedule.getByRole('alert')).toHaveCount(0)
   await roles.click()
   for (const label of roleLabels) {
     await expect(roleOptions.getByRole('option', { name: label, exact: true, selected: true })).toBeVisible()
@@ -212,7 +232,7 @@ test('an eligible founder can open and explicitly publish a public listing', asy
     .analyze()
   expect(violations.filter(item => item.impact === 'serious' || item.impact === 'critical')).toEqual([])
   await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: 'Publish for seven days' }).click()
+  await publish.click()
   const card = page.getByRole('article').filter({ has: page.getByRole('link', { name: listing.title }) })
   await expect(card.getByText(formattedRoles, { exact: true })).toBeVisible()
   await expect(card).toContainText('Flexible')
@@ -220,6 +240,8 @@ test('an eligible founder can open and explicitly publish a public listing', asy
   await page.locator('header').getByRole('button', { name: 'Manage listing', exact: true }).click()
   await expect(publicName).toBeFocused()
   await expect(publicName).toHaveValue(listing.title)
+  await expect(flexible).toBeChecked()
+  await expect(timeZone).toBeHidden()
   await expect(roles).toHaveText(formattedRoles)
   await editor.getByRole('textbox', { name: /\bother\b/i }).fill(updatedOther)
   await page.getByRole('button', { name: 'Save and renew' }).click()
@@ -239,6 +261,7 @@ test('managing an older listing carries its free text into Other', async ({ page
   const publicName = page.getByRole('textbox', { name: /^Public listing name\*?$/ })
   await expect(publicName).toHaveValue(listing.title)
   const editor = editorFor(page, publicName)
+  await expect(editor.getByRole('switch', { name: 'Flexible' })).toBeChecked()
   await editor.getByRole('button', { name: openRoles }).click()
   await expect(page.getByRole('option', { name: listing.roles, exact: true, selected: true })).toBeVisible()
   await page.keyboard.press('Escape')
@@ -283,6 +306,7 @@ test('renewing preserves existing roles and multiple windows on the same day', a
     await expect(editor.getByRole('button', { name: `Remove ${role}`, exact: true })).toBeVisible()
   }
   const schedule = editor.getByRole('group', { name: 'Play times' })
+  await expect(schedule.getByRole('switch', { name: 'Flexible' })).not.toBeChecked()
   const start = schedule.getByRole('button', { name: /\bstart time\b/i })
   const end = schedule.getByRole('button', { name: /\bend time\b/i })
   await expect(playDay(schedule, 'Friday')).toHaveAttribute('aria-pressed', 'true')
@@ -363,6 +387,7 @@ test('an active private workspace sets the board and supplies the posting party'
   const editor = editorFor(page, privateName)
   await expect(editor.getByRole('button', { name: openRoles })).toHaveText('Carry, Aurabot')
   const schedule = editor.getByRole('group', { name: 'Play times' })
+  const flexible = schedule.getByRole('switch', { name: 'Flexible' })
   const friday = playDay(schedule, 'Friday')
   const saturday = playDay(schedule, 'Saturday')
   const sunday = playDay(schedule, 'Sunday')
@@ -370,16 +395,32 @@ test('an active private workspace sets the board and supplies the posting party'
   const configuredCheck = 'svg.lucide-check'
   const start = schedule.getByRole('button', { name: /\bstart time\b/i })
   const end = schedule.getByRole('button', { name: /\bend time\b/i })
+  const timeZone = schedule.getByRole('button', { name: /\btime zone\b/i })
   const overnight = schedule.getByText('Ends the next day.')
   const [window] = privateDetails.play_times
+  await expect(flexible).toBeChecked()
+  await expect(start).toBeHidden()
+  await expect(friday).toBeHidden()
+  await flexible.press('Space')
+  await expect(flexible).not.toBeChecked()
   await chooseListingOption(page, schedule, /\btime zone\b/i, privateDetails.time_zone)
 
   await friday.click()
   await expect(friday).toHaveAttribute('aria-pressed', 'true')
+  await expect(friday).toHaveAccessibleName('Friday')
   await setPlayTime(page, schedule, window.start, window.end)
   await expect(friday).toHaveAccessibleName('Friday, configured')
   await expect(friday.locator(configuredCheck)).toBeVisible()
   await expect(overnight).toBeVisible()
+  await flexible.press('Space')
+  await expect(timeZone).toBeHidden()
+  await expect(start).toBeHidden()
+  await flexible.press('Space')
+  await expect(friday).toHaveAccessibleName('Friday, configured')
+  await expect(friday).toHaveAttribute('aria-pressed', 'true')
+  await expect(start).toContainText(window.start)
+  await expect(end).toContainText(window.end)
+  await expect(timeZone).toContainText(privateDetails.time_zone)
 
   await saturday.click()
   await expect(friday).toHaveAttribute('aria-pressed', 'false')
@@ -396,7 +437,7 @@ test('an active private workspace sets the board and supplies the posting party'
   await expect(start).toContainText(window.start)
   await expect(end).toContainText(window.end)
   await expect(overnight).toBeVisible()
-  await expect(schedule.getByRole('button', { name: /\btime zone\b/i })).toContainText(privateDetails.time_zone)
+  await expect(timeZone).toContainText(privateDetails.time_zone)
 
   await saturday.click()
   await schedule.getByRole('button', { name: /remove time slot/i }).click()
@@ -518,6 +559,56 @@ test('retry verifies league access before fetching a private listing again', asy
   canVerify = true
   await page.getByRole('button', { name: 'Try again', exact: true }).click()
   await expect(page.getByRole('heading', { name: privateListing.title, level: 1 })).toBeVisible()
+})
+
+test('a listing organizer opens their card by keyboard and sees management details', async ({ page }) => {
+  await mockApp(page, 'poe1', [], { workspaces: [privateWorkspace] })
+  const accountVerified = await mockPrivateLeagueOptions(page)
+  let releaseLookup: () => void = () => {}
+  const lookupPending = new Promise<void>(resolve => { releaseLookup = resolve })
+  await page.route('**/rest/v1/rpc/list_party_finder_listings', route =>
+    route.fulfill({ json: [privateListing] }),
+  )
+  await page.route('**/rest/v1/rpc/get_party_finder_listing', route => {
+    expect(route.request().postDataJSON()).toEqual({ p_listing_id: privateListing.id })
+    expect(accountVerified()).toBe(true)
+    return route.fulfill({ json: { ...privateListing, details: privateDetails } })
+  })
+  await page.route('**/rest/v1/rpc/my_party_finder_groups', async route => {
+    expect(route.request().postDataJSON()).toEqual({ p_league: privateListing.league })
+    if (new URL(page.url()).pathname === privateListingPath) await lookupPending
+    return route.fulfill({ json: [{
+      id: groupId,
+      name: privateWorkspace.name,
+      league: privateListing.league,
+      is_private: true,
+      listing: { ...privateListing, details: privateDetails },
+      listing_id: privateListing.id,
+      listing_open: true,
+    }] })
+  })
+
+  await page.goto('/party-finder')
+  const card = page.getByRole('link', { name: privateListing.title, exact: true })
+  await card.focus()
+  await expect(card).toBeFocused()
+  const apply = page.getByRole('button', { name: 'Send application' })
+  try {
+    const lookup = page.waitForRequest(request =>
+      request.url().endsWith('/my_party_finder_groups') && new URL(page.url()).pathname === privateListingPath,
+    )
+    await card.press('Enter')
+    await expect(page).toHaveURL(new RegExp(`${privateListingPath}$`))
+    await lookup
+    await expect(page.getByRole('heading', { name: privateListing.title, level: 1 })).toBeVisible()
+    await expect(apply).toHaveCount(0)
+  } finally {
+    releaseLookup()
+  }
+  await expect(page.getByRole('heading', { name: 'You manage this listing' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'View Finder activity' })).toHaveAttribute('href', '/party-finder')
+  await expect(apply).toHaveCount(0)
+  await expect(page.getByRole('textbox', { name: 'Your role, availability, and farming experience' })).toHaveCount(0)
 })
 
 test('a signed-in player with league access can apply from a private link without a workspace', async ({ page }) => {

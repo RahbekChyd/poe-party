@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Button } from '@heroui/react/button'
+import { Switch } from '@heroui/react/switch'
 import { Check, Plus, X } from 'lucide-react'
 import { FieldInput, FieldTextArea, ListBox, SelectField } from '../ui/heroui-native'
 import {
@@ -136,6 +137,7 @@ export function FinderListingForm({ listing, isPrivate, isPending, submitLabel, 
   const [languages, setLanguages] = useState(initial.languages)
   const [other, setOther] = useState(initial.other)
   const [timeZone, setTimeZone] = useState(initial.time_zone)
+  const [flexible, setFlexible] = useState(initial.play_times.length === 0)
   const [playTimes, setPlayTimes] = useState<PlayTimeDraft[]>(() =>
     initial.play_times
       .flatMap(({ days, start, end }) => days.map(day => ({ day, start, end })))
@@ -209,12 +211,16 @@ export function FinderListingForm({ listing, isPrivate, isPending, submitLabel, 
     }
     if (!roles.length) return reportError(form, 'roles', 'Choose at least one role.')
     if (roles.length > maxOpenRoles) return reportError(form, 'roles', 'Choose up to eight roles.')
-    const unfinished = playTimes.find(window => !isCompleteTimeRange(window))
+    if (!flexible && !playTimes.length) {
+      return reportError(form, 'play-times', 'Set hours for at least one weekday or turn on Flexible.')
+    }
+    const schedule = flexible ? [] : playTimes
+    const unfinished = schedule.find(window => !isCompleteTimeRange(window))
     if (unfinished) {
       setActiveDay(finderDays.find(day => day.id === unfinished.day) ?? finderDays[0])
       return reportError(form, 'play-times', 'Choose different start and end times for each time slot.')
     }
-    const timeRanges = groupTimeRanges(playTimes)
+    const timeRanges = groupTimeRanges(schedule)
     if (timeRanges.length > maxTimeRanges) {
       return reportError(form, 'play-times', 'Use up to four different time ranges across the week.')
     }
@@ -314,60 +320,77 @@ export function FinderListingForm({ listing, isPrivate, isPending, submitLabel, 
           tabIndex={-1}
         >
           <legend className="px-1 text-base font-semibold">Play times</legend>
-          <div className="grid grid-cols-1 items-end gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(11rem,15rem)]">
-            <fieldset className="min-w-0 space-y-1">
-              <legend className="text-sm font-medium">Weekdays</legend>
-              <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7">
-                {finderDays.map(day => {
-                  const configured = configuredDays.has(day.id)
-                  return (
-                    <button
-                      type="button"
-                      key={day.id}
-                      className="relative min-h-11 cursor-pointer rounded-md border border-control bg-surface px-1 text-sm hover:bg-default-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50 aria-pressed:border-selected aria-pressed:bg-selected aria-pressed:font-semibold aria-pressed:text-highlight"
-                      aria-label={configured ? `${day.name}, configured` : day.name}
-                      aria-pressed={day.id === activeDay.id}
-                      onClick={() => setActiveDay(day)}
-                    >
-                      {day.short}
-                      {configured && (
-                        <Check size={12} aria-hidden className="absolute top-0.5 right-0.5 text-highlight" />
-                      )}
-                    </button>
-                  )
-                })}
+          <Switch
+            className="min-h-11"
+            isSelected={flexible}
+            isDisabled={isPending}
+            onChange={(isFlexible) => {
+              setFlexible(isFlexible)
+              if (isFlexible && error?.field === 'play-times') setError(undefined)
+            }}
+          >
+            <Switch.Control>
+              <Switch.Thumb />
+            </Switch.Control>
+            <span className="text-sm font-medium">Flexible</span>
+          </Switch>
+          {!flexible && (
+            <>
+              <div className="grid grid-cols-1 items-end gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(11rem,15rem)]">
+                <fieldset className="min-w-0 space-y-1">
+                  <legend className="text-sm font-medium">Weekdays</legend>
+                  <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7">
+                    {finderDays.map(day => {
+                      const configured = configuredDays.has(day.id)
+                      return (
+                        <button
+                          type="button"
+                          key={day.id}
+                          className="relative min-h-11 cursor-pointer rounded-md border border-control bg-surface px-1 text-sm hover:bg-default-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50 aria-pressed:border-selected aria-pressed:bg-selected aria-pressed:font-semibold aria-pressed:text-highlight"
+                          aria-label={configured ? `${day.name}, configured` : day.name}
+                          aria-pressed={day.id === activeDay.id}
+                          onClick={() => setActiveDay(day)}
+                        >
+                          {day.short}
+                          {configured && (
+                            <Check size={12} aria-hidden className="absolute top-0.5 right-0.5 text-highlight" />
+                          )}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </fieldset>
+                <ChoiceField label="Time zone" value={timeZone} options={timeZoneOptions} onChange={setTimeZone} />
               </div>
-            </fieldset>
-            <ChoiceField label="Time zone" value={timeZone} options={timeZoneOptions} onChange={setTimeZone} />
-          </div>
-          <div className="border-t border-divider pt-3">
-            <fieldset className="min-w-0 space-y-3">
-              <legend className="mb-2 text-sm font-semibold">{activeDay.name}</legend>
-              {visibleWindows.map((window, index) => (
-                <PlayTimeSlot
-                  key={window.id}
-                  window={window}
-                  number={visibleWindows.length > 1 ? index + 1 : undefined}
-                  onChange={updateTimeSlot}
-                  onRemove={activeWindows.length ? () => removeTimeSlot(window.id) : undefined}
-                >
-                  {canAddTimeSlot && index === visibleWindows.length - 1 && (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      className="min-h-11"
-                      isDisabled={!activeWindows.every(isCompleteTimeRange)}
-                      onPress={addTimeSlot}
+              <div className="border-t border-divider pt-3">
+                <fieldset className="min-w-0 space-y-3">
+                  <legend className="mb-2 text-sm font-semibold">{activeDay.name}</legend>
+                  {visibleWindows.map((window, index) => (
+                    <PlayTimeSlot
+                      key={window.id}
+                      window={window}
+                      number={visibleWindows.length > 1 ? index + 1 : undefined}
+                      onChange={updateTimeSlot}
+                      onRemove={activeWindows.length ? () => removeTimeSlot(window.id) : undefined}
                     >
-                      <Plus size={16} aria-hidden /> Add time slot
-                    </Button>
-                  )}
-                </PlayTimeSlot>
-              ))}
-            </fieldset>
-          </div>
-          {!playTimes.length && <p className="text-sm text-default-600">Flexible when no hours are set.</p>}
+                      {canAddTimeSlot && index === visibleWindows.length - 1 && (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          className="min-h-11"
+                          isDisabled={!activeWindows.every(isCompleteTimeRange)}
+                          onPress={addTimeSlot}
+                        >
+                          <Plus size={16} aria-hidden /> Add time slot
+                        </Button>
+                      )}
+                    </PlayTimeSlot>
+                  ))}
+                </fieldset>
+              </div>
+            </>
+          )}
           {fieldError('play-times')}
         </fieldset>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

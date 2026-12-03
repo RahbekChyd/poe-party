@@ -343,14 +343,22 @@ function FinderBoard({ userId }: { userId: ReturnType<typeof usePartyFinderUser>
           </div>
         )}
         {visibleListings.map(listing => (
-          <article className={`${panelClass} min-w-0 space-y-3`} key={listing.id}>
-            <p className="text-sm text-default-500 wrap-anywhere">
-              PoE1 · {listing.league}{listing.is_private ? ' · Private league' : ''}
-            </p>
-            <h2 className="break-words text-xl font-semibold">
-              <a className={linkClass} href={listingPath(listing.id)}>{listing.title}</a>
-            </h2>
-            <ListingFacts listing={listing} />
+          <article className="min-w-0" key={listing.id}>
+            <a
+              href={listingPath(listing.id)}
+              aria-labelledby={`finder-listing-${listing.id}`}
+              className={`${panelClass} group block space-y-3 hover:border-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary`}
+            >
+              <p className="text-sm text-default-500 wrap-anywhere">
+                PoE1 · {listing.league}{listing.is_private ? ' · Private league' : ''}
+              </p>
+              <h2 id={`finder-listing-${listing.id}`}
+                className="break-words text-xl font-semibold text-brand-readable underline-offset-4 group-hover:underline"
+              >
+                {listing.title}
+              </h2>
+              <ListingFacts listing={listing} />
+            </a>
           </article>
         ))}
       </section>
@@ -380,9 +388,11 @@ export function PartyFinderListingPage({ listingId }: { listingId: string }) {
     (!listingData.is_private || directory.data.leagues.some((league) => league.id === listingData.league))
     ? listingData : null
   const applications = usePartyFinderApplications(userId, !!listing)
+  const groups = usePartyFinderGroups(userId, listing?.league)
   const action = usePartyFinderAction()
   const report = usePartyFinderAction()
   const existingApplication = applications.data?.find(item => item.is_applicant && item.listing_id === listingId)
+  const managesListing = groups.data?.some(group => group.listing_id === listingId)
 
   async function retryListing() {
     const refreshedDirectory = await directory.refetch()
@@ -427,9 +437,15 @@ export function PartyFinderListingPage({ listingId }: { listingId: string }) {
           </section>
           <ShareListingButton listing={listing} />
           <section className={`${panelClass} space-y-3`}>
-            <h2 className="text-xl font-semibold">Apply for a trial run</h2>
-            {!userId ? (
+            <h2 className="text-xl font-semibold">
+              {managesListing ? 'You manage this listing' : 'Apply for a trial run'}
+            </h2>
+            {managesListing ? (
+              <a className={linkClass} href="/party-finder">View Finder activity</a>
+            ) : !userId ? (
               <a className={linkClass} href={getLoginHref(listingPath(listingId))}>Sign in with PoE to apply</a>
+            ) : groups.isPending || applications.isPending ? (
+              <p role="status" className="text-sm text-default-500">Checking application status…</p>
             ) : existingApplication ? (
               <a className={linkClass} href="/party-finder">View your application</a>
             ) : (

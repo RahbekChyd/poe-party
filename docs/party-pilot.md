@@ -23,14 +23,18 @@ listings and their detail links require verified access to that league. Verified
 admins post in the party's saved league, including when they are the only member.
 Listings expire after seven days unless renewed. Applications are private and
 players still redeem a workspace invitation to join after a trial.
+Open a listing by clicking anywhere on its card. Current party members cannot
+apply to their own party. Organizers see a link to their Finder activity from
+their listing.
 
 ### Listing details
 
 Choose one or more **Open roles**, your usual play times, a region, and the
-languages your party uses. In **Play times**, set the time zone for the week
-and select each weekday to edit its hours. A check mark shows which days have
-configured hours. If a day ends earlier than it starts, its time window
-continues into the following day. An empty weekly schedule is flexible.
+languages your party uses. Leave **Flexible** on in **Play times** to arrange
+hours with applicants. To publish regular hours, turn it off, set the time
+zone for the week, and select each weekday to edit its hours. A check mark
+shows which days have configured hours. If a day ends earlier than it starts,
+its time window continues into the following day.
 Use **Other** for farming plans, map tiers, loot arrangements, or extra languages.
 Older listings keep their original details until you save them in the updated
 form. You can keep or remove roles saved before the role picker was simplified.
