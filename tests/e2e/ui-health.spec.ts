@@ -133,7 +133,7 @@ test('workspace onboarding offers usable create, join, and solo dialogs', async 
   await mockApp(page, 'none')
   await page.goto('/dashboard')
   await expect(page.getByRole('heading', { name: 'Set up your party' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Find a party' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Find a party' })).toHaveAttribute('href', '/party-finder')
   await expectContained(page)
 
   for (const [action, title] of [

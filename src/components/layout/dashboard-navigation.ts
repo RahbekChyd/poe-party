@@ -110,7 +110,7 @@ export const dashboardNavigation: readonly DashboardNavSection[] = [
 
 export const dashboardNavigationWithHistory: readonly DashboardNavSection[] = dashboardNavigation.map(
   (section) => section.label === 'Runs'
-    ? { ...section, items: [{ label: 'Run history', to: '/dashboard/runs', icon: History }, ...section.items] }
+    ? { ...section, items: [{ label: 'Party runs', to: '/dashboard/runs', icon: History }, ...section.items] }
     : section,
 )
 

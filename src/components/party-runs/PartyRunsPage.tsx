@@ -183,7 +183,11 @@ export function PartyRunsPage() {
       {pilot.isError ? <p role="alert">Run access could not be checked. <button className="text-brand-readable"
         onClick={() => void pilot.refetch()}>Try again</button></p> : null}
       {(!availableGroup || pilot.data === false) && (
-        <p className="text-default-600">Run recording is available to participating PoE1 parties during the pilot.</p>
+        <p className="text-default-600">
+          {availableGroup
+            ? 'Your party needs an invitation to the run-recording pilot to start and review runs.'
+            : 'Run recording is available to shared PoE1 workspaces in the pilot.'}
+        </p>
       )}
       {availableGroup && pilot.data && <PartyRunWorkspace key={availableGroup} groupId={availableGroup} />}
     </DashboardPage>

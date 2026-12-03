@@ -4,7 +4,6 @@ import { Link } from '@tanstack/react-router'
 import { ChevronRight, Plus, LogIn, Search, User } from 'lucide-react'
 import { useMyGroups } from '../../hooks/useGroups'
 import { useGroupStore } from '../../store/group-store'
-import { usePartyFinderListings } from '../party-finder/usePartyFinder'
 import { CreateGroupModal } from './CreateGroupModal'
 import { JoinGroupModal } from './JoinGroupModal'
 import { SoloGroupModal } from './SoloGroupModal'
@@ -18,7 +17,6 @@ const choiceClass = 'bg-content1 hover:bg-default-50 focus-visible:outline-prima
 
 export function GroupGate({ children }: GroupGateProps) {
   const { data: memberships, isLoading, isFetching, isError, refetch } = useMyGroups()
-  const { data: finderListings } = usePartyFinderListings(memberships?.length === 0)
   const activeGroupId = useGroupStore((s) => s.activeGroupId)
   const setActiveGroupId = useGroupStore((s) => s.setActiveGroupId)
   const [createOpen, setCreateOpen] = useState(false)
@@ -81,16 +79,14 @@ export function GroupGate({ children }: GroupGateProps) {
                 <ChevronRight size={17} className="text-default-500 shrink-0" aria-hidden="true" />
               </button>
             ))}
-            {!!finderListings?.length && (
-              <Link to="/party-finder" className={choiceClass} aria-labelledby="finder-label" aria-describedby="finder-choice">
-                <Search size={19} className="text-default-500 shrink-0" aria-hidden="true" />
-                <span className="min-w-0 flex-1">
-                  <span id="finder-label" className="text-foreground block text-sm font-semibold">Find a party</span>
-                  <span id="finder-choice" className="text-default-500 mt-0.5 block text-sm">Browse PoE1 groups with open spots.</span>
-                </span>
-                <ChevronRight size={17} className="text-default-500 shrink-0" aria-hidden="true" />
-              </Link>
-            )}
+            <Link to="/party-finder" className={choiceClass} aria-labelledby="finder-label" aria-describedby="finder-choice">
+              <Search size={19} className="text-default-500 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 flex-1">
+                <span id="finder-label" className="text-foreground block text-sm font-semibold">Find a party</span>
+                <span id="finder-choice" className="text-default-500 mt-0.5 block text-sm">Browse PoE1 groups with open spots.</span>
+              </span>
+              <ChevronRight size={17} className="text-default-500 shrink-0" aria-hidden="true" />
+            </Link>
           </div>
           <button
             type="button"

@@ -46,9 +46,15 @@ test.describe('public application shell', () => {
     await expect(hero.getByRole('link', { name: 'Explore a sample party' }))
       .toHaveAttribute('href', '/preview')
     await expect(page.getByRole('link', { name: 'Try public analysis' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Find a party' })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Find a party' })).toHaveAttribute('href', '/party-finder')
     await hero.getByRole('link', { name: 'Explore a sample party' }).click()
     await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible()
+  })
+
+  test('Party Finder is accessible from home even when recruitment is empty', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('link', { name: 'Find a party' }).click()
+    await expect(page.getByText('No groups are recruiting right now.')).toBeVisible()
   })
 
   test('home offers Party Finder when recruitment is open', async ({ page }) => {
@@ -56,7 +62,8 @@ test.describe('public application shell', () => {
       route.fulfill({ json: [finderListing] }),
     )
     await page.goto('/')
-    await expect(page.getByRole('link', { name: 'Find a party' })).toHaveAttribute('href', '/party-finder')
+    await page.getByRole('link', { name: 'Find a party' }).click()
+    await expect(page.getByRole('link', { name: finderListing.title })).toBeVisible()
   })
 
   test('login keeps the OAuth action in the initial mobile viewport', async ({ page }) => {

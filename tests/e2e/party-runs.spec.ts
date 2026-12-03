@@ -77,9 +77,10 @@ test('a party records and reviews a run without sending the client log', async (
   await expect(page.getByRole('region', { name: 'Run history' }).getByText('1 map · 1 min in maps')).toBeVisible()
 })
 
-test('private run recording requires pilot access', async ({ page }) => {
+test('Party runs are discoverable before the group has pilot access', async ({ page }) => {
   await mockApp(page, 'poe1')
-  await page.goto('/dashboard/runs')
-  await expect(page.getByText('Run recording is available to participating PoE1 parties during the pilot.')).toBeVisible()
+  await page.goto('/dashboard')
+  await page.getByRole('main').getByRole('link', { name: 'Party runs', exact: true }).click()
+  await expect(page.getByText('Your party needs an invitation to the run-recording pilot to start and review runs.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Start run', exact: true })).toHaveCount(0)
 })

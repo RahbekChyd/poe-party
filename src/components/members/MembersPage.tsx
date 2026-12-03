@@ -40,26 +40,81 @@ import { DropdownCaret, FieldInput, ListBox, SelectField, UserAvatar } from '../
 import { DashboardPage, DashboardPageHeader } from '../ui/dashboard'
 import { QueryStatePanel } from '../ui/QueryStatePanel'
 
-function GameplayRoleForm({
+function AutosaveMemberField({
+  label, placeholder, savedValue, save, maxLength, className,
+}: {
+  label: string
+  placeholder: string
+  savedValue: string | null
+  save: (value: string | null) => Promise<unknown>
+  maxLength?: number
+  className?: string
+}) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+
+  async function saveOnBlur(input: string) {
+    if (status === 'saving' || draft === null) return
+    const value = input.trim() || null
+    if (value === (savedValue || null)) {
+      setDraft(null)
+      setStatus('idle')
+      return
+    }
+
+    setStatus('saving')
+    try {
+      await save(value)
+      setDraft(null)
+      setStatus('saved')
+    } catch {
+      setStatus('error')
+    }
+  }
+
+  return (
+    <div className={className}>
+      <FieldInput
+        size="sm"
+        label={label}
+        placeholder={placeholder}
+        value={draft ?? savedValue ?? ''}
+        maxLength={maxLength}
+        isReadOnly={status === 'saving'}
+        onValueChange={(value) => {
+          setDraft(value)
+          setStatus('idle')
+        }}
+        onBlur={(event) => void saveOnBlur(event.currentTarget.value)}
+      />
+      {status === 'error' ? (
+        <p role="alert" className="mt-1 text-xs text-danger">Couldn’t save {label}. Reopen the field and leave it to retry.</p>
+      ) : (
+        <p role="status" className="mt-1 min-h-4 text-xs text-default-600">
+          {status === 'saving' ? 'Saving…' : status === 'saved' ? 'Saved' : ''}
+        </p>
+      )}
+    </div>
+  )
+}
+
+function GameplayRoleField({
   groupId, memberId, savedRole,
 }: {
   groupId: string
   memberId: string
   savedRole: string | null
 }) {
-  const [role, setRole] = useState(savedRole ?? '')
-  const save = useSetPartyGameplayRole(groupId)
+  const { mutateAsync } = useSetPartyGameplayRole(groupId)
   return (
-    <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => {
-      event.preventDefault()
-      save.mutate({ memberId, gameplayRole: role.trim() })
-    }}>
-      <FieldInput size="sm" label="Gameplay role" value={role} onValueChange={setRole}
-        maxLength={40} placeholder="e.g. Aurabot" className="max-w-60" />
-      <Button size="sm" type="submit" variant="secondary"
-        isDisabled={save.isPending || role.trim() === (savedRole ?? '')}>Save role</Button>
-      {save.isError ? <p role="alert" className="text-sm text-danger">The gameplay role could not be saved.</p> : null}
-    </form>
+    <AutosaveMemberField
+      label="Gameplay role"
+      placeholder="e.g. Aurabot"
+      savedValue={savedRole}
+      maxLength={40}
+      className="max-w-60"
+      save={(value) => mutateAsync({ memberId, gameplayRole: value ?? '' })}
+    />
   )
 }
 
@@ -140,18 +195,7 @@ function MyPobSection({
   pob_support_code: string | null
   isSolo: boolean
 }) {
-  const [draft, setDraft] = useState<{ code: string; support: string } | null>(null)
-  const { mutate: savePob, isPending, isError, isSuccess } = useUpdatePobCodes()
-  const { code, support } = draft ?? { code: pob_code ?? '', support: pob_support_code ?? '' }
-
-  const isDirty = code !== (pob_code ?? '') || support !== (pob_support_code ?? '')
-
-  const handleSave = () => {
-    if (!isDirty || isPending) return
-    savePob({ pob_code: code || null, pob_support_code: support || null }, {
-      onSuccess: () => setDraft(null),
-    })
-  }
+  const { mutateAsync: savePob } = useUpdatePobCodes()
 
   return (
     <div className="flex flex-col gap-1">
@@ -159,33 +203,22 @@ function MyPobSection({
         <p className="text-default-500 text-xs">Party members can use your support build as a buff source in Analysis.</p>
       )}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <FieldInput
-          size="sm"
+        <AutosaveMemberField
           label="PoB"
           placeholder="Import code"
-          value={code}
-          onValueChange={(value) => setDraft({ code: value, support })}
-          isReadOnly={isPending}
+          savedValue={pob_code}
+          save={(pob_code) => savePob({ pob_code })}
           className="min-w-0"
         />
         {!isSolo && (
-          <FieldInput
-            size="sm"
+          <AutosaveMemberField
             label="Party support PoB"
             placeholder="Support character"
-            value={support}
-            onValueChange={(value) => setDraft({ code, support: value })}
-            isReadOnly={isPending}
+            savedValue={pob_support_code}
+            save={(pob_support_code) => savePob({ pob_support_code })}
             className="min-w-0"
           />
         )}
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" variant="secondary" onPress={handleSave} isDisabled={!isDirty} isPending={isPending}>
-          {isPending ? 'Saving…' : 'Save PoB codes'}
-        </Button>
-        {isError && isDirty && <p role="alert" className="text-danger text-xs">Couldn’t save the codes. Try again.</p>}
-        {isSuccess && !isDirty && <p role="status" className="text-success text-xs">PoB codes saved.</p>}
       </div>
     </div>
   )
@@ -644,8 +677,8 @@ export function MembersPage() {
                 </div>
 
                 {!isSolo && activeGroupId && (isSelectedMe || myRole === 'admin') && (
-                  <GameplayRoleForm
-                    key={`${activeGroupId}:${selectedMember.user.id}:${selectedMember.gameplay_role ?? ''}`}
+                  <GameplayRoleField
+                    key={`${activeGroupId}:${selectedMember.user.id}`}
                     groupId={activeGroupId}
                     memberId={selectedMember.user.id}
                     savedRole={selectedMember.gameplay_role}

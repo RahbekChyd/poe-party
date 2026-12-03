@@ -2,7 +2,6 @@ import { Dropdown } from '@heroui/react/dropdown'
 import { createLink, Link, useRouterState } from '@tanstack/react-router'
 import { Check } from 'lucide-react'
 import { useActiveGroupContext } from '../../hooks/useGroups'
-import { usePartyRunPilot } from '../party-runs/usePartyRuns'
 import { cn } from '../../lib/utils'
 import {
   dashboardNavigation,
@@ -15,9 +14,8 @@ const MenuLink = createLink(Dropdown.Item)
 
 export function MobileBottomNav() {
   const { location } = useRouterState()
-  const { groupId, game, isSolo } = useActiveGroupContext()
-  const { data: pilot } = usePartyRunPilot(game === 'poe1' && !isSolo ? groupId : null)
-  const navigation = pilot ? dashboardNavigationWithHistory : dashboardNavigation
+  const { game, isSolo } = useActiveGroupContext()
+  const navigation = game === 'poe1' && !isSolo ? dashboardNavigationWithHistory : dashboardNavigation
 
   return (
     <nav

@@ -168,14 +168,21 @@ export function useSetPartyGameplayRole(groupId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async ({ memberId, gameplayRole }: { memberId: string; gameplayRole: string }) => {
-      const { error } = await supabase.rpc('set_party_gameplay_role', {
+      const { data, error } = await supabase.rpc('set_party_gameplay_role', {
         p_group_id: groupId,
         p_member_id: memberId,
         p_gameplay_role: gameplayRole,
       })
       if (error) throw error
+      return data as string | null
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.groups.members(groupId) }),
+    onSuccess: (gameplay_role, { memberId }) => {
+      const queryKey = queryKeys.groups.members(groupId)
+      queryClient.setQueryData<GroupMember[]>(queryKey, (members) =>
+        members?.map((member) => member.user.id === memberId ? { ...member, gameplay_role } : member),
+      )
+      return queryClient.invalidateQueries({ queryKey })
+    },
   })
 }
 
@@ -183,7 +190,7 @@ export function useUpdatePobCodes() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async (values: { pob_code: string | null; pob_support_code: string | null }) => {
+    mutationFn: async (values: { pob_code: string | null } | { pob_support_code: string | null }) => {
       const {
         data: { user },
       } = await supabase.auth.getUser()

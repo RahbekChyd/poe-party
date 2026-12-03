@@ -36,7 +36,7 @@ for (const mode of ['signed-in', 'sample'] as const) {
           await expect(nav).toBeInViewport({ ratio: 0.99 })
           if (viewport.width >= 1024) {
             await expect(nav.getByRole('link', { name: heading, exact: true })).toHaveAttribute('aria-current', 'page')
-            await expect(nav.getByRole('link')).toHaveCount(8)
+            await expect(nav.getByRole('link')).toHaveCount(mode === 'signed-in' ? 9 : 8)
           }
           if (heading === overview) {
             const run = page.getByRole('region', { name: 'Run summary', exact: true })

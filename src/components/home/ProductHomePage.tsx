@@ -17,7 +17,6 @@ import { previewStrategies } from '../../lib/preview-fixtures'
 import { GITHUB_URL } from '../../lib/seo'
 import { formatCurrencyAmount } from '../../lib/utils'
 import { Footer } from '../layout/Footer'
-import { usePartyFinderListings } from '../party-finder/usePartyFinder'
 import { EntryScene } from '../shared/EntryScene'
 
 const loop = [
@@ -84,7 +83,6 @@ function SignInLink({
 export function ProductHomePage() {
   useLeagueTheme(featuredLeagueTheme)
   const featuredSeason = featuredLeagueTheme ? leagueThemeDetails[featuredLeagueTheme] : null
-  const { data: finderListings } = usePartyFinderListings()
 
   return (
     <div className="entry-home bg-background min-h-dvh">
@@ -181,11 +179,9 @@ export function ProductHomePage() {
                   <ArrowRight size={17} aria-hidden="true" />
                 </Link>
               </div>
-              {!!finderListings?.length && (
-                <Link to="/party-finder" className="entry-nav-link mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-medium">
-                  Find a party <ArrowRight size={16} aria-hidden="true" />
-                </Link>
-              )}
+              <Link to="/party-finder" className="entry-nav-link mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-medium">
+                Find a party <ArrowRight size={16} aria-hidden="true" />
+              </Link>
             </div>
 
             <figure className="entry-hero-art">

@@ -1,9 +1,10 @@
 # PoE Party recruitment and run pilot
 
 The pilot serves recurring parties in one active PoE1 PC Softcore Trade challenge
-league. Find a party can be browsed anonymously and appears on the homepage
-when there are live listings. Recruitment
-management and private run capture require separate workspace admission.
+league. Find a party can be browsed anonymously from the homepage, even when
+the list is empty. Shared PoE1 workspaces can open Party runs before they
+are admitted to the pilot. Recruitment management and private run capture
+require separate workspace admission.
 
 ## Enable the pilot
 
