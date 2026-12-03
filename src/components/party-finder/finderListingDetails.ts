@@ -15,38 +15,26 @@ export interface FinderListingDetails {
   other: string
 }
 
-export const finderRoleGroups = [
-  {
-    label: 'Combat',
-    options: [
-      { id: 'carry', label: 'Carry / DPS', aliases: ['dps', 'carry', 'damage dealer'] },
-      { id: 'mapper', label: 'Map clear', aliases: ['mapper', 'clear', 'clear speed'] },
-      { id: 'bosser', label: 'Boss DPS', aliases: ['bosser', 'boss carry', 'boss damage'] },
-      { id: 'culler', label: 'Culler / magic find', aliases: ['culler', 'magic find', 'mf', 'mf culler'] },
-    ],
-  },
-  {
-    label: 'Support',
-    options: [
-      { id: 'aurabot', label: 'Aurabot', aliases: ['aura support', 'aura bot'] },
-      { id: 'cursebot', label: 'Cursebot', aliases: ['curse support', 'curse bot', 'hex support'] },
-      { id: 'mana_guardian', label: 'Mana Guardian', aliases: ['manabot', 'mana support'] },
-      { id: 'crybot', label: 'Crybot / warcry', aliases: ['crybot', 'warcry', 'warcry support'] },
-      { id: 'banner_fortify', label: 'Banner / Fortify', aliases: ['banner', 'fortify', 'banner support', 'bannerbot'] },
-      { id: 'link_support', label: 'Link support', aliases: ['link', 'linkbot'] },
-      { id: 'debuff_support', label: 'Debuff support', aliases: ['shockbot', 'wither', 'shock', 'exposure'] },
-      { id: 'mine_support', label: 'Mine support', aliases: ['minebot', 'miner'] },
-    ],
-  },
-  {
-    label: 'Utility',
-    options: [
-      { id: 'resetter', label: '5-way resetter', aliases: ['resetter', 'reset', '5 way resetter'] },
-      { id: 'map_prep', label: 'Map prep / Atlas', aliases: ['map prep', 'map preparation', 'atlas', 'map roller'] },
-      { id: 'trader', label: 'Trader', aliases: ['seller', 'trade'] },
-      { id: 'flexible', label: 'Flexible', aliases: ['any role', 'any', 'flex'] },
-    ],
-  },
+export const finderRoles = [
+  { id: 'carry', label: 'Carry', aliases: ['dps', 'damage dealer'] },
+  { id: 'culler', label: 'Culler', aliases: ['magic find', 'mf', 'mf culler'] },
+  { id: 'aurabot', label: 'Aurabot', aliases: ['aura support', 'aura bot'] },
+  { id: 'cursebot', label: 'Cursebot', aliases: ['curse support', 'curse bot', 'hex support'] },
+  { id: 'mana_guardian', label: 'Mana Guardian', aliases: ['manabot', 'mana support'] },
+  { id: 'crybot', label: 'Crybot', aliases: ['warcry', 'warcry support'] },
+  { id: 'banner_fortify', label: 'Banner / Fortify', aliases: ['banner', 'fortify', 'banner support', 'bannerbot'] },
+  { id: 'resetter', label: '5-way resetter', aliases: ['resetter', 'reset', '5 way resetter'] },
+  { id: 'map_prep', label: 'Map prep / Atlas', aliases: ['map prep', 'map preparation', 'atlas', 'map roller'] },
+  { id: 'trader', label: 'Trader', aliases: ['seller', 'trade'] },
+  { id: 'flexible', label: 'Flexible', aliases: ['any role', 'any', 'flex'] },
+]
+
+export const retiredFinderRoles = [
+  { id: 'mapper', label: 'Map clear', aliases: ['mapper', 'clear', 'clear speed'] },
+  { id: 'bosser', label: 'Boss DPS', aliases: ['bosser', 'boss carry', 'boss damage'] },
+  { id: 'link_support', label: 'Link support', aliases: ['link', 'linkbot'] },
+  { id: 'debuff_support', label: 'Debuff support', aliases: ['shockbot', 'wither', 'shock', 'exposure'] },
+  { id: 'mine_support', label: 'Mine support', aliases: ['minebot', 'miner'] },
 ]
 
 export const finderRegions = [
@@ -94,7 +82,7 @@ export const finderTimeOptions = Array.from({ length: 48 }, (_, index) => {
   return `${hours}:${minutes}`
 })
 
-const finderRoles = finderRoleGroups.flatMap(({ options }) => options)
+const listingRoles = [...finderRoles, ...retiredFinderRoles]
 
 const legacyRegionNames = new Map(Object.entries({
   na: 'north_america',
@@ -151,7 +139,7 @@ export function finderListingFacts(listing: FinderListing) {
   const { details } = listing
   return details
     ? [
-      { label: 'Open roles', value: optionLabels(details.roles, finderRoles) },
+      { label: 'Open roles', value: optionLabels(details.roles, listingRoles) },
       { label: 'Play times', value: formatPlayTimes(details.play_times, details.time_zone) },
       { label: 'Region', value: optionLabels([details.region], finderRegions) },
       { label: 'Language', value: optionLabels(details.languages, finderLanguages) },
@@ -198,7 +186,7 @@ export function initialFinderListingDetails(listing: FinderListing | null): Find
     return { ids: [...ids], remaining }
   }
 
-  const roles = migrateChoices(listing.roles, finderRoles, 8)
+  const roles = migrateChoices(listing.roles, listingRoles, 8)
   const languages = migrateChoices(listing.language, finderLanguages, 6)
   const gateway = listing.gateway.trim().toLowerCase()
   const matchedRegion = finderRegions.find(({ id, label }) => id === gateway || label.toLowerCase() === gateway)

@@ -26,13 +26,14 @@ players still redeem a workspace invitation to join after a trial.
 
 ### Listing details
 
-Choose the roles you want to recruit, your usual play times, a region, and the
-languages your party uses. A time window can cover several days. If its end
-time is earlier than its start, the window ends the following day in the
-selected time zone. Choose **Flexible** when you arrange sessions as you go.
+Choose one or more **Open roles**, your usual play times, a region, and the
+languages your party uses. In **Play times**, set the time zone for the week
+and select each weekday to edit its hours. A check mark shows which days have
+configured hours. If a day ends earlier than it starts, its time window
+continues into the following day. An empty weekly schedule is flexible.
 Use **Other** for farming plans, map tiers, loot arrangements, or extra languages.
 Older listings keep their original details until you save them in the updated
-form.
+form. You can keep or remove roles saved before the role picker was simplified.
 
 The role picker uses terms from PoE1 duo and larger group builds. Players can
 cover several roles, and the builds that fill them change by league.
@@ -42,10 +43,10 @@ cover several roles, and the builds that fill them change by league.
 
 | Roles | What to recruit for |
 | --- | --- |
-| Carry, mapper, bosser | Main damage, fast map clear, or single-target damage for bosses. |
+| Carry | Main damage for the party, including map clear or boss damage. |
 | Aurabot, cursebot, Mana Guardian | Allied auras, enemy curses, or mana-based defensive support. |
-| Crybot, banner/Fortify, link support | Warcry buffs, banner or Fortify support, or a Link skill focused on a teammate. |
-| Debuff support, mine support, culler | Ailments, marks, exposure, or other enemy effects, mine-based utility, or finishing enemies with culling and optional magic find. |
+| Crybot, banner/Fortify | Warcry buffs or banner and Fortify support. |
+| Culler | Finishes enemies with culling and may also use magic find. |
 | 5-way resetter, map prep, trader | Resets in Domain of Timeless Conflict, map setup and Atlas coordination, or handling trades for the group. |
 | Flexible | Open to players who can fill several roles or want to work out the team setup together. |
 

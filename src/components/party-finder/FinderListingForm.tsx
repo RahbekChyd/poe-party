@@ -1,15 +1,16 @@
-import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Button } from '@heroui/react/button'
-import { Check, Plus } from 'lucide-react'
-import { FieldInput, FieldTextArea, ListBox, NativeCheckbox, SelectField } from '../ui/heroui-native'
+import { Check, Plus, X } from 'lucide-react'
+import { FieldInput, FieldTextArea, ListBox, SelectField } from '../ui/heroui-native'
 import {
   finderDays,
   finderLanguages,
   finderRegions,
-  finderRoleGroups,
+  finderRoles,
   finderTimeOptions,
   formatFinderTimeZone,
   initialFinderListingDetails,
+  retiredFinderRoles,
   type FinderListingDetails,
   type FinderPlayTime,
 } from './finderListingDetails'
@@ -22,7 +23,9 @@ const daylightZones = intlWithZones.supportedValuesOf?.('timeZone') ?? [
   'Asia/Dubai', 'Asia/Kolkata', 'Asia/Singapore', 'Asia/Tokyo', 'Australia/Sydney',
 ]
 
-type PlayTimeDraft = FinderPlayTime & { id: number }
+const maxOpenRoles = 8
+const maxTimeRanges = 4
+type PlayTimeDraft = Omit<FinderPlayTime, 'days'> & { id: number; day: number }
 type ErrorField = 'title' | 'roles' | 'play-times' | 'region' | 'language' | 'other'
 type FormError = { field: ErrorField; message: string }
 
@@ -55,58 +58,62 @@ function ChoiceField({ label, value, options, onChange, isInvalid }: {
 
 const timeChoices = finderTimeOptions.map(time => ({ id: time, label: time }))
 
-function PlayTimeEditor({ window, number, onChange, onRemove }: {
+function isCompleteTimeRange({ start, end }: PlayTimeDraft) {
+  return Boolean(start && end && start !== end)
+}
+
+function groupTimeRanges(playTimes: PlayTimeDraft[]) {
+  const grouped = new Map<string, FinderPlayTime>()
+  for (const { day, start, end } of playTimes) {
+    const key = `${start}-${end}`
+    const range = grouped.get(key)
+    if (!range) grouped.set(key, { days: [day], start, end })
+    else if (!range.days.includes(day)) range.days.push(day)
+  }
+  return [...grouped.values()].map(range => ({
+    ...range,
+    days: range.days.sort((a, b) => a - b),
+  }))
+}
+
+function PlayTimeSlot({ window, number, onChange, onRemove }: {
   window: PlayTimeDraft
-  number: number
+  number?: number
   onChange: (value: PlayTimeDraft) => void
-  onRemove: () => void
+  onRemove?: () => void
 }) {
   return (
-    <fieldset
-      className="min-w-0 space-y-3 rounded-lg border border-divider px-3 pb-3 sm:px-4"
+    <div
+      className="min-w-0 space-y-1"
+      role={number === undefined ? undefined : 'group'}
+      aria-label={number === undefined ? undefined : `Time slot ${number}`}
       data-finder-time-slot={window.id}
     >
-      <legend className="px-1 text-sm font-medium">{`Time slot ${number}`}</legend>
-      <fieldset className="min-w-0 space-y-1">
-        <legend className="text-sm font-medium">Days</legend>
-        <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7">
-          {finderDays.map(day => (
-            <label
-              key={day.id}
-              className="flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-md border border-control bg-surface px-1 text-sm has-checked:border-selected has-checked:bg-selected has-checked:text-highlight has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary"
-            >
-              <input
-                type="checkbox"
-                className="sr-only"
-                aria-label={day.name}
-                checked={window.days.includes(day.id)}
-                onChange={(event) => onChange({
-                  ...window,
-                  days: event.target.checked
-                    ? [...window.days, day.id].sort((a, b) => a - b)
-                    : window.days.filter(value => value !== day.id),
-                })}
-              />
-              {window.days.includes(day.id) && <Check size={12} aria-hidden className="shrink-0" />}
-              {day.short}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      {number !== undefined && <p className="text-sm font-medium">Time slot {number}</p>}
       <div className="grid grid-cols-2 gap-3">
         <ChoiceField label="Start time" value={window.start} options={timeChoices}
           onChange={start => onChange({ ...window, start })} />
         <ChoiceField label="End time" value={window.end} options={timeChoices}
           onChange={end => onChange({ ...window, end })} />
       </div>
-      {window.start && window.end && window.end < window.start && (
-        <p className="text-sm text-default-600">Ends the next day.</p>
+      {onRemove && (
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
+          {window.start && window.end && window.end < window.start && (
+            <p className="text-sm text-default-600">Ends the next day.</p>
+          )}
+          <Button
+            type="button"
+            variant="tertiary"
+            size="sm"
+            onPress={onRemove}
+            aria-label={number === undefined ? undefined : `Remove time slot ${number}`}
+            className="ml-auto min-h-11"
+          >
+            Remove time slot
+          </Button>
+        </div>
       )}
-      <Button type="button" variant="tertiary" size="sm" onPress={onRemove}
-        aria-label={`Remove time slot ${number}`} className="min-h-11">
-        Remove time slot
-      </Button>
-    </fieldset>
+    </div>
   )
 }
 
@@ -126,21 +133,66 @@ export function FinderListingForm({ listing, isPrivate, isPending, submitLabel, 
   const [other, setOther] = useState(initial.other)
   const [timeZone, setTimeZone] = useState(initial.time_zone)
   const [playTimes, setPlayTimes] = useState<PlayTimeDraft[]>(() =>
-    initial.play_times.map((window, id) => ({ ...window, id })),
+    initial.play_times
+      .flatMap(({ days, start, end }) => days.map(day => ({ day, start, end })))
+      .map((window, id) => ({ ...window, id })),
+  )
+  const [activeDay, setActiveDay] = useState(() =>
+    finderDays.find(day => playTimes.some(window => window.day === day.id)) ?? finderDays[0],
   )
   const nextWindowId = useRef(playTimes.length)
   const formRef = useRef<HTMLFormElement>(null)
-  const addTimeSlotRef = useRef<HTMLButtonElement>(null)
   const [error, setError] = useState<FormError>()
-  const formId = useId()
-  const timeZoneOptions = [...new Set(['UTC', initial.time_zone, ...daylightZones])]
-    .map(zone => ({ id: zone, label: formatFinderTimeZone(zone) }))
+  const [timeZoneOptions] = useState(() =>
+    [...new Set(['UTC', initial.time_zone, ...daylightZones])]
+      .map(zone => ({ id: zone, label: formatFinderTimeZone(zone) })),
+  )
+  const previousRoles = retiredFinderRoles.filter(role => roles.includes(role.id))
+  const selectedRoles = roles.filter(id => finderRoles.some(role => role.id === id))
+  const activeWindows = playTimes.filter(window => window.day === activeDay.id)
+  const configuredDays = new Set(playTimes.filter(isCompleteTimeRange).map(window => window.day))
+  const blankWindow = { id: -activeDay.id, day: activeDay.id, start: '', end: '' }
+  const visibleWindows = activeWindows.length ? activeWindows : [blankWindow]
 
   function reportError(form: HTMLFormElement, field: ErrorField, message: string) {
     setError({ field, message })
     const target = form.querySelector<HTMLElement>(`[data-finder-field="${field}"]`)
-    const control = field === 'region' || field === 'language' ? target?.querySelector('button') : target
+    const control = field === 'region' || field === 'language' || field === 'roles'
+      ? target?.querySelector('button')
+      : target
     control?.focus()
+  }
+
+  function focusTimeSlot(id: number) {
+    requestAnimationFrame(() => {
+      formRef.current?.querySelector<HTMLButtonElement>(`[data-finder-time-slot="${id}"] button`)?.focus()
+    })
+  }
+
+  function updatePlayTimes(next: PlayTimeDraft[]) {
+    setPlayTimes(next)
+    if (error?.field === 'play-times' && next.every(isCompleteTimeRange) && groupTimeRanges(next).length <= maxTimeRanges) {
+      setError(undefined)
+    }
+  }
+
+  function updateTimeSlot(updated: PlayTimeDraft) {
+    updatePlayTimes(playTimes.some(window => window.id === updated.id)
+      ? playTimes.map(window => window.id === updated.id ? updated : window)
+      : [...playTimes, updated])
+  }
+
+  function addTimeSlot() {
+    const window = { ...blankWindow, id: nextWindowId.current++ }
+    updatePlayTimes([...playTimes, window])
+    focusTimeSlot(window.id)
+  }
+
+  function removeTimeSlot(id: number) {
+    const index = activeWindows.findIndex(window => window.id === id)
+    const next = activeWindows[index + 1] ?? activeWindows[index - 1]
+    updatePlayTimes(playTimes.filter(window => window.id !== id))
+    focusTimeSlot(next?.id ?? blankWindow.id)
   }
 
   function publish(event: FormEvent<HTMLFormElement>) {
@@ -151,8 +203,15 @@ export function FinderListingForm({ listing, isPrivate, isPending, submitLabel, 
       return reportError(form, 'title', 'Enter a listing name of up to 70 characters.')
     }
     if (!roles.length) return reportError(form, 'roles', 'Choose at least one role.')
-    if (playTimes.some(window => !window.days.length || !window.start || !window.end || window.start === window.end)) {
-      return reportError(form, 'play-times', 'Choose days and different start and end times for each time slot.')
+    if (roles.length > maxOpenRoles) return reportError(form, 'roles', 'Choose up to eight roles.')
+    const unfinished = playTimes.find(window => !isCompleteTimeRange(window))
+    if (unfinished) {
+      setActiveDay(finderDays.find(day => day.id === unfinished.day) ?? finderDays[0])
+      return reportError(form, 'play-times', 'Choose different start and end times for each time slot.')
+    }
+    const timeRanges = groupTimeRanges(playTimes)
+    if (timeRanges.length > maxTimeRanges) {
+      return reportError(form, 'play-times', 'Use up to four different time ranges across the week.')
     }
     if (!region) return reportError(form, 'region', 'Choose a region.')
     if (!languages.length || languages.length > 6) {
@@ -165,8 +224,8 @@ export function FinderListingForm({ listing, isPrivate, isPending, submitLabel, 
     setError(undefined)
     onSubmit(trimmedTitle, {
       roles,
-      play_times: playTimes.map(({ days, start, end }) => ({ days, start, end })),
-      time_zone: playTimes.length ? timeZone : 'UTC',
+      play_times: timeRanges,
+      time_zone: timeRanges.length ? timeZone : 'UTC',
       region,
       languages,
       other: other.trim(),
@@ -192,65 +251,116 @@ export function FinderListingForm({ listing, isPrivate, isPending, submitLabel, 
           data-finder-field="title"
           onValueChange={setTitle}
         />
-        <fieldset className="min-w-0 space-y-3" data-finder-field="roles" tabIndex={-1}>
-          <legend className="text-base font-semibold">Open roles</legend>
-          <p className="text-sm text-default-600">Choose up to eight roles.</p>
-          {finderRoleGroups.map(group => (
-            <fieldset key={group.label} className="min-w-0 space-y-1">
-              <legend className="text-sm text-default-600">{group.label}</legend>
-              <div className="grid grid-cols-2 gap-x-2 gap-y-1 lg:grid-cols-4">
-                {group.options.map(role => (
-                  <NativeCheckbox
-                    id={`${formId}-${role.id}`}
-                    key={role.id}
-                    className="min-h-11 min-w-0"
-                    isSelected={roles.includes(role.id)}
-                    isDisabled={!roles.includes(role.id) && roles.length === 8}
-                    onChange={(checked) => setRoles(current => checked
-                      ? [...current, role.id]
-                      : current.filter(value => value !== role.id))}
-                  >
-                    {role.label}
-                  </NativeCheckbox>
-                ))}
+        <div className="min-w-0 space-y-2" data-finder-field="roles">
+          <SelectField
+            className="[&_[data-slot=select-trigger]]:h-auto [&_[data-slot=select-trigger]]:py-2 [&_[data-slot=select-value]]:min-w-0 [&_[data-slot=select-value]]:wrap-anywhere [&_[data-slot=select-value]]:whitespace-normal"
+            label="Open roles"
+            placeholder="Choose roles"
+            description="Choose up to eight roles."
+            selectionMode="multiple"
+            value={selectedRoles}
+            isInvalid={error?.field === 'roles'}
+            onChange={(value) => {
+              const picked = Array.isArray(value) ? value.filter((key): key is string => typeof key === 'string') : []
+              setRoles(current => [
+                ...current.filter(id => !selectedRoles.includes(id) || picked.includes(id)),
+                ...picked.filter(id => !current.includes(id)),
+              ])
+            }}
+            disabledKeys={roles.length >= maxOpenRoles
+              ? finderRoles.filter(role => !roles.includes(role.id)).map(role => role.id)
+              : undefined}
+            popoverClassName="!max-h-64 overflow-y-auto overscroll-contain"
+          >
+            {finderRoles.map(role => (
+              <ListBox.Item id={role.id} key={role.id} textValue={role.label}>
+                {role.label}
+                <ListBox.ItemIndicator />
+              </ListBox.Item>
+            ))}
+          </SelectField>
+          {!!previousRoles.length && (
+            <div className="flex flex-wrap items-center gap-x-2">
+              <p className="text-sm text-default-600">Previously selected</p>
+              {previousRoles.map(role => (
+                <Button
+                  type="button"
+                  key={role.id}
+                  variant="tertiary"
+                  size="sm"
+                  className="min-h-11"
+                  aria-label={`Remove ${role.label}`}
+                  onPress={() => {
+                    setRoles(current => current.filter(id => id !== role.id))
+                    formRef.current?.querySelector<HTMLButtonElement>('[data-finder-field="roles"] button')?.focus()
+                  }}
+                >
+                  {role.label} <X size={14} aria-hidden />
+                </Button>
+              ))}
+            </div>
+          )}
+          {fieldError('roles')}
+        </div>
+        <fieldset
+          className="min-w-0 space-y-3 rounded-lg border border-divider px-3 pt-1 pb-3 sm:px-4"
+          data-finder-field="play-times"
+          tabIndex={-1}
+        >
+          <legend className="px-1 text-base font-semibold">Play times</legend>
+          <div className="grid grid-cols-1 items-end gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(11rem,15rem)]">
+            <fieldset className="min-w-0 space-y-1">
+              <legend className="text-sm font-medium">Weekdays</legend>
+              <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7">
+                {finderDays.map(day => {
+                  const configured = configuredDays.has(day.id)
+                  return (
+                    <button
+                      type="button"
+                      key={day.id}
+                      className="relative min-h-11 cursor-pointer rounded-md border border-control bg-surface px-1 text-sm hover:bg-default-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50 aria-pressed:border-selected aria-pressed:bg-selected aria-pressed:font-semibold aria-pressed:text-highlight"
+                      aria-label={configured ? `${day.name}, configured` : day.name}
+                      aria-pressed={day.id === activeDay.id}
+                      onClick={() => setActiveDay(day)}
+                    >
+                      {day.short}
+                      {configured && (
+                        <Check size={12} aria-hidden className="absolute top-0.5 right-0.5 text-highlight" />
+                      )}
+                    </button>
+                  )
+                })}
               </div>
             </fieldset>
-          ))}
-          {fieldError('roles')}
-        </fieldset>
-        <fieldset className="min-w-0 space-y-3" data-finder-field="play-times" tabIndex={-1}>
-          <legend className="text-base font-semibold">Play times</legend>
-          {!playTimes.length && <p className="text-sm text-default-600">Flexible</p>}
-          {playTimes.map((window, index) => (
-            <PlayTimeEditor
-              key={window.id}
-              window={window}
-              number={index + 1}
-              onChange={updated => setPlayTimes(current =>
-                current.map(value => value.id === window.id ? updated : value))}
-              onRemove={() => {
-                setPlayTimes(current => current.filter(value => value.id !== window.id))
-                requestAnimationFrame(() => addTimeSlotRef.current?.focus())
-              }}
-            />
-          ))}
-          {!!playTimes.length && (
             <ChoiceField label="Time zone" value={timeZone} options={timeZoneOptions} onChange={setTimeZone} />
-          )}
+          </div>
+          <div className="border-t border-divider pt-3">
+            <fieldset className="min-w-0 space-y-3">
+              <legend className="mb-2 text-sm font-semibold">{activeDay.name}</legend>
+              {visibleWindows.map((window, index) => (
+                <PlayTimeSlot
+                  key={window.id}
+                  window={window}
+                  number={visibleWindows.length > 1 ? index + 1 : undefined}
+                  onChange={updateTimeSlot}
+                  onRemove={activeWindows.length ? () => removeTimeSlot(window.id) : undefined}
+                />
+              ))}
+              {activeWindows.length > 0 && activeWindows.length < maxTimeRanges && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="min-h-11"
+                  isDisabled={!activeWindows.every(isCompleteTimeRange)}
+                  onPress={addTimeSlot}
+                >
+                  <Plus size={16} aria-hidden /> Add time slot
+                </Button>
+              )}
+            </fieldset>
+          </div>
+          {!playTimes.length && <p className="text-sm text-default-600">Flexible when no hours are set.</p>}
           {fieldError('play-times')}
-          <Button ref={addTimeSlotRef} type="button" variant="secondary" className="min-h-11"
-            isDisabled={playTimes.length === 4}
-            onPress={() => {
-              const window = { id: nextWindowId.current++, days: [], start: '', end: '' }
-              setPlayTimes(current => [...current, window])
-              requestAnimationFrame(() => {
-                formRef.current?.querySelector<HTMLInputElement>(
-                  `[data-finder-time-slot="${window.id}"] input`,
-                )?.focus()
-              })
-            }}>
-            <Plus size={16} aria-hidden /> Add time slot
-          </Button>
         </fieldset>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="min-w-0" data-finder-field="region" tabIndex={-1}>
