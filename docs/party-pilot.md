@@ -11,17 +11,43 @@ workspace members.
 
 ## Recruit by league
 
-Apply migrations through 0099 and deploy the updated `poe-public-leagues` Edge
-Function using the [reviewed staging workflow](manual-release-runbook.md) before
-releasing the frontend. Finder gets public PoE1 leagues from GGG and reuses the
-existing `account:leagues` scope to verify each signed-in player's private league
-access. It opens on the active workspace's league when available.
+Apply migrations through 0100 using the [reviewed staging workflow](manual-release-runbook.md)
+before releasing the updated form. Environments adopting league-scoped Finder
+also need the updated `poe-public-leagues` Edge Function from the 0099 rollout.
+Finder gets public PoE1 leagues from GGG and reuses the existing `account:leagues`
+scope to verify each signed-in player's private league access. It opens on the
+active workspace's league when available.
 
 Guests can browse public PC leagues that support party play. Private league
 listings and their detail links require verified access to that league. Verified
 admins post in the party's saved league, including when they are the only member.
 Listings expire after seven days unless renewed. Applications are private and
 players still redeem a workspace invitation to join after a trial.
+
+### Listing details
+
+Choose the roles you want to recruit, your usual play times, a region, and the
+languages your party uses. A time window can cover several days. If its end
+time is earlier than its start, the window ends the following day in the
+selected time zone. Choose **Flexible** when you arrange sessions as you go.
+Use **Other** for farming plans, map tiers, loot arrangements, or extra languages.
+Older listings keep their original details until you save them in the updated
+form.
+
+The role picker uses terms from PoE1 duo and larger group builds. Players can
+cover several roles, and the builds that fill them change by league.
+[Haloplasm and Seik’s party builds](https://gist.github.com/Haloplasm/d648824707c5bed104469ff8aec8d800),
+[Snap’s Keepers party builds](https://www.youtube.com/watch?v=ZtVTQzE5NPM),
+[Snap’s Secrets of the Atlas party builds](https://www.youtube.com/watch?v=XWTrLa0YplA)
+
+| Roles | What to recruit for |
+| --- | --- |
+| Carry, mapper, bosser | Main damage, fast map clear, or single-target damage for bosses. |
+| Aurabot, cursebot, Mana Guardian | Allied auras, enemy curses, or mana-based defensive support. |
+| Crybot, banner/Fortify, link support | Warcry buffs, banner or Fortify support, or a Link skill focused on a teammate. |
+| Debuff support, mine support, culler | Ailments, marks, exposure, or other enemy effects, mine-based utility, or finishing enemies with culling and optional magic find. |
+| 5-way resetter, map prep, trader | Resets in Domain of Timeless Conflict, map setup and Atlas coordination, or handling trades for the group. |
+| Flexible | Open to players who can fill several roles or want to work out the team setup together. |
 
 Assign a moderator to review `party_finder_reports`. The service-only
 `moderate_party_finder_listing` RPC can take down a listing and record an explicit
@@ -30,7 +56,8 @@ suspensions for groups that previously published and lost their prior admission.
 Existing takedowns stay closed.
 
 On staging, save a recap in a one-member workspace and publish listings in a
-public and a private league. Check the private listing link with an account
+public and a private league. Renew a legacy listing and check that its old notes
+are available under **Other**. Check the private listing link with an account
 that has access to the same league, an unrelated account, and a signed-out
 session. Verify that the Today recruitment prompt disappears after a teammate
 joins. The prior frontend can still call the run eligibility RPC during rollout.

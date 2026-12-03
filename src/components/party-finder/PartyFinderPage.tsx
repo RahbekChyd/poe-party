@@ -1,10 +1,12 @@
-import { useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react'
+import { useRef, useState, type ReactNode, type Ref } from 'react'
 import { Button } from '@heroui/react/button'
 import { ArrowLeft, Users } from 'lucide-react'
 import { getLoginHref } from '../../lib/auth-redirect'
 import { DISCORD_URL } from '../../lib/seo'
 import { useGroupStore } from '../../store/group-store'
 import { ListBox, SelectField } from '../ui/heroui-native'
+import { FinderListingForm } from './FinderListingForm'
+import { finderListingFacts } from './finderListingDetails'
 import {
   usePartyFinderAction,
   usePartyFinderApplications,
@@ -14,7 +16,6 @@ import {
   usePartyFinderListings,
   usePartyFinderUser,
   usePartyFinderWorkspace,
-  type FinderFields,
   type FinderListing,
 } from './usePartyFinder'
 
@@ -22,16 +23,6 @@ const fieldClass = 'w-full rounded-lg border border-control bg-surface px-3 py-2
 const panelClass = 'rounded-xl border border-divider bg-content1 p-4 sm:p-5'
 const linkClass = 'text-brand-readable underline-offset-4 hover:underline'
 const listingPath = (id: string) => `/party-finder/${id}`
-
-const listingInputs = [
-  { key: 'title', label: 'Public listing name', max: 70 },
-  { key: 'roles', label: 'Open roles', max: 120, placeholder: 'Aurabot, carry, or flexible' },
-  { key: 'activity', label: 'Farming activity and tier', max: 100 },
-  { key: 'schedule', label: 'Usual play times and time zone', max: 140 },
-  { key: 'gateway', label: 'Gateway', max: 40 },
-  { key: 'language', label: 'Language', max: 40 },
-  { key: 'loot_split', label: 'Loot split', max: 240 },
-] as const
 
 function FinderLayout({ children, detail = false }: { children: ReactNode; detail?: boolean }) {
   return (
@@ -48,10 +39,10 @@ function FinderLayout({ children, detail = false }: { children: ReactNode; detai
 function ListingFacts({ listing }: { listing: FinderListing }) {
   return (
     <dl className="grid gap-3 break-words text-sm sm:grid-cols-2">
-      {listingInputs.slice(1).map(({ key, label }) => (
-        <div key={key} className="min-w-0">
+      {finderListingFacts(listing).map(({ label, value }) => (
+        <div key={label} className={label === 'Other' ? 'min-w-0 sm:col-span-2' : 'min-w-0'}>
           <dt className="text-default-500">{label}</dt>
-          <dd>{listing[key]}</dd>
+          <dd className="whitespace-pre-wrap">{value}</dd>
         </div>
       ))}
     </dl>
@@ -65,9 +56,7 @@ function ShareListingButton({ listing }: { listing: FinderListing }) {
     const url = new URL(listingPath(listing.id), window.location.origin)
     const post = listing.is_private ? url.href : [
       `${listing.title} — PoE1 · ${listing.league}`,
-      `Open roles: ${listing.roles}`,
-      `Farming: ${listing.activity}`,
-      `Usual play times: ${listing.schedule}`,
+      ...finderListingFacts(listing).map(({ label, value }) => `${label}: ${value}`),
       url.href,
     ].join('\n')
     try {
@@ -101,60 +90,37 @@ function FinderOrganizer({
 }) {
   const action = usePartyFinderAction()
 
-  function publish(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const data = new FormData(event.currentTarget)
-    const fields = Object.fromEntries(
-      listingInputs.map(({ key }) => [key, String(data.get(key) ?? '').trim()]),
-    ) as unknown as FinderFields
-    action.mutate({ type: 'publish', groupId, fields })
-  }
-
   return (
     <details ref={panelRef} className={panelClass}>
       <summary className="cursor-pointer font-semibold wrap-anywhere">
         {groupName} · {listingOpen ? 'Manage listing' : 'Post a listing'}
       </summary>
-      <form className="mt-4 space-y-4" onSubmit={publish}>
-        <p className="text-sm text-default-500 wrap-anywhere">
-          This listing is for <strong>{league}</strong> and expires after seven days.
-          {' '}{isPrivate ? 'Only verified players in this league can see it.' : 'Anyone can see it.'}
-          {' '}Keep contact details and workspace invites out of the listing.
-        </p>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {listingInputs.map(({ key, label, max, ...rest }) => (
-            <label key={key} className="grid gap-1 text-sm font-medium">
-              {key === 'title' && isPrivate ? 'Listing name' : label}
-              <input
-                className={fieldClass}
-                name={key}
-                required
-                maxLength={max}
-                defaultValue={listing?.[key] ?? ''}
-                {...rest}
-              />
-            </label>
-          ))}
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" isPending={action.isPending}>
-            {listingOpen ? 'Save and renew' : 'Publish for seven days'}
-          </Button>
-          {listingOpen && listing && (
-            <>
-              <a className={linkClass} href={listingPath(listing.id)}>
-                {isPrivate ? 'View listing' : 'View public listing'}
-              </a>
-              <Button variant="secondary" isDisabled={action.isPending}
-                onPress={() => action.mutate({ type: 'close', listingId: listing.id })}
-              >
-                Close listing
-              </Button>
-            </>
-          )}
-        </div>
-        {action.error && <p role="alert" className="text-sm text-danger">{action.error.message}</p>}
-      </form>
+      <p className="mt-4 text-sm text-default-500 wrap-anywhere">
+        This listing is for <strong>{league}</strong> and expires after seven days.
+        {' '}{isPrivate ? 'Only verified players in this league can see it.' : 'Anyone can see it.'}
+        {' '}Keep contact details and workspace invites out of the listing.
+      </p>
+      <FinderListingForm
+        listing={listing}
+        isPrivate={isPrivate}
+        isPending={action.isPending}
+        submitLabel={listingOpen ? 'Save and renew' : 'Publish for seven days'}
+        onSubmit={(title, details) => action.mutate({ type: 'publish', groupId, title, details })}
+      >
+        {listingOpen && listing && (
+          <>
+            <a className={linkClass} href={listingPath(listing.id)}>
+              {isPrivate ? 'View listing' : 'View public listing'}
+            </a>
+            <Button variant="secondary" isDisabled={action.isPending}
+              onPress={() => action.mutate({ type: 'close', listingId: listing.id })}
+            >
+              Close listing
+            </Button>
+          </>
+        )}
+      </FinderListingForm>
+      {action.error && <p role="alert" className="mt-3 text-sm text-danger">{action.error.message}</p>}
     </details>
   )
 }
@@ -271,7 +237,7 @@ function FinderBoard({ userId }: { userId: ReturnType<typeof usePartyFinderUser>
   const boardListings = listings.isSuccess ? listings.data : []
   const term = filter.trim().toLowerCase()
   const visibleListings = boardListings.filter(listing =>
-    [listing.title, listing.roles, listing.activity, listing.gateway, listing.language]
+    [listing.title, ...finderListingFacts(listing).map(({ value }) => value)]
       .some(value => value.toLowerCase().includes(term)),
   )
 
@@ -319,7 +285,7 @@ function FinderBoard({ userId }: { userId: ReturnType<typeof usePartyFinderUser>
         <label className="grid gap-1 text-sm font-medium">
           Filter listings
           <input ref={filterInput} type="search" className={`${fieldClass} h-10`} value={filter}
-            placeholder="Role, activity, gateway, or language"
+            placeholder="Role, region, language, or notes"
             disabled={!boardListings.length}
             onChange={event => setFilter(event.target.value)}
           />

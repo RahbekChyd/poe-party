@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabase'
+import type { FinderListingDetails } from './finderListingDetails'
 
 export interface FinderFields {
   title: string
@@ -18,6 +19,7 @@ export interface FinderListing extends FinderFields {
   league: string
   is_private: boolean
   expires_at: string
+  details?: FinderListingDetails | null
 }
 
 interface FinderGroup {
@@ -204,7 +206,7 @@ export function usePartyFinderApplications(userId: FinderUserId, enabled: boolea
 }
 
 type FinderAction =
-  | { type: 'publish'; groupId: string; fields: FinderFields }
+  | { type: 'publish'; groupId: string; title: string; details: FinderListingDetails }
   | { type: 'close'; listingId: string }
   | { type: 'apply'; listingId: string; note: string }
   | { type: 'report'; listingId: string; reason: string }
@@ -220,19 +222,12 @@ export function usePartyFinderAction() {
     gcTime: 0,
     mutationFn: async (action: FinderAction) => {
       switch (action.type) {
-        case 'publish': {
-          const fields = action.fields
-          return finderRpc('publish_party_finder_listing', {
+        case 'publish':
+          return finderRpc('publish_party_finder_listing_details', {
             p_group_id: action.groupId,
-            p_title: fields.title,
-            p_roles: fields.roles,
-            p_activity: fields.activity,
-            p_schedule: fields.schedule,
-            p_gateway: fields.gateway,
-            p_language: fields.language,
-            p_loot_split: fields.loot_split,
+            p_title: action.title,
+            p_details: action.details,
           })
-        }
         case 'close':
           return finderRpc('close_party_finder_listing', { p_listing_id: action.listingId })
         case 'apply':
