@@ -5,8 +5,8 @@ import { WorkspaceSidebarGroup } from './WorkspaceFrame'
 
 export function DashboardSidebar() {
   const pathname = useRouterState({ select: (state) => state.location.pathname })
-  const { game, isSolo } = useActiveGroupContext()
-  const navigation = game === 'poe1' && !isSolo ? dashboardNavigationWithHistory : dashboardNavigation
+  const { capabilities } = useActiveGroupContext()
+  const navigation = capabilities?.supportsPartyRuns ? dashboardNavigationWithHistory : dashboardNavigation
 
   return (
     <nav className="workspace-sidebar" aria-label="Primary dashboard">
@@ -23,7 +23,7 @@ export function DashboardSidebar() {
                 className="workspace-sidebar-link"
               >
                 <Icon size={16} aria-hidden="true" />
-                {isSolo && item.to === '/dashboard/members' ? 'Characters' : item.label}
+                {item.label}
               </Link>
             )
           })}

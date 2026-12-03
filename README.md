@@ -2,6 +2,8 @@
 
 PoE Party is an independent, open-source workspace for Path of Exile parties. Bring your characters into a shared roster, choose a strategy for the next run, and plan upgrades together. PoE1 parties can link stash snapshots to strategies and track group wealth. PoE2 beta workspaces support shared strategy notes, character sync, and gear suggestions.
 
+Use **Create a party** to start a workspace with just you, **Redeem invitation** to join an existing workspace, or **Find a party** to look for teammates. You can invite members to a party you started on your own.
+
 The source is licensed under Apache-2.0. The public repo includes the app, Supabase schema/functions, optimizer worker, analyser logic, and local development tooling. Hosted production secrets, comp grants, live deploy automation, incident response, and abuse-sensitive runbooks are private operations material.
 
 PoE Party is not affiliated with or endorsed by Grinding Gear Games.
@@ -118,9 +120,9 @@ After changing public SEO metadata, run:
 npm exec --yes pnpm@10.33.2 -- generate:seo
 ```
 
-## Party Pilot
+## Find a Party and Party Runs
 
-The [party pilot guide](docs/party-pilot.md) covers staging, workspace admission, and validation for recruitment and private run recaps.
+PoE1 workspaces can record private runs with one to six participants. Verified party admins can publish recruitment listings for the configured PoE1 PC Softcore Trade league. The [recruitment and run guide](docs/party-pilot.md) covers configuration, moderation, and validation before public rankings.
 
 ## Optimizer Worker
 

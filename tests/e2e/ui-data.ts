@@ -41,6 +41,8 @@ const groups = [
   },
 ]
 
+export const covensWorkspace = groups[0]
+
 export const standardWorkspace = {
   ...groups[0],
   id: '20000000-0000-0000-0000-000000000003',
@@ -103,13 +105,14 @@ export async function mockApp(
     profileTheme?: 'light' | 'dark'
     membershipRole?: 'admin' | 'viewer'
     savedMemberPobs?: { pob_code: string; pob_support_code: string }
+    workspaces?: typeof groups
   },
 ) {
   if (workspace !== 'guest') {
     await seedSignedIn(page, workspace === 'none' ? null : groupId)
   }
 
-  const fixtureGroups = [...groups, ...extraGroups]
+  const fixtureGroups = [...(options?.workspaces ?? groups), ...extraGroups]
   const membershipRole = options?.membershipRole ?? 'admin'
   const now = Date.now()
   const result = options?.runMapResult
@@ -146,7 +149,7 @@ export async function mockApp(
       body?.p_game === group.game ||
       body?.p_viewer_group_id === group.id ||
       query.get('group_id') === `eq.${group.id}`,
-    ) ?? fixtureGroups[0]
+    ) ?? fixtureGroups[0] ?? covensWorkspace
     const { publicGroup, character, service, strategy, gear } = records(currentGroup)
     const isRunMapGroup = result !== undefined && currentGroup.id === groupId
     const activeStrategy = isRunMapGroup
@@ -168,6 +171,8 @@ export async function mockApp(
               : group,
           }))
         : [{ role: membershipRole, user: { ...profile, ...options?.savedMemberPobs } }],
+      my_workspaces_are_single_member: workspace === 'poe1' && fixtureGroups.length > 0,
+      get_party_finder_league: finderListing.league,
       gear_suggestions: query.has('id') ? gear : [gear],
       services: query.has('id') ? service : [service],
       strategies: query.has('id') ? activeStrategy : [activeStrategy],

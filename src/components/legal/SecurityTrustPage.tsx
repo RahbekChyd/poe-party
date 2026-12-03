@@ -109,6 +109,16 @@ export function SecurityTrustPage() {
         discovery view, that public summary can be visible outside the signed-in workspace.
       </p>
       <p>
+        Party Finder shows the listing details a verified admin chooses to publish. Applications
+        are private to the applicant and authorized organizers. Joining the workspace after a
+        trial requires a separate invitation.
+      </p>
+      <p>
+        Party run recaps are private to current workspace members. When you import{' '}
+        <code>Client.txt</code>, the browser reads the file locally and sends the recap you review
+        and save.
+      </p>
+      <p>
         You should only join groups you trust and only sync data you are comfortable sharing with
         that group.
       </p>

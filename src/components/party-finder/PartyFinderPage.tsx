@@ -1,11 +1,14 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react'
 import { Button } from '@heroui/react/button'
 import { ArrowLeft, Users } from 'lucide-react'
 import { getLoginHref } from '../../lib/auth-redirect'
+import { DISCORD_URL } from '../../lib/seo'
+import { useGroupStore } from '../../store/group-store'
 import {
   usePartyFinderAction,
   usePartyFinderApplications,
   usePartyFinderGroups,
+  usePartyFinderLeague,
   usePartyFinderListing,
   usePartyFinderListings,
   usePartyFinderUser,
@@ -19,7 +22,7 @@ const linkClass = 'text-brand-readable underline-offset-4 hover:underline'
 const listingPath = (id: string) => `/party-finder/${id}`
 
 const listingInputs = [
-  { key: 'title', label: 'Public group name', max: 70 },
+  { key: 'title', label: 'Public listing name', max: 70 },
   { key: 'roles', label: 'Open roles', max: 120, placeholder: 'Aurabot, carry, or flexible' },
   { key: 'activity', label: 'Farming activity and tier', max: 100 },
   { key: 'schedule', label: 'Usual play times and time zone', max: 140 },
@@ -33,7 +36,7 @@ function FinderLayout({ children, detail = false }: { children: ReactNode; detai
     <main className="mx-auto min-h-screen w-full max-w-5xl space-y-6 p-4 sm:p-8">
       <a href={detail ? '/party-finder' : '/'} className={`inline-flex items-center gap-2 text-sm ${linkClass}`}>
         <ArrowLeft size={16} aria-hidden />
-        {detail ? 'Find a group' : 'PoE Party'}
+        {detail ? 'Find a party' : 'PoE Party'}
       </a>
       {children}
     </main>
@@ -82,12 +85,13 @@ function ShareListingButton({ listing }: { listing: FinderListing }) {
 }
 
 function FinderOrganizer({
-  groupId, groupName, listing, listingOpen,
+  groupId, groupName, listing, listingOpen, panelRef,
 }: {
   groupId: string
   groupName: string
   listing: FinderListing | null
   listingOpen: boolean
+  panelRef?: Ref<HTMLDetailsElement>
 }) {
   const action = usePartyFinderAction()
 
@@ -101,7 +105,7 @@ function FinderOrganizer({
   }
 
   return (
-    <details className={panelClass}>
+    <details ref={panelRef} className={panelClass}>
       <summary className="cursor-pointer font-semibold">
         {groupName} · {listingOpen ? 'Manage recruitment' : 'Post a listing'}
       </summary>
@@ -118,7 +122,7 @@ function FinderOrganizer({
                 name={key}
                 required
                 maxLength={max}
-                defaultValue={listing?.[key] ?? (key === 'title' ? groupName.slice(0, max) : '')}
+                defaultValue={listing?.[key] ?? ''}
                 {...rest}
               />
             </label>
@@ -224,39 +228,84 @@ function FinderApplications({
 
 export function PartyFinderPage() {
   const [filter, setFilter] = useState('')
+  const filterInput = useRef<HTMLInputElement>(null)
+  const postingPanel = useRef<HTMLDetailsElement>(null)
+  const activeGroupId = useGroupStore((state) => state.activeGroupId)
   const userId = usePartyFinderUser()
   const listings = usePartyFinderListings()
-  const groups = usePartyFinderGroups(true)
+  const league = usePartyFinderLeague()
+  const groups = usePartyFinderGroups(userId)
   const applications = usePartyFinderApplications(userId)
+  const postingGroup = groups.data?.find((group) => group.id === activeGroupId) ?? groups.data?.[0]
+  const hasListings = !!listings.data?.length
+  const loadedEmpty = listings.isSuccess && !hasListings
   const term = filter.trim().toLowerCase()
   const visibleListings = listings.data?.filter(listing =>
     [listing.title, listing.roles, listing.activity, listing.gateway, listing.language]
       .some(value => value.toLowerCase().includes(term)),
   ) ?? []
 
+  function openPostingForm() {
+    const panel = postingPanel.current
+    if (!panel) return
+    panel.open = true
+    panel.scrollIntoView({ block: 'start' })
+    panel.querySelector<HTMLInputElement>('input[name="title"]')?.focus({ preventScroll: true })
+  }
+
   return (
     <FinderLayout>
       <header className="space-y-2">
-        <h1 className="text-3xl font-semibold">Find a group</h1>
+        <h1 className="text-3xl font-semibold">Find a party</h1>
         <p className="text-default-500">Find a regular farming party and see which roles they need.</p>
         {userId && <a className={linkClass} href="/dashboard">Open workspace</a>}
       </header>
-      {listings.data?.length ? (
+      {hasListings ? (
         <label className="grid max-w-md gap-1 text-sm font-medium">
           Filter listings
-          <input type="search" className={fieldClass} value={filter}
+          <input ref={filterInput} type="search" className={fieldClass} value={filter}
             placeholder="Role, activity, gateway, or language"
             onChange={event => setFilter(event.target.value)}
           />
         </label>
       ) : null}
-      <section className="grid gap-4" aria-label="Recruiting groups">
-        {listings.isPending && <p role="status">Loading recruiting groups…</p>}
-        {listings.isError && <p role="alert">Couldn’t load recruiting groups.</p>}
-        {listings.isSuccess && visibleListings.length === 0 && (
-          <p className="text-default-500">
-            {term ? 'No listings match your search.' : 'No groups are recruiting right now.'}
-          </p>
+      <section className="grid gap-4" aria-label="Recruiting parties">
+        {(listings.isPending || (loadedEmpty && league.isPending)) && (
+          <p role="status">Loading recruiting parties…</p>
+        )}
+        {(listings.isError || (loadedEmpty && league.isError)) && (
+          <div className={`${panelClass} space-y-3`}>
+            <p role="alert">Couldn’t load recruitment listings.</p>
+            <Button variant="secondary" onPress={() => void (listings.isError ? listings.refetch() : league.refetch())}>
+              Try again
+            </Button>
+          </div>
+        )}
+        {listings.isSuccess && hasListings && !visibleListings.length && (
+          <div className={`${panelClass} space-y-3`}>
+            <p role="status">No listings match your search.</p>
+            <Button variant="secondary" onPress={() => {
+              setFilter('')
+              filterInput.current?.focus()
+            }}>Clear filters</Button>
+          </div>
+        )}
+        {loadedEmpty && league.isSuccess && (
+          <div className={`${panelClass} space-y-3`}>
+            {league.data ? (
+              <>
+                <h2 className="text-lg font-semibold">No parties recruiting yet</h2>
+                <p className="text-sm text-default-600">PoE1 · {league.data} · PC Softcore Trade</p>
+                {postingGroup ? (
+                  <Button onPress={openPostingForm}>Post a listing</Button>
+                ) : (
+                  <a className={`inline-flex min-h-11 items-center ${linkClass}`} href={DISCORD_URL} target="_blank" rel="noreferrer">
+                    PoE Party Discord
+                  </a>
+                )}
+              </>
+            ) : <p>Recruitment listings are unavailable for the moment.</p>}
+          </div>
         )}
         {visibleListings.map(listing => (
           <article className={`${panelClass} min-w-0 space-y-3`} key={listing.id}>
@@ -273,6 +322,7 @@ export function PartyFinderPage() {
           key={`${group.id}:${group.listing_id ?? ''}:${group.listing?.expires_at ?? ''}:${group.listing_open}`}
           groupId={group.id} groupName={group.name} listing={group.listing}
           listingOpen={group.listing_open}
+          panelRef={group.id === postingGroup?.id ? postingPanel : undefined}
         />
       ))}
       {userId && (groups.isError || applications.isError) && (

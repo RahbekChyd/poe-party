@@ -1,30 +1,33 @@
-# PoE Party recruitment and run pilot
+# PoE Party recruitment and private runs
 
-The pilot serves recurring parties in one active PoE1 PC Softcore Trade challenge
-league. Find a party can be browsed anonymously from the homepage, even when
-the list is empty. Shared PoE1 workspaces can open Party runs before they
-are admitted to the pilot. Recruitment management and private run capture
-require separate workspace admission.
+Use **Create a party** to start with just the founder. Invite teammates to that
+workspace, or use **Redeem invitation** to join another. **Find a party** is
+available from the homepage and the Party menu.
 
-## Enable the pilot
+In a PoE1 workspace, open **Runs → Party runs** before mapping. Select one to
+six current members, then import `logs/Client.txt` afterward to see maps played
+and time in maps. Manual entry is also available. Saved recaps are private to
+workspace members.
 
-Apply migrations 0095–0097 through the [reviewed staging workflow](manual-release-runbook.md)
-before releasing the frontend. The tables start empty. Confirm the exact league
-and shared group IDs in the target environment. Use the existing restricted
-operator workflow to write the following records for those groups:
+## Configure recruitment
 
-- Set `party_finder_pilot.league` to the exact league name. The singleton only
-  admits shared PoE1 groups with that league.
-- Add the confirmed group IDs to `party_finder_pilot_groups` and
-  `party_run_pilot_groups`. Admit run groups from the same pilot cohort.
-- Assign a moderator to review `party_finder_reports`. The service-only
-  `moderate_party_finder_listing` RPC can take down a listing and optionally
-  suspend the group from recruiting.
+Apply migrations through 0098 using the [reviewed staging workflow](manual-release-runbook.md)
+before releasing the frontend. Use the restricted operator workflow to set
+`party_finder_pilot.league` to the exact name of the active PoE1 PC Softcore Trade
+challenge league. Verified admins of parties in that league can explicitly
+publish a listing with a public name, including when they are the only member.
+Listings expire after seven days unless renewed. Applications are private and an
+accepted trial requires a separate invitation to join the workspace.
 
-Remove groups from the relevant pilot allowlist to suspend access. Finder
-listings stop appearing publicly when their group leaves the recruitment pilot.
-Remove run access only after coordinating with the group's recorder if a recap
-is pending. Removing admission preserves stored records.
+Assign a moderator to review `party_finder_reports`. The service-only
+`moderate_party_finder_listing` RPC can take down a listing and record an explicit
+group suspension that prevents republishing. The migration carries forward
+suspensions for groups that previously published and lost their prior admission.
+Existing takedowns stay closed.
+
+On staging, save a recap in a one-member workspace, publish a test listing,
+and verify that the Today recruitment prompt disappears after a teammate joins.
+The prior frontend can still call the run eligibility RPC during rollout.
 
 ## Validate with recurring groups
 

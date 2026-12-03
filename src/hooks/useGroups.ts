@@ -9,6 +9,8 @@ import {
   type PoeGame,
 } from '../lib/poe-game'
 import { trackProductEvent } from '../lib/analytics'
+import { useCurrentUser } from './useCurrentUser'
+
 export interface Group {
   id: string
   name: string
@@ -19,7 +21,6 @@ export interface Group {
   created_by: string
   created_at: string
   current_strategy_id: string | null
-  is_solo: boolean
 }
 
 export type GroupRole = 'admin' | 'editor' | 'viewer'
@@ -38,7 +39,6 @@ export interface ActiveGroupContext {
   league: string | null
   apiRealm: ReturnType<typeof getPoeRealm> | null
   capabilities: ReturnType<typeof getPoeGameCapabilities> | null
-  isSolo: boolean
 }
 
 function getNextActiveGroupId(
@@ -65,7 +65,7 @@ export function useMyGroups() {
           `
           role,
           group:groups (
-            id, name, game, league, description, invite_code, created_by, created_at, current_strategy_id, is_solo
+            id, name, game, league, description, invite_code, created_by, created_at, current_strategy_id
           )
         `,
         )
@@ -83,6 +83,22 @@ export function useMyGroups() {
   })
 }
 
+export function useSingleMemberWorkspaces() {
+  const { data: user } = useCurrentUser()
+  return useQuery({
+    queryKey: [...queryKeys.groups.singleMemberWorkspaces, user?.id],
+    enabled: !!user?.id,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase.rpc('my_workspaces_are_single_member').abortSignal(signal)
+      if (error) throw error
+      return data === true
+    },
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
+    refetchInterval: ({ state }) => state.data === true ? 30_000 : false,
+  })
+}
+
 export function useCreateGroup() {
   const queryClient = useQueryClient()
   const setActiveGroupId = useGroupStore((s) => s.setActiveGroupId)
@@ -93,7 +109,6 @@ export function useCreateGroup() {
       game: PoeGame
       league: string
       description?: string
-      is_solo?: boolean
     }) => {
       const {
         data: { user },
@@ -105,7 +120,7 @@ export function useCreateGroup() {
         p_game: values.game,
         p_league: values.league,
         p_description: values.description ?? null,
-        p_is_solo: values.is_solo ?? false,
+        p_is_solo: false,
       })
 
       if (error) throw error
@@ -114,11 +129,14 @@ export function useCreateGroup() {
       return data as unknown as Group
     },
     onSuccess: async (group, values) => {
-      await queryClient.invalidateQueries({ queryKey: [...queryKeys.groups.mine] })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.groups.mine }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.groups.singleMemberWorkspaces }),
+      ])
       setActiveGroupId(group.id)
       trackProductEvent('activation_workspace_created', {
         game: values.game,
-        workspace_type: values.is_solo ? 'solo' : 'party',
+        workspace_type: 'party',
       })
     },
   })
@@ -269,7 +287,6 @@ export function useActiveGroupContext(groupId?: string | null): ActiveGroupConte
     league: group?.league ?? null,
     apiRealm: game ? getPoeRealm(game) : null,
     capabilities: game ? getPoeGameCapabilities(game) : null,
-    isSolo: group?.is_solo ?? false,
   }
 }
 
@@ -279,12 +296,6 @@ export function useActiveGroup(): Group | null {
 
 export function useGroupGame(groupId: string | null): PoeGame | null {
   return useActiveGroupContext(groupId).game
-}
-
-export function useIsSoloGroup(groupId: string | null): boolean {
-  const { data: groups } = useMyGroups()
-  if (!groupId || !groups) return false
-  return groups.find((g) => g.group.id === groupId)?.group.is_solo ?? false
 }
 
 export function useUpdateMemberRole() {
@@ -352,7 +363,11 @@ export function useJoinGroup() {
       return data as string // returns group_id
     },
     onSuccess: async (groupId) => {
-      await queryClient.invalidateQueries({ queryKey: [...queryKeys.groups.mine] })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.groups.mine }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.groups.members(groupId) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.groups.singleMemberWorkspaces }),
+      ])
       setActiveGroupId(groupId)
     },
   })
@@ -387,6 +402,7 @@ export function useLeaveGroup() {
       setActiveGroupId(getNextActiveGroupId(context?.memberships, groupId, activeGroupId))
       queryClient.invalidateQueries({ queryKey: [...queryKeys.groups.mine] })
       queryClient.invalidateQueries({ queryKey: [...queryKeys.groups.members(groupId)] })
+      queryClient.invalidateQueries({ queryKey: queryKeys.groups.singleMemberWorkspaces })
     },
   })
 }
@@ -410,6 +426,7 @@ export function useDeleteGroup() {
       setActiveGroupId(getNextActiveGroupId(context?.memberships, groupId, activeGroupId))
       queryClient.invalidateQueries({ queryKey: [...queryKeys.groups.mine] })
       queryClient.invalidateQueries({ queryKey: [...queryKeys.groups.members(groupId)] })
+      queryClient.invalidateQueries({ queryKey: queryKeys.groups.singleMemberWorkspaces })
       queryClient.invalidateQueries({ queryKey: [...queryKeys.characters.active(groupId)] })
       queryClient.invalidateQueries({ queryKey: [...queryKeys.characters.mine(groupId)] })
       queryClient.invalidateQueries({ queryKey: [...queryKeys.snapshots.latest(groupId)] })

@@ -56,8 +56,8 @@ SELECT is(public.set_party_gameplay_role('27000000-0000-0000-0000-000000000001',
   NULL::text, 'A whitespace-only label clears the stored value');
 SELECT throws_ok($$ SELECT public.set_party_gameplay_role('27000000-0000-0000-0000-000000000002', '17000000-0000-0000-0000-000000000002', 'Carry') $$,
   '42501', 'Gameplay role cannot be changed for this member', 'An admin cannot edit the same person in another group');
-SELECT throws_ok($$ SELECT public.set_party_gameplay_role('27000000-0000-0000-0000-000000000003', '17000000-0000-0000-0000-000000000001', 'Carry') $$,
-  '42501', 'Gameplay role cannot be changed for this member', 'Solo workspaces do not have party roles');
+SELECT is(public.set_party_gameplay_role('27000000-0000-0000-0000-000000000003', '17000000-0000-0000-0000-000000000001', 'Carry'),
+  'Carry', 'A founder in a legacy solo workspace can save a gameplay role');
 WITH changed AS (
   UPDATE public.group_members SET role = 'editor'
   WHERE group_id = '27000000-0000-0000-0000-000000000001' AND user_id = '17000000-0000-0000-0000-000000000002'

@@ -6,7 +6,7 @@ Party members can share a league roster, choose an active strategy, and plan upg
 
 ## Core Pages
 
-- [Path of Exile party planner](https://poe-party.com/): PoE Party is a workspace for Path of Exile parties. Coordinate characters, plan farming strategies, and track group wealth with PoE1 stash snapshots.
+- [Path of Exile party planner](https://poe-party.com/): Create a Path of Exile party on your own or with teammates. Find a party, coordinate builds and strategies, and record private PoE1 runs.
 - [Sample Path of Exile party workspace](https://poe-party.com/preview): Explore a sample PoE1 party roster, active farming strategy, group wealth history, and shared gear plans in PoE Party.
 - [PoE economy tracker for groups](https://poe-party.com/preview/economy): See how PoE Party tracks Path of Exile group wealth, stash snapshots, member contributions, priced items, and strategy-linked economy history.
 - [PoE gear optimizer and upgrade analysis](https://poe-party.com/preview/analysis): Preview Path of Exile upgrade analysis for gear, gems, passive tree alignment, and Path of Building informed recommendations.
@@ -21,7 +21,7 @@ Party members can share a league roster, choose an active strategy, and plan upg
 
 ## Policies and Trust
 
-- [PoE Party FAQ](https://poe-party.com/legal/faq): Answers about PoE Party open-source status, Supporter billing, snapshot limits, upgrade-analysis queues, group wealth, and PoE support.
+- [PoE Party FAQ](https://poe-party.com/legal/faq): Learn how to create a party, redeem an invitation, find teammates, and record private PoE1 runs. Get answers about snapshot limits and Supporter capacity.
 - [Security and trust](https://poe-party.com/legal/security): Security and trust details for PoE Party, including open-source code, Path of Exile OAuth access, tokens, group visibility, stored app data, and disclosure.
 - [Privacy policy](https://poe-party.com/legal/privacy): PoE Party privacy policy for account, character, stash, group, public listing, and analytics data.
 - [Terms of service](https://poe-party.com/legal/terms): Terms for using PoE Party, an independent Path of Exile web app for group economy, strategy, service, and gear planning workflows.

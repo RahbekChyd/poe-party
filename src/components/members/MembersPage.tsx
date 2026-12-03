@@ -11,7 +11,6 @@ import { Check, ChevronDown, Copy } from 'lucide-react'
 import {
   useActiveGroupContext,
   useGroupMembers,
-  useIsSoloGroup,
   useMyGroupRole,
   useSetPartyGameplayRole,
   useUpdateAvatarColor,
@@ -189,19 +188,15 @@ function OtherPobSection({
 function MyPobSection({
   pob_code,
   pob_support_code,
-  isSolo,
 }: {
   pob_code: string | null
   pob_support_code: string | null
-  isSolo: boolean
 }) {
   const { mutateAsync: savePob } = useUpdatePobCodes()
 
   return (
     <div className="flex flex-col gap-1">
-      {!isSolo && (
-        <p className="text-default-500 text-xs">Party members can use your support build as a buff source in Analysis.</p>
-      )}
+      <p className="text-default-500 text-xs">Party members can use your support build as a buff source in Analysis.</p>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <AutosaveMemberField
           label="PoB"
@@ -210,15 +205,13 @@ function MyPobSection({
           save={(pob_code) => savePob({ pob_code })}
           className="min-w-0"
         />
-        {!isSolo && (
-          <AutosaveMemberField
-            label="Party support PoB"
-            placeholder="Support character"
-            savedValue={pob_support_code}
-            save={(pob_support_code) => savePob({ pob_support_code })}
-            className="min-w-0"
-          />
-        )}
+        <AutosaveMemberField
+          label="Party support PoB"
+          placeholder="Support character"
+          savedValue={pob_support_code}
+          save={(pob_support_code) => savePob({ pob_support_code })}
+          className="min-w-0"
+        />
       </div>
     </div>
   )
@@ -226,7 +219,6 @@ function MyPobSection({
 
 export function MembersPage() {
   const activeGroupId = useGroupStore((s) => s.activeGroupId)
-  const isSolo = useIsSoloGroup(activeGroupId)
   const { game, league: activeLeague } = useActiveGroupContext()
   const { data: members, isLoading, isError, refetch } = useGroupMembers(activeGroupId)
   const { data: snapshots } = useLatestSnapshots(activeGroupId)
@@ -343,10 +335,8 @@ export function MembersPage() {
   return (
     <DashboardPage>
       <DashboardPageHeader
-        title={isSolo ? 'Characters' : 'Members'}
-        description={
-          isSolo ? 'Synced characters, build history, and profile visibility.' : 'Party members, active characters, and build history.'
-        }
+        title="Members"
+        description="Party members, active characters, and build history."
       />
 
       {isLoading ? (
@@ -498,7 +488,7 @@ export function MembersPage() {
                           <Chip size="sm" variant="soft">
                             {roleChip.label}
                           </Chip>
-                          {!isSolo && member.gameplay_role && (
+                          {member.gameplay_role && (
                             <Chip size="sm" variant="soft" className="max-w-full">{member.gameplay_role}</Chip>
                           )}
                           {ascendancy && (
@@ -676,7 +666,7 @@ export function MembersPage() {
                   </div>
                 </div>
 
-                {!isSolo && activeGroupId && (isSelectedMe || myRole === 'admin') && (
+                {activeGroupId && (isSelectedMe || myRole === 'admin') && (
                   <GameplayRoleField
                     key={`${activeGroupId}:${selectedMember.user.id}`}
                     groupId={activeGroupId}
@@ -708,7 +698,6 @@ export function MembersPage() {
                           key={activeGroupId}
                           pob_code={selectedMember.user.pob_code}
                           pob_support_code={selectedMember.user.pob_support_code}
-                          isSolo={isSolo}
                         />
                       ) : (
                         <OtherPobSection

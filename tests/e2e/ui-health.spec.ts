@@ -69,6 +69,7 @@ for (const [path, title] of publicPages) {
 const privatePages: Array<[string, string | RegExp, number?]> = [
   ['/dashboard', /overview|today/i],
   ['/dashboard/members', 'Members'],
+  ['/dashboard/runs', 'Party runs'],
   ['/dashboard/economy', 'Economy'],
   ['/dashboard/analysis', 'Analysis'],
   ['/dashboard/gear', 'Gear Planning'],
@@ -126,7 +127,7 @@ test('PoE2 dashboard surfaces respect workspace capabilities', async ({ page }) 
   await expectContained(page)
 })
 
-test('workspace onboarding offers usable create, join, and solo dialogs', async ({ page }, testInfo) => {
+test('workspace onboarding offers usable party creation and invitation dialogs', async ({ page }, testInfo) => {
   if (testInfo.project.name === 'chromium-mobile') {
     await page.setViewportSize({ width: 320, height: 568 })
   }
@@ -137,9 +138,8 @@ test('workspace onboarding offers usable create, join, and solo dialogs', async 
   await expectContained(page)
 
   for (const [action, title] of [
-    [/create group/i, 'Create a Group'],
-    [/join group/i, 'Join a Group'],
-    [/play solo/i, 'Play Solo'],
+    [/create a party/i, 'Create a party'],
+    [/redeem invitation/i, 'Redeem invitation'],
   ] as const) {
     const trigger = page.getByRole('button', { name: action }).first()
     await trigger.click()
@@ -150,6 +150,7 @@ test('workspace onboarding offers usable create, join, and solo dialogs', async 
     await expect(dialog).toHaveCount(0)
     await expect(trigger).toBeFocused()
   }
+  await expect(page.getByRole('button', { name: /play solo/i })).toHaveCount(0)
 })
 
 test('a player without a workspace can open active party recruitment', async ({ page }) => {
@@ -229,6 +230,7 @@ test('mobile dashboard menus reach secondary destinations', async ({ page }, tes
   const nav = page.getByRole('navigation', { name: 'Primary dashboard' })
 
   for (const [section, label, path] of [
+    ['Party', 'Members', '/dashboard/members'],
     ['Runs', 'Strategies', '/dashboard/strategies'],
     ['Runs', 'Economy', '/dashboard/economy'],
     ['Builds', 'Analysis', '/dashboard/analysis'],
@@ -252,10 +254,6 @@ test('mobile dashboard menus reach secondary destinations', async ({ page }, tes
     await expectContained(page)
   }
 
-  const party = nav.getByRole('link', { name: 'Party, members' })
-  await party.tap()
-  await expect(party).toHaveAttribute('aria-current', 'page')
-  await expect(page.getByRole('heading', { name: 'Members', level: 1 })).toBeVisible()
   const today = nav.getByRole('link', { name: 'Today', exact: true })
   await today.tap()
   await expect(today).toHaveAttribute('aria-current', 'page')

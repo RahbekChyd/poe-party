@@ -14,8 +14,8 @@ const MenuLink = createLink(Dropdown.Item)
 
 export function MobileBottomNav() {
   const { location } = useRouterState()
-  const { game, isSolo } = useActiveGroupContext()
-  const navigation = game === 'poe1' && !isSolo ? dashboardNavigationWithHistory : dashboardNavigation
+  const { capabilities } = useActiveGroupContext()
+  const navigation = capabilities?.supportsPartyRuns ? dashboardNavigationWithHistory : dashboardNavigation
 
   return (
     <nav
@@ -84,13 +84,6 @@ export function MobileBottomNav() {
             to={destination.to}
             activeOptions={{ exact: true }}
             aria-current={isActive ? 'page' : undefined}
-            aria-label={
-              section.label === 'Party'
-                ? isSolo
-                  ? 'Party, characters'
-                  : 'Party, members'
-                : undefined
-            }
             className={tabClassName}
           >
             {label}

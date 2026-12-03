@@ -30,7 +30,7 @@ import {
   useActiveGroupContext,
   useGroupMembers,
   useCurrentStrategyId,
-  useIsSoloGroup,
+  useSingleMemberWorkspaces,
 } from '../../hooks/useGroups'
 import { useLatestSnapshots, useGroupEconomy } from '../../hooks/useSnapshots'
 import { useGearSuggestions } from '../../hooks/useGear'
@@ -51,7 +51,6 @@ import { filterHistoryByRange, formatWealthAxisTick, type WealthHistoryRange } f
 import { useCurrencyStore } from '../../store/currency-store'
 import { STATUS_COLOR, DIFFICULTY_CHIP, IMPORTANCE_CHIP } from '../../lib/constants'
 import { WealthHistoryRangeSelector } from '../economy/WealthHistoryRangeSelector'
-import { PartyPilotActions } from '../party-runs/PartyPilotActions'
 import { DashboardPage, DashboardPageHeader } from '../ui/dashboard'
 import { QueryStatePanel } from '../ui/QueryStatePanel'
 import { RunOverviewData, RunSummary } from './RunSummary'
@@ -69,9 +68,22 @@ function CopyInviteAction({ code }: { code: string }) {
   )
 }
 
+function FinderPrompt() {
+  const eligibility = useSingleMemberWorkspaces()
+  if (!eligibility.isSuccess || !eligibility.isFetchedAfterMount || !eligibility.data) return null
+
+  return (
+    <aside aria-labelledby="finder-prompt" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg border border-divider bg-content1 px-4 py-1">
+      <p id="finder-prompt" className="text-sm font-medium">Looking for teammates?</p>
+      <Link to="/party-finder" className="text-brand-readable inline-flex min-h-11 items-center gap-2 text-sm font-medium underline-offset-4 hover:underline">
+        Find a party <ArrowRight size={15} aria-hidden="true" />
+      </Link>
+    </aside>
+  )
+}
+
 export function OverviewPage() {
   const activeGroupId = useGroupStore((s) => s.activeGroupId)
-  const isSolo = useIsSoloGroup(activeGroupId)
   const { group, game, league: activeLeague, capabilities } = useActiveGroupContext()
   const { data: members } = useGroupMembers(activeGroupId)
   const { data: snapshots, isLoading: snapsLoading } = useLatestSnapshots(activeGroupId)
@@ -225,7 +237,7 @@ export function OverviewPage() {
     : economy?.length
       ? fmt(totalChaos)
       : economyError ? 'Could not load value' : 'No valuation yet'
-  const wealthLabel = valuationPartial && !valuationUnavailable ? 'Priced subtotal' : isSolo ? 'Stash value' : 'Group value'
+  const wealthLabel = valuationPartial && !valuationUnavailable ? 'Priced subtotal' : 'Group value'
 
   let captureMessage = 'The next stash snapshot will be linked to this strategy.'
   if (historyPending || profilePending) captureMessage = 'Checking linked snapshots…'
@@ -247,11 +259,11 @@ export function OverviewPage() {
     <DashboardPage className="@container">
       <DashboardPageHeader
         title="Today"
-        actions={!isSolo && members?.length === 1 && group?.invite_code
+        actions={members?.length === 1 && group?.invite_code
           ? <CopyInviteAction key={group.id} code={group.invite_code} />
           : undefined}
       />
-      <PartyPilotActions />
+      {game === 'poe1' && <FinderPrompt />}
       {snapshotModal}
       <RunSummary
         strategy={strategiesLoading ? (
@@ -341,18 +353,16 @@ export function OverviewPage() {
               </dd>
             </div>
 
-            {!isSolo && (
-              <div className="min-w-0">
-                <dt className="text-default-500 text-sm">{isMarketOnly ? 'Party members' : 'Synced members'}</dt>
-                <dd className="text-foreground mt-1 text-base font-semibold tabular-nums">
-                  {!isMarketOnly && snapsLoading ? (
-                    <Skeleton className="h-6 w-16 rounded-md" />
-                  ) : (
-                    isMarketOnly ? (members?.length ?? '—') : syncedCount + ' / ' + (members?.length ?? '—')
-                  )}
-                </dd>
-              </div>
-            )}
+            <div className="min-w-0">
+              <dt className="text-default-500 text-sm">{isMarketOnly ? 'Party members' : 'Synced members'}</dt>
+              <dd className="text-foreground mt-1 text-base font-semibold tabular-nums">
+                {!isMarketOnly && snapsLoading ? (
+                  <Skeleton className="h-6 w-16 rounded-md" />
+                ) : (
+                  isMarketOnly ? (members?.length ?? '—') : syncedCount + ' / ' + (members?.length ?? '—')
+                )}
+              </dd>
+            </div>
 
             <div className="min-w-0">
               <dt className="text-default-500 text-sm">Gear for me</dt>
@@ -367,7 +377,7 @@ export function OverviewPage() {
               </dd>
             </div>
 
-            {!isSolo && !isMarketOnly && (
+            {!isMarketOnly && (
               <div className="min-w-0">
                 <dt className="text-default-500 text-sm" title="The member who has gone the longest without taking a snapshot">Oldest snapshot</dt>
                 <dd className="mt-1">
@@ -393,7 +403,7 @@ export function OverviewPage() {
               <div className="flex w-full flex-wrap items-start justify-between gap-3">
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <h2 className="text-foreground text-sm font-semibold">
-                    {isSolo ? 'Wealth history' : 'Group wealth history'}
+                    Group wealth history
                   </h2>
                   <WealthHistoryRangeSelector
                     value={groupHistoryRange}
@@ -466,18 +476,14 @@ export function OverviewPage() {
                                 ? `Priced subtotal: ${fmt(point.total_wealth_chaos)}`
                                 : fmt(point.total_wealth_chaos)}
                           </p>
-                          {!isSolo && (
-                            <>
-                              <p className="text-default-400 mt-0.5">
-                                {point.member_count} member{point.member_count !== 1 ? 's' : ''}
-                              </p>
-                              {point.member_wealth_breakdown.map((m) => (
-                                <p key={m.user_id} className="text-default-500 text-xs">
-                                  {m.display_name}: {fmt(m.total_chaos)}
-                                </p>
-                              ))}
-                            </>
-                          )}
+                          <p className="text-default-400 mt-0.5">
+                            {point.member_count} member{point.member_count !== 1 ? 's' : ''}
+                          </p>
+                          {point.member_wealth_breakdown.map((m) => (
+                            <p key={m.user_id} className="text-default-500 text-xs">
+                              {m.display_name}: {fmt(m.total_chaos)}
+                            </p>
+                          ))}
                         </div>
                       )
                     }}

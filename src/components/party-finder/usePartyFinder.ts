@@ -51,12 +51,11 @@ async function finderRpc<T>(name: string, args?: Record<string, unknown>): Promi
   return data as T
 }
 
-export function usePartyFinderUser(enabled = true) {
+export function usePartyFinderUser() {
   const [userId, setUserId] = useState<string | null>(null)
   const client = useQueryClient()
 
   useEffect(() => {
-    if (!enabled) return
     let active = true
     let receivedAuthEvent = false
     let previousUserId: string | null = null
@@ -80,9 +79,9 @@ export function usePartyFinderUser(enabled = true) {
       active = false
       subscription.unsubscribe()
     }
-  }, [client, enabled])
+  }, [client])
 
-  return enabled ? userId : null
+  return userId
 }
 
 export function usePartyFinderListings(enabled = true) {
@@ -90,6 +89,14 @@ export function usePartyFinderListings(enabled = true) {
     queryKey: [...publicKey, 'listings'],
     queryFn: () => finderRpc<FinderListing[]>('list_party_finder_listings'),
     enabled,
+    staleTime: 30_000,
+  })
+}
+
+export function usePartyFinderLeague() {
+  return useQuery({
+    queryKey: [...publicKey, 'league'],
+    queryFn: () => finderRpc<string | null>('get_party_finder_league'),
     staleTime: 30_000,
   })
 }
@@ -104,8 +111,7 @@ export function usePartyFinderListing(listingId: string | undefined) {
   })
 }
 
-export function usePartyFinderGroups(enabled: boolean) {
-  const userId = usePartyFinderUser(enabled)
+export function usePartyFinderGroups(userId: string | null) {
   return useQuery({
     queryKey: [...privateKey, userId, 'groups'],
     queryFn: () => finderRpc<FinderGroup[]>('my_party_finder_groups'),

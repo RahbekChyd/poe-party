@@ -22,27 +22,13 @@ export interface PartyRunSession {
   review_summary: PartyRunReview | null
 }
 
-export function usePartyRunPilot(groupId: string | null) {
-  const { data: user } = useCurrentUser()
-  return useQuery({
-    queryKey: ['party-runs', user?.id, groupId, 'pilot'],
-    enabled: !!groupId && !!user,
-    staleTime: 60_000,
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc('party_run_pilot_enabled', { p_group_id: groupId })
-      if (error) throw error
-      return data === true
-    },
-  })
-}
-
-export function usePartyRuns(groupId: string, enabled: boolean, poll = false) {
+export function usePartyRuns(groupId: string) {
   const { data: user } = useCurrentUser()
   return useQuery({
     queryKey: ['party-runs', user?.id, groupId, 'sessions'],
-    enabled: !!user && enabled,
+    enabled: !!user,
     staleTime: 15_000,
-    refetchInterval: poll ? 15_000 : false,
+    refetchInterval: 15_000,
     queryFn: async () => {
       const { data, error } = await supabase.rpc('list_party_run_sessions', { p_group_id: groupId })
       if (error) throw error

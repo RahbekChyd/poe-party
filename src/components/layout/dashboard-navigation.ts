@@ -22,6 +22,7 @@ export type DashboardRoute =
   | '/dashboard/services'
   | '/dashboard/strategies'
   | '/dashboard/runs'
+  | '/party-finder'
 
 export interface DashboardNavItem {
   label: string
@@ -55,6 +56,11 @@ export const dashboardNavigation: readonly DashboardNavSection[] = [
         label: 'Members',
         to: '/dashboard/members',
         icon: Users,
+      },
+      {
+        label: 'Find a party',
+        to: '/party-finder',
+        icon: Search,
       },
     ],
   },

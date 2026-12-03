@@ -1,12 +1,11 @@
 import { useState, useEffect, type ReactNode } from 'react'
 import { Spinner } from '@heroui/react/spinner'
 import { Link } from '@tanstack/react-router'
-import { ChevronRight, Plus, LogIn, Search, User } from 'lucide-react'
+import { ChevronRight, Plus, LogIn, Search } from 'lucide-react'
 import { useMyGroups } from '../../hooks/useGroups'
 import { useGroupStore } from '../../store/group-store'
 import { CreateGroupModal } from './CreateGroupModal'
 import { JoinGroupModal } from './JoinGroupModal'
-import { SoloGroupModal } from './SoloGroupModal'
 import { QueryStatePanel } from '../ui/QueryStatePanel'
 
 interface GroupGateProps {
@@ -21,7 +20,6 @@ export function GroupGate({ children }: GroupGateProps) {
   const setActiveGroupId = useGroupStore((s) => s.setActiveGroupId)
   const [createOpen, setCreateOpen] = useState(false)
   const [joinOpen, setJoinOpen] = useState(false)
-  const [soloOpen, setSoloOpen] = useState(false)
 
   // Auto-select first group if activeGroupId is null or stale
   useEffect(() => {
@@ -60,8 +58,8 @@ export function GroupGate({ children }: GroupGateProps) {
 
           <div className="border-divider divide-divider mt-6 divide-y overflow-hidden rounded-xl border">
             {[
-              { id: 'create', title: 'Create Group', description: 'Choose your league and invite your teammates.', Icon: Plus, open: setCreateOpen },
-              { id: 'join', title: 'Join Group', description: 'Enter the invite code your party shared.', Icon: LogIn, open: setJoinOpen },
+              { id: 'create', title: 'Create a party', description: 'Choose a league and invite teammates whenever you’re ready.', Icon: Plus, open: setCreateOpen },
+              { id: 'join', title: 'Redeem invitation', description: 'Enter the invite code your party shared.', Icon: LogIn, open: setJoinOpen },
             ].map(({ id, title, description, Icon, open }) => (
               <button
                 key={title}
@@ -83,18 +81,11 @@ export function GroupGate({ children }: GroupGateProps) {
               <Search size={19} className="text-default-500 shrink-0" aria-hidden="true" />
               <span className="min-w-0 flex-1">
                 <span id="finder-label" className="text-foreground block text-sm font-semibold">Find a party</span>
-                <span id="finder-choice" className="text-default-500 mt-0.5 block text-sm">Browse PoE1 groups with open spots.</span>
+                <span id="finder-choice" className="text-default-500 mt-0.5 block text-sm">Browse PoE1 parties with open spots.</span>
               </span>
               <ChevronRight size={17} className="text-default-500 shrink-0" aria-hidden="true" />
             </Link>
           </div>
-          <button
-            type="button"
-            className="button button--tertiary mt-3 min-h-11"
-            onClick={() => setSoloOpen(true)}
-          >
-            <User size={16} aria-hidden="true" /> Play Solo
-          </button>
         </div>
       </main>
     )
@@ -107,7 +98,6 @@ export function GroupGate({ children }: GroupGateProps) {
       {content}
       <CreateGroupModal isOpen={createOpen} onClose={() => setCreateOpen(false)} />
       <JoinGroupModal isOpen={joinOpen} onClose={() => setJoinOpen(false)} />
-      <SoloGroupModal isOpen={soloOpen} onClose={() => setSoloOpen(false)} />
     </>
   )
 }

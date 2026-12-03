@@ -19,9 +19,9 @@ INSERT INTO public.users (id, poe_account_name) VALUES
 
 SELECT set_config('app.allowed_poe2_accounts', '*', true);
 INSERT INTO public.groups (id, name, invite_code, created_by, game, league, is_solo) VALUES
-  ('26000000-0000-0000-0000-000000000001', 'Pilot group', 'run00001', '16000000-0000-0000-0000-000000000001', 'poe1', 'Trade Test', false),
-  ('26000000-0000-0000-0000-000000000002', 'Disabled group', 'run00002', '16000000-0000-0000-0000-000000000001', 'poe1', 'Trade Test', false),
-  ('26000000-0000-0000-0000-000000000003', 'Solo group', 'run00003', '16000000-0000-0000-0000-000000000001', 'poe1', 'Trade Test', true),
+  ('26000000-0000-0000-0000-000000000001', 'Mapping party', 'run00001', '16000000-0000-0000-0000-000000000001', 'poe1', 'Trade Test', false),
+  ('26000000-0000-0000-0000-000000000002', 'One-member party', 'run00002', '16000000-0000-0000-0000-000000000001', 'poe1', 'Trade Test', false),
+  ('26000000-0000-0000-0000-000000000003', 'Legacy solo workspace', 'run00003', '16000000-0000-0000-0000-000000000001', 'poe1', 'Trade Test', true),
   ('26000000-0000-0000-0000-000000000004', 'PoE 2 group', 'run00004', '16000000-0000-0000-0000-000000000001', 'poe2', 'Trade Test', false),
   ('26000000-0000-0000-0000-000000000005', 'Outsider group', 'run00005', '16000000-0000-0000-0000-000000000004', 'poe1', 'Trade Test', false);
 
@@ -34,18 +34,12 @@ INSERT INTO public.group_members (group_id, user_id, role) VALUES
   ('26000000-0000-0000-0000-000000000004', '16000000-0000-0000-0000-000000000001', 'admin'),
   ('26000000-0000-0000-0000-000000000005', '16000000-0000-0000-0000-000000000004', 'admin');
 
-INSERT INTO public.party_run_pilot_groups (group_id) VALUES
-  ('26000000-0000-0000-0000-000000000001'),
-  ('26000000-0000-0000-0000-000000000003'),
-  ('26000000-0000-0000-0000-000000000004');
-
 INSERT INTO public.strategies (id, group_id, name, created_by, atlas_tree_url, setup_cutoff_at) VALUES
   ('36000000-0000-0000-0000-000000000001', '26000000-0000-0000-0000-000000000001', 'Original setup',
     '16000000-0000-0000-0000-000000000001', 'https://www.pathofexile.com/atlas-skill-tree/original', '2026-01-01');
 UPDATE public.groups SET current_strategy_id = '36000000-0000-0000-0000-000000000001'
 WHERE id = '26000000-0000-0000-0000-000000000001';
 
-SELECT ok(NOT has_table_privilege('authenticated', 'public.party_run_pilot_groups', 'INSERT'), 'Members cannot enable their own pilot');
 SELECT ok(NOT has_table_privilege('authenticated', 'public.party_run_sessions', 'SELECT'), 'Members must use the scoped read RPC');
 SELECT ok(NOT has_table_privilege('authenticated', 'public.party_run_sessions', 'UPDATE'), 'Members cannot alter persisted evidence directly');
 SELECT ok(NOT has_function_privilege('anon', 'public.list_party_run_sessions(uuid)', 'EXECUTE'), 'There is no anonymous session read');
@@ -55,16 +49,38 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '16000000-0000-0000-0000-000000000003', true);
 SELECT set_config('request.jwt.claim.role', 'authenticated', true);
 
-SELECT ok(public.party_run_pilot_enabled('26000000-0000-0000-0000-000000000001'), 'A pilot viewer can access private session history');
+SELECT ok(public.party_run_pilot_enabled('26000000-0000-0000-0000-000000000001'), 'The preview RPC allows a viewer to access private PoE1 session history');
 SELECT throws_ok($$
   SELECT public.start_party_run_session('26000000-0000-0000-0000-000000000001', '46000000-0000-0000-0000-000000000001',
     '16000000-0000-0000-0000-000000000003', ARRAY['16000000-0000-0000-0000-000000000003', '16000000-0000-0000-0000-000000000001']::uuid[])
 $$, '42501', 'Party run tracking is unavailable', 'A viewer cannot start a run');
 
 SELECT set_config('request.jwt.claim.sub', '16000000-0000-0000-0000-000000000001', true);
-SELECT ok(NOT public.party_run_pilot_enabled('26000000-0000-0000-0000-000000000002'), 'A group needs explicit allowlisting');
-SELECT ok(NOT public.party_run_pilot_enabled('26000000-0000-0000-0000-000000000003'), 'The pilot excludes solo workspaces');
-SELECT ok(NOT public.party_run_pilot_enabled('26000000-0000-0000-0000-000000000004'), 'The pilot excludes PoE 2');
+SELECT ok(public.party_run_pilot_enabled('26000000-0000-0000-0000-000000000002'), 'The preview RPC works for a one-member party');
+SELECT ok(public.party_run_pilot_enabled('26000000-0000-0000-0000-000000000003'), 'The preview RPC works for a legacy solo workspace');
+SELECT ok(NOT public.party_run_pilot_enabled('26000000-0000-0000-0000-000000000004'), 'Party runs are unavailable in PoE2');
+SELECT throws_ok($$
+  SELECT public.start_party_run_session('26000000-0000-0000-0000-000000000004', '46000000-0000-0000-0000-000000000004',
+    '16000000-0000-0000-0000-000000000001', ARRAY['16000000-0000-0000-0000-000000000001']::uuid[])
+$$, '42501', 'Party run tracking is unavailable', 'A PoE2 admin cannot start a run');
+SELECT throws_ok($$
+  SELECT public.start_party_run_session('26000000-0000-0000-0000-000000000002', '46000000-0000-0000-0000-000000000004',
+    '16000000-0000-0000-0000-000000000001', ARRAY[]::uuid[])
+$$, '22023', 'Choose one to six party members and a recorder', 'A run requires at least one participant');
+SELECT throws_ok($$
+  SELECT public.start_party_run_session('26000000-0000-0000-0000-000000000002', '46000000-0000-0000-0000-000000000004',
+    '16000000-0000-0000-0000-000000000001', array_fill('16000000-0000-0000-0000-000000000001'::uuid, ARRAY[7]))
+$$, '22023', 'Choose one to six party members and a recorder', 'A run cannot exceed six participants');
+SELECT is((public.start_party_run_session('26000000-0000-0000-0000-000000000003', '46000000-0000-0000-0000-000000000004',
+  '16000000-0000-0000-0000-000000000001', ARRAY['16000000-0000-0000-0000-000000000001']::uuid[])).status,
+  'active', 'A founder can start recording in a legacy one-member workspace');
+SELECT is((public.finish_party_run_session('46000000-0000-0000-0000-000000000004')).status,
+  'review', 'A founder can finish a one-person run');
+SELECT is((public.save_party_run_review('46000000-0000-0000-0000-000000000004',
+  '{"version":1,"source":"manual","reported_map_count":3,"reported_minutes":15}')).status,
+  'completed', 'A founder can save their recap');
+SELECT is((SELECT participant_ids FROM public.list_party_run_sessions('26000000-0000-0000-0000-000000000003')),
+  ARRAY['16000000-0000-0000-0000-000000000001']::uuid[], 'The saved recap retains its single participant');
 SELECT throws_ok($$
   SELECT public.start_party_run_session('26000000-0000-0000-0000-000000000001', '46000000-0000-0000-0000-000000000001',
     '16000000-0000-0000-0000-000000000004', ARRAY['16000000-0000-0000-0000-000000000004', '16000000-0000-0000-0000-000000000001']::uuid[])
@@ -72,7 +88,7 @@ $$, '22023', 'Participants must be current group members', 'An organizer cannot 
 SELECT throws_ok($$
   SELECT public.start_party_run_session('26000000-0000-0000-0000-000000000001', '46000000-0000-0000-0000-000000000001',
     '16000000-0000-0000-0000-000000000001', ARRAY['16000000-0000-0000-0000-000000000001', '16000000-0000-0000-0000-000000000001']::uuid[])
-$$, '22023', 'Choose distinct participants and a recorder from the party', 'Repeating a participant does not meet the minimum');
+$$, '22023', 'Choose distinct participants and a recorder from the party', 'Participants must be distinct');
 
 SELECT is((public.start_party_run_session('26000000-0000-0000-0000-000000000001', '46000000-0000-0000-0000-000000000001',
   '16000000-0000-0000-0000-000000000002', ARRAY['16000000-0000-0000-0000-000000000002', '16000000-0000-0000-0000-000000000001']::uuid[])).status,
@@ -92,8 +108,9 @@ SELECT throws_ok($$
 $$, '55000', 'Finish or discard the current party run first', 'Two active sessions cannot overlap');
 
 SELECT set_config('request.jwt.claim.sub', '16000000-0000-0000-0000-000000000004', true);
-SELECT ok(NOT public.party_run_pilot_enabled('26000000-0000-0000-0000-000000000001'), 'An outsider cannot see whether a group is allowlisted');
+SELECT ok(NOT public.party_run_pilot_enabled('26000000-0000-0000-0000-000000000001'), 'The preview RPC denies access to an outsider');
 SELECT is((SELECT count(*) FROM public.list_party_run_sessions('26000000-0000-0000-0000-000000000001')), 0::bigint, 'An outsider cannot see sessions');
+SELECT is((SELECT count(*) FROM public.list_party_run_sessions('26000000-0000-0000-0000-000000000003')), 0::bigint, 'An outsider cannot see a completed one-person recap');
 SELECT throws_ok($$ SELECT public.finish_party_run_session('46000000-0000-0000-0000-000000000001') $$,
   '42501', 'Party run tracking is unavailable', 'An outsider cannot finish a known session ID');
 
@@ -160,9 +177,11 @@ SELECT is((public.discard_party_run_session('46000000-0000-0000-0000-00000000000
 SELECT is((SELECT count(*) FROM public.list_party_run_sessions('26000000-0000-0000-0000-000000000001')), 2::bigint, 'Discarded sessions are omitted from history');
 
 RESET ROLE;
-DELETE FROM public.party_run_pilot_groups WHERE group_id = '26000000-0000-0000-0000-000000000001';
+DELETE FROM public.group_members WHERE group_id = '26000000-0000-0000-0000-000000000001'
+  AND user_id = '16000000-0000-0000-0000-000000000002';
 SET LOCAL ROLE authenticated;
-SELECT is((SELECT count(*) FROM public.list_party_run_sessions('26000000-0000-0000-0000-000000000001')), 0::bigint, 'Removing a group from the pilot closes access');
+SELECT set_config('request.jwt.claim.sub', '16000000-0000-0000-0000-000000000002', true);
+SELECT is((SELECT count(*) FROM public.list_party_run_sessions('26000000-0000-0000-0000-000000000001')), 0::bigint, 'A departed recorder loses access to history');
 
 SELECT * FROM finish();
 ROLLBACK;

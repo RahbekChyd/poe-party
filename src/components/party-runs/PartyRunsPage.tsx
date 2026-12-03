@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
 import { useActiveGroupContext, useGroupMembers, type GroupMember } from '../../hooks/useGroups'
-import { DashboardPage, DashboardPageHeader } from '../ui/dashboard'
+import { DashboardNotice, DashboardPage, DashboardPageHeader } from '../ui/dashboard'
 import { RunLogReview, RunRecap } from './RunLogReview'
-import { usePartyRunAction, usePartyRunPilot, usePartyRuns, type PartyRunSession } from './usePartyRuns'
+import { usePartyRunAction, usePartyRuns, type PartyRunSession } from './usePartyRuns'
 
 function mostPlayedSetup(history: PartyRunSession[]) {
   const setups = new Map<string, { name: string; maps: number }>()
@@ -34,6 +34,7 @@ function StartPartyRun({
   return (
     <form className="space-y-4" onSubmit={(event) => {
       event.preventDefault()
+      if (busy || !selected.length) return
       onStart(recorder, selected.map(({ user }) => user.id))
     }}>
       <fieldset className="space-y-2" disabled={busy}>
@@ -41,7 +42,7 @@ function StartPartyRun({
         {members.map(({ user, gameplay_role }) => {
           const checked = participants.includes(user.id)
           return (
-            <label key={user.id} className="flex items-center gap-2 text-sm">
+            <label key={user.id} className="flex min-h-8 items-center gap-2 text-sm">
               <input type="checkbox" checked={checked} disabled={!checked && selected.length >= 6}
                 onChange={() => setParticipants((current) => checked
                   ? current.filter((id) => id !== user.id)
@@ -62,8 +63,8 @@ function StartPartyRun({
           ))}
         </select>
       </label>
-      <p className="text-sm text-default-600">Choose 2–6 members. The recorder imports their log after the run.</p>
-      <button type="submit" className="button button--primary" disabled={busy || selected.length < 2}>
+      <p className="text-sm text-default-600">Choose one to six party members.</p>
+      <button type="submit" className="button button--primary" disabled={busy || !selected.length}>
         Start run
       </button>
     </form>
@@ -73,8 +74,9 @@ function StartPartyRun({
 function PartyRunWorkspace({ groupId }: { groupId: string }) {
   const { data: user } = useCurrentUser()
   const { group, role, league } = useActiveGroupContext(groupId)
-  const { data: members } = useGroupMembers(groupId)
-  const sessions = usePartyRuns(groupId, true, true)
+  const roster = useGroupMembers(groupId)
+  const members = roster.data
+  const sessions = usePartyRuns(groupId)
   const action = usePartyRunAction(groupId)
   const [startId, setStartId] = useState<string>()
   const [confirmDiscard, setConfirmDiscard] = useState(false)
@@ -83,7 +85,9 @@ function PartyRunWorkspace({ groupId }: { groupId: string }) {
   const recorder = current?.recorder_id === user?.id
   const recorderMember = members?.find((member) => member.user.id === current?.recorder_id)?.user
   const history = sessions.data?.filter((session) => session.status === 'completed') ?? []
+  const firstRun = !current && !history.length
   const favoriteSetup = mostPlayedSetup(history)
+  const startHeading = firstRun ? 'Record your first run' : 'Start a party run'
 
   return (
     <>
@@ -97,17 +101,24 @@ function PartyRunWorkspace({ groupId }: { groupId: string }) {
         <section className="space-y-4 rounded-xl border border-divider bg-content1 p-5" aria-labelledby="run-heading">
           <div className="space-y-1">
             <h2 id="run-heading" className="text-lg font-semibold">
-              {current?.status === 'active' ? 'Run in progress' : current ? 'Review run' : 'Start a party run'}
+              {current?.status === 'active' ? 'Run in progress' : current ? 'Review run' : startHeading}
             </h2>
             <p className="text-sm text-default-600">
               {league} · {current?.strategy_context?.name ??
                 (current ? 'No strategy selected' : group?.current_strategy_id ? 'Uses the active strategy' : 'No active strategy')}
             </p>
           </div>
+          {firstRun && (
+            <p className="text-sm text-default-600">
+              Start the run before entering the first map. Afterward, the recorder imports <code>Client.txt</code> to see
+              maps played and time in maps, or enters a recap manually.
+            </p>
+          )}
           {current ? (
             <>
               <p className="text-sm">
-                Started {new Date(current.started_at).toLocaleString()} · {current.participant_ids.length} players
+                Started {new Date(current.started_at).toLocaleString()} · {current.participant_ids.length}
+                {' '}{current.participant_ids.length === 1 ? 'player' : 'players'}
                 {recorderMember ? ` · Recorder: ${recorderMember.display_name ?? recorderMember.poe_account_name}` : ''}
               </p>
               {current.status === 'active' && (recorder || canOrganize) && (
@@ -147,7 +158,12 @@ function PartyRunWorkspace({ groupId }: { groupId: string }) {
                   onSuccess: () => setStartId(undefined),
                 })
               }} />
-          ) : <p className="text-sm text-default-600">{canOrganize ? 'Loading party members…' : 'An admin or editor can start a run.'}</p>}
+          ) : !canOrganize ? (
+            <p className="text-sm text-default-600">An admin or editor can start a run.</p>
+          ) : roster.isError ? (
+            <p role="alert" className="text-sm">Couldn’t load party members. <button className="text-brand-readable"
+              onClick={() => void roster.refetch()}>Try again</button></p>
+          ) : <p role="status" className="text-sm text-default-600">Loading party members…</p>}
         </section>
       )}
       {sessions.isSuccess && <section className="space-y-3" aria-labelledby="run-history-heading">
@@ -160,7 +176,8 @@ function PartyRunWorkspace({ groupId }: { groupId: string }) {
           <article key={session.id} className="space-y-2 rounded-xl border border-divider bg-content1 p-4">
             <h3 className="font-semibold">{session.strategy_context?.name ?? 'Party mapping'}</h3>
             <p className="text-sm text-default-600">
-              {new Date(session.started_at).toLocaleString()} · {session.participant_ids.length} players
+              {new Date(session.started_at).toLocaleString()} · {session.participant_ids.length}
+              {' '}{session.participant_ids.length === 1 ? 'player' : 'players'}
               {session.finished_at ? ` · ${Math.round((Date.parse(session.finished_at) - Date.parse(session.started_at)) / 60_000)} min elapsed` : ''}
             </p>
             {session.review_summary && <RunRecap summary={session.review_summary} />}
@@ -172,24 +189,17 @@ function PartyRunWorkspace({ groupId }: { groupId: string }) {
 }
 
 export function PartyRunsPage() {
-  const { groupId, game, isSolo } = useActiveGroupContext()
-  const availableGroup = game === 'poe1' && !isSolo ? groupId : null
-  const pilot = usePartyRunPilot(availableGroup)
+  const { groupId, capabilities } = useActiveGroupContext()
 
   return (
     <DashboardPage>
       <DashboardPageHeader title="Party runs" actions={<Link to="/dashboard" className="button button--ghost">Back to Today</Link>} />
-      {pilot.isPending && availableGroup ? <p role="status">Checking pilot access…</p> : null}
-      {pilot.isError ? <p role="alert">Run access could not be checked. <button className="text-brand-readable"
-        onClick={() => void pilot.refetch()}>Try again</button></p> : null}
-      {(!availableGroup || pilot.data === false) && (
-        <p className="text-default-600">
-          {availableGroup
-            ? 'Your party needs an invitation to the run-recording pilot to start and review runs.'
-            : 'Run recording is available to shared PoE1 workspaces in the pilot.'}
-        </p>
+      {capabilities?.supportsPartyRuns === false && (
+        <DashboardNotice title="Run recording currently supports PoE1">
+          Use the workspace switcher to choose a PoE1 workspace.
+        </DashboardNotice>
       )}
-      {availableGroup && pilot.data && <PartyRunWorkspace key={availableGroup} groupId={availableGroup} />}
+      {capabilities?.supportsPartyRuns && groupId && <PartyRunWorkspace key={groupId} groupId={groupId} />}
     </DashboardPage>
   )
 }
