@@ -1,6 +1,6 @@
 import type { FinderListing } from './usePartyFinder'
 
-export interface FinderPlayTime {
+interface FinderPlayTime {
   days: number[]
   start: string
   end: string
@@ -8,6 +8,7 @@ export interface FinderPlayTime {
 
 export interface FinderListingDetails {
   roles: string[]
+  // The publish RPC requires these fields even though Finder hides schedules.
   play_times: FinderPlayTime[]
   time_zone: string
   region: string
@@ -66,22 +67,6 @@ export const finderLanguages = [
   { id: 'other', label: 'Other language' },
 ]
 
-export const finderDays = [
-  { id: 1, name: 'Monday', short: 'Mon' },
-  { id: 2, name: 'Tuesday', short: 'Tue' },
-  { id: 3, name: 'Wednesday', short: 'Wed' },
-  { id: 4, name: 'Thursday', short: 'Thu' },
-  { id: 5, name: 'Friday', short: 'Fri' },
-  { id: 6, name: 'Saturday', short: 'Sat' },
-  { id: 7, name: 'Sunday', short: 'Sun' },
-]
-
-export const finderTimeOptions = Array.from({ length: 48 }, (_, index) => {
-  const hours = String(Math.floor(index / 2)).padStart(2, '0')
-  const minutes = index % 2 === 0 ? '00' : '30'
-  return `${hours}:${minutes}`
-})
-
 const listingRoles = [...finderRoles, ...retiredFinderRoles]
 
 const legacyRegionNames = new Map(Object.entries({
@@ -126,25 +111,11 @@ export function formatFinderRoles(roles: string[]) {
   return optionLabels(roles, listingRoles)
 }
 
-export function formatFinderTimeZone(zone: string) {
-  return zone.replace(/_/g, ' ')
-}
-
-function formatPlayTimes(playTimes: FinderPlayTime[], timeZone: string) {
-  if (!playTimes.length) return 'Flexible'
-  const windows = playTimes.map(({ days, start, end }) => {
-    const weekdays = finderDays.filter(day => days.includes(day.id)).map(day => day.short).join(', ')
-    return `${weekdays} · ${start}–${end}${end < start ? ' (+1 day)' : ''}`
-  })
-  return [...windows, formatFinderTimeZone(timeZone)].join('\n')
-}
-
 export function finderListingFacts(listing: FinderListing) {
   const { details } = listing
   return details
     ? [
       { label: 'Open roles', value: formatFinderRoles(details.roles) },
-      { label: 'Play times', value: formatPlayTimes(details.play_times, details.time_zone) },
       { label: 'Region', value: optionLabels([details.region], finderRegions) },
       { label: 'Language', value: optionLabels(details.languages, finderLanguages) },
       ...(details.other ? [{ label: 'Other', value: details.other }] : []),
@@ -152,7 +123,6 @@ export function finderListingFacts(listing: FinderListing) {
     : [
       { label: 'Open roles', value: listing.roles },
       { label: 'Farming activity and tier', value: listing.activity },
-      { label: 'Usual play times and time zone', value: listing.schedule },
       { label: 'Gateway', value: listing.gateway },
       { label: 'Language', value: listing.language },
       { label: 'Loot split', value: listing.loot_split },
@@ -162,11 +132,10 @@ export function finderListingFacts(listing: FinderListing) {
 export function initialFinderListingDetails(listing: FinderListing | null): FinderListingDetails {
   if (listing?.details) return listing.details
 
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
   const draft: FinderListingDetails = {
     roles: [],
     play_times: [],
-    time_zone: timeZone,
+    time_zone: 'UTC',
     region: '',
     languages: [],
     other: '',
@@ -204,7 +173,6 @@ export function initialFinderListingDetails(listing: FinderListing | null): Find
       listing.activity && `Farming: ${listing.activity}`,
       listing.loot_split && `Loot: ${listing.loot_split}`,
       roles.remaining.length > 0 && `Open roles: ${roles.remaining.join(', ')}`,
-      listing.schedule && listing.schedule.trim().toLowerCase() !== 'flexible' && `Play times: ${listing.schedule}`,
       !matchedRegion && listing.gateway && `Gateway: ${listing.gateway}`,
       languages.remaining.length > 0 && `Language: ${languages.remaining.join(', ')}`,
     ].filter(Boolean).join('\n'),

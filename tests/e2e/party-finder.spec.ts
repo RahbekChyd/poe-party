@@ -36,8 +36,8 @@ const publicDetails = {
 }
 const privateDetails = {
   roles: ['carry', 'aurabot'],
-  play_times: [{ days: [5, 6], start: '22:30', end: '01:00' }],
-  time_zone: 'Europe/Copenhagen',
+  play_times: [],
+  time_zone: 'UTC',
   region: 'europe',
   languages: ['en', 'de'],
   other: 'T16 maps. Split loot evenly.',
@@ -84,15 +84,6 @@ async function dismissListingOptions(page: Page, editor: Locator, field: RegExp)
   }
 }
 
-function playDay(editor: Locator, day: string) {
-  return editor.getByRole('button', { name: new RegExp(`^${day}(, configured)?$`) })
-}
-
-async function setPlayTime(page: Page, editor: Locator, start: string, end: string) {
-  await chooseListingOption(page, editor, /\bstart time\b/i, start)
-  await chooseListingOption(page, editor, /\bend time\b/i, end)
-}
-
 async function fillListing(page: Page, name: Locator, title: string, roleLabels: string[], other = '') {
   const editor = editorFor(page, name)
   await name.fill(title)
@@ -109,22 +100,25 @@ test('anonymous players can filter older listings and keep the deep link at sign
   await page.route('**/rest/v1/rpc/list_party_finder_listings', route => route.fulfill({ json: [listing] }))
   await page.route('**/rest/v1/rpc/get_party_finder_listing', route => route.fulfill({ json: listing }))
   await page.goto('/party-finder')
-  await expect(page.getByRole('link', { name: listing.title })).toBeVisible()
+  const listingLink = page.getByRole('link', { name: listing.title, exact: true })
+  await expect(listingLink).toBeVisible()
+  await expect(listingLink).not.toContainText(listing.schedule)
   await expect(page.getByRole('button', { name: /^(Post a listing|Manage listing)$/ })).toHaveCount(0)
   const search = page.getByRole('searchbox', { name: 'Filter listings' })
-  await search.fill('No matching gateway')
+  await search.fill(listing.schedule)
   await expect(page.getByText('No listings match your search.')).toBeVisible()
   await page.getByRole('button', { name: 'Clear filters' }).click()
   await expect(search).toHaveValue('')
   await search.fill('Amsterdam')
-  await page.getByRole('link', { name: listing.title, exact: true })
-    .getByText(listing.gateway, { exact: true }).click()
+  await listingLink.getByText(listing.gateway, { exact: true }).click()
   await expect(page).toHaveURL(new RegExp(`${listingPath}$`))
   await expect(page.getByRole('heading', { name: listing.title, level: 1 })).toBeVisible()
   const details = page.getByRole('region', { name: 'Recruiting details' })
-  for (const value of [listing.roles, listing.schedule, listing.gateway, listing.language, listing.activity, listing.loot_split]) {
+  for (const value of [listing.roles, listing.gateway, listing.language, listing.activity, listing.loot_split]) {
     await expect(details.getByText(value)).toBeVisible()
   }
+  await expect(details).not.toContainText(listing.schedule)
+  await expect(details).not.toContainText(/play times/i)
 
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
@@ -205,24 +199,7 @@ test('an eligible founder can open and explicitly publish a public listing', asy
   const formattedRoles = 'Carry, Aurabot, Culler, Crybot'
   await expect(roles).toHaveText(formattedRoles)
   await expect(editor.getByRole('textbox', { name: /\bother\b/i })).toHaveValue('')
-  const schedule = editor.getByRole('group', { name: 'Play times' })
-  const flexible = schedule.getByRole('switch', { name: 'Flexible' })
-  const timeZone = schedule.getByRole('button', { name: /\btime zone\b/i })
-  const publish = editor.getByRole('button', { name: 'Publish for seven days' })
-  await expect(flexible).toBeChecked()
-  await expect(timeZone).toBeHidden()
-  await flexible.press('Space')
-  await expect(flexible).not.toBeChecked()
-  await publish.click()
-  expect(published).toBeNull()
-  await expect(schedule.getByRole('alert')).toHaveText('Set hours for at least one weekday or turn on Flexible.')
-  await chooseListingOption(page, schedule, /\btime zone\b/i, privateDetails.time_zone)
-  await setPlayTime(page, schedule, '18:00', '21:00')
-  await expect(playDay(schedule, 'Monday')).toHaveAccessibleName('Monday, configured')
-  await flexible.press('Space')
-  await expect(flexible).toBeChecked()
-  await expect(timeZone).toBeHidden()
-  await expect(schedule.getByRole('alert')).toHaveCount(0)
+  await expect(editor).not.toContainText(/play times|time zone/i)
   await roles.click()
   for (const label of roleLabels) {
     await expect(roleOptions.getByRole('option', { name: label, exact: true, selected: true })).toBeVisible()
@@ -232,16 +209,15 @@ test('an eligible founder can open and explicitly publish a public listing', asy
     .analyze()
   expect(violations.filter(item => item.impact === 'serious' || item.impact === 'critical')).toEqual([])
   await page.keyboard.press('Escape')
-  await publish.click()
+  await editor.getByRole('button', { name: 'Publish for seven days' }).click()
   const card = page.getByRole('article').filter({ has: page.getByRole('link', { name: listing.title }) })
   await expect(card.getByText(formattedRoles, { exact: true })).toBeVisible()
-  await expect(card).toContainText('Flexible')
+  await expect(card).not.toContainText(/play times|flexible/i)
   expect(published).toEqual(publicDetails)
   await page.locator('header').getByRole('button', { name: 'Manage listing', exact: true }).click()
   await expect(publicName).toBeFocused()
   await expect(publicName).toHaveValue(listing.title)
-  await expect(flexible).toBeChecked()
-  await expect(timeZone).toBeHidden()
+  await expect(editor).not.toContainText(/play times|time zone/i)
   await expect(roles).toHaveText(formattedRoles)
   await editor.getByRole('textbox', { name: /\bother\b/i }).fill(updatedOther)
   await page.getByRole('button', { name: 'Save and renew' }).click()
@@ -261,19 +237,20 @@ test('managing an older listing carries its free text into Other', async ({ page
   const publicName = page.getByRole('textbox', { name: /^Public listing name\*?$/ })
   await expect(publicName).toHaveValue(listing.title)
   const editor = editorFor(page, publicName)
-  await expect(editor.getByRole('switch', { name: 'Flexible' })).toBeChecked()
+  await expect(editor).not.toContainText(/play times|time zone/i)
   await editor.getByRole('button', { name: openRoles }).click()
   await expect(page.getByRole('option', { name: listing.roles, exact: true, selected: true })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(editor.getByRole('button', { name: /\bregion\b/i })).toContainText('Europe')
   await expect(editor.getByRole('button', { name: /\blanguage\b/i })).toContainText(listing.language)
   const other = await editor.getByRole('textbox', { name: /\bother\b/i }).inputValue()
-  for (const value of [listing.schedule, listing.gateway, listing.activity, listing.loot_split]) {
+  for (const value of [listing.gateway, listing.activity, listing.loot_split]) {
     expect(other).toContain(value)
   }
+  expect(other).not.toContain(listing.schedule)
 })
 
-test('renewing preserves existing roles and multiple windows on the same day', async ({ page }) => {
+test('renewing preserves existing roles and saved schedules without showing scheduling fields', async ({ page }) => {
   const saved = {
     ...publicDetails,
     roles: ['carry', 'mapper', 'bosser', 'link_support', 'debuff_support', 'mine_support'],
@@ -284,12 +261,22 @@ test('renewing preserves existing roles and multiple windows on the same day', a
     time_zone: 'Europe/Copenhagen',
   }
   await mockApp(page, 'poe1', [], { workspaces: [covensWorkspace] })
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (post: string) => { sessionStorage.setItem('test:copied-finder-listing', post) },
+      },
+    })
+  })
   await page.route('**/rest/v1/rpc/my_party_finder_groups', route => route.fulfill({ json: [{
     id: groupId, name: 'Fixture public party', league: listing.league, is_private: false,
     listing: { ...listing, details: saved }, listing_id: listing.id, listing_open: true,
   }] }))
   await page.route('**/rest/v1/rpc/list_party_finder_listings', route =>
     route.fulfill({ json: [{ ...listing, details: saved }] }),
+  )
+  await page.route('**/rest/v1/rpc/get_party_finder_listing', route =>
+    route.fulfill({ json: { ...listing, details: saved } }),
   )
   await page.route('**/rest/v1/rpc/publish_party_finder_listing_details', route =>
     route.fulfill({ json: listing.id }),
@@ -298,6 +285,8 @@ test('renewing preserves existing roles and multiple windows on the same day', a
   const card = page.getByRole('article').filter({ has: page.getByRole('link', { name: listing.title }) })
   const retainedRoles = ['Map clear', 'Boss DPS', 'Link support', 'Debuff support', 'Mine support']
   for (const role of retainedRoles) await expect(card).toContainText(role)
+  const savedSchedule = /play times|22:30|Europe\/Copenhagen/i
+  await expect(card).not.toContainText(savedSchedule)
   await page.locator('header').getByRole('button', { name: 'Manage listing', exact: true }).click()
   const name = page.getByRole('textbox', { name: 'Public listing name' })
   await expect(name).toHaveValue(listing.title)
@@ -305,18 +294,7 @@ test('renewing preserves existing roles and multiple windows on the same day', a
   for (const role of retainedRoles) {
     await expect(editor.getByRole('button', { name: `Remove ${role}`, exact: true })).toBeVisible()
   }
-  const schedule = editor.getByRole('group', { name: 'Play times' })
-  await expect(schedule.getByRole('switch', { name: 'Flexible' })).not.toBeChecked()
-  const start = schedule.getByRole('button', { name: /\bstart time\b/i })
-  const end = schedule.getByRole('button', { name: /\bend time\b/i })
-  await expect(playDay(schedule, 'Friday')).toHaveAttribute('aria-pressed', 'true')
-  await expect(playDay(schedule, 'Friday')).toHaveAccessibleName('Friday, configured')
-  await expect(playDay(schedule, 'Saturday')).toHaveAccessibleName('Saturday, configured')
-  await expect(start).toHaveText([/15:00/, /22:30/])
-  await expect(end).toHaveText([/17:00/, /01:00/])
-  await playDay(schedule, 'Saturday').click()
-  await expect(start).toContainText('22:30')
-  await expect(end).toContainText('01:00')
+  await expect(editor).not.toContainText(/play times|time zone/i)
   const renewal = page.waitForRequest('**/rest/v1/rpc/publish_party_finder_listing_details')
   await page.getByRole('button', { name: 'Save and renew' }).click()
   expect((await renewal).postDataJSON()).toEqual({
@@ -324,6 +302,16 @@ test('renewing preserves existing roles and multiple windows on the same day', a
     p_title: listing.title,
     p_details: saved,
   })
+
+  await card.getByRole('link', { name: listing.title }).click()
+  const details = page.getByRole('region', { name: 'Recruiting details' })
+  await expect(details.getByText('Open roles')).toBeVisible()
+  await expect(details).not.toContainText(savedSchedule)
+  await page.getByRole('button', { name: 'Copy Discord post' }).click()
+  await expect(page.getByText('Discord post copied.')).toBeVisible()
+  const copied = await page.evaluate(() => sessionStorage.getItem('test:copied-finder-listing'))
+  expect(copied).toContain('Open roles: Carry, Map clear')
+  expect(copied).not.toMatch(savedSchedule)
 })
 
 test('eligible organizers can start a listing from the header of a populated Finder', async ({ page }) => {
@@ -386,89 +374,15 @@ test('an active private workspace sets the board and supplies the posting party'
   await fillListing(page, privateName, privateListing.title, ['Carry', 'Aurabot'], privateDetails.other)
   const editor = editorFor(page, privateName)
   await expect(editor.getByRole('button', { name: openRoles })).toHaveText('Carry, Aurabot')
-  const schedule = editor.getByRole('group', { name: 'Play times' })
-  const flexible = schedule.getByRole('switch', { name: 'Flexible' })
-  const friday = playDay(schedule, 'Friday')
-  const saturday = playDay(schedule, 'Saturday')
-  const sunday = playDay(schedule, 'Sunday')
-  const publish = page.getByRole('button', { name: 'Publish for seven days' })
-  const configuredCheck = 'svg.lucide-check'
-  const start = schedule.getByRole('button', { name: /\bstart time\b/i })
-  const end = schedule.getByRole('button', { name: /\bend time\b/i })
-  const timeZone = schedule.getByRole('button', { name: /\btime zone\b/i })
-  const overnight = schedule.getByText('Ends the next day.')
-  const [window] = privateDetails.play_times
-  await expect(flexible).toBeChecked()
-  await expect(start).toBeHidden()
-  await expect(friday).toBeHidden()
-  await flexible.press('Space')
-  await expect(flexible).not.toBeChecked()
-  await chooseListingOption(page, schedule, /\btime zone\b/i, privateDetails.time_zone)
-
-  await friday.click()
-  await expect(friday).toHaveAttribute('aria-pressed', 'true')
-  await expect(friday).toHaveAccessibleName('Friday')
-  await setPlayTime(page, schedule, window.start, window.end)
-  await expect(friday).toHaveAccessibleName('Friday, configured')
-  await expect(friday.locator(configuredCheck)).toBeVisible()
-  await expect(overnight).toBeVisible()
-  await flexible.press('Space')
-  await expect(timeZone).toBeHidden()
-  await expect(start).toBeHidden()
-  await flexible.press('Space')
-  await expect(friday).toHaveAccessibleName('Friday, configured')
-  await expect(friday).toHaveAttribute('aria-pressed', 'true')
-  await expect(start).toContainText(window.start)
-  await expect(end).toContainText(window.end)
-  await expect(timeZone).toContainText(privateDetails.time_zone)
-
-  await saturday.click()
-  await expect(friday).toHaveAttribute('aria-pressed', 'false')
-  await expect(friday).toHaveAccessibleName('Friday, configured')
-  await expect(saturday).toHaveAccessibleName('Saturday')
-  await expect(saturday.locator(configuredCheck)).toHaveCount(0)
-  await expect(start).not.toContainText(window.start)
-  await expect(end).not.toContainText(window.end)
-  await expect(overnight).toHaveCount(0)
-  await setPlayTime(page, schedule, '18:00', '21:00')
-  await expect(saturday).toHaveAccessibleName('Saturday, configured')
-
-  await friday.click()
-  await expect(start).toContainText(window.start)
-  await expect(end).toContainText(window.end)
-  await expect(overnight).toBeVisible()
-  await expect(timeZone).toContainText(privateDetails.time_zone)
-
-  await saturday.click()
-  await schedule.getByRole('button', { name: /remove time slot/i }).click()
-  await expect(saturday).toHaveAccessibleName('Saturday')
-  await expect(saturday.locator(configuredCheck)).toHaveCount(0)
-  await expect(start).not.toContainText('18:00')
-  await expect(end).not.toContainText('21:00')
-  await setPlayTime(page, schedule, window.start, window.end)
-  await expect(saturday).toHaveAccessibleName('Saturday, configured')
-
-  await sunday.click()
-  await chooseListingOption(page, schedule, /\bstart time\b/i, '15:00')
-  await expect(sunday).toHaveAccessibleName('Sunday')
-  await friday.click()
-  await publish.click()
-  expect(published).toBe(false)
-  await expect(schedule.getByRole('alert')).toHaveText('Choose different start and end times for each time slot.')
-  await expect(sunday).toHaveAttribute('aria-pressed', 'true')
-  await expect(start).toContainText('15:00')
-  await schedule.getByRole('button', { name: /remove time slot/i }).click()
-  await expect(schedule.getByRole('alert')).toHaveCount(0)
+  await expect(editor).not.toContainText(/play times|time zone/i)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
     await page.evaluate(() => document.documentElement.clientWidth),
   )
 
-  await publish.click()
+  await editor.getByRole('button', { name: 'Publish for seven days' }).click()
   const card = page.getByRole('article').filter({ has: page.getByRole('link', { name: privateListing.title }) })
   await expect(card).toContainText(privateDetails.other)
-  await expect(card).toContainText(privateDetails.play_times[0].start)
-  await expect(card).toContainText(privateDetails.play_times[0].end)
-  await expect(card).toContainText(privateDetails.time_zone)
+  await expect(card).not.toContainText(/play times|flexible/i)
   const manage = page.locator('header').getByRole('button', { name: 'Manage listing', exact: true })
   await expect(manage).toBeVisible()
   await leaguePicker(page).click()

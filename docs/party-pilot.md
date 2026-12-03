@@ -29,15 +29,9 @@ their listing.
 
 ### Listing details
 
-Choose one or more **Open roles**, your usual play times, a region, and the
-languages your party uses. Leave **Flexible** on in **Play times** to arrange
-hours with applicants. To publish regular hours, turn it off, set the time
-zone for the week, and select each weekday to edit its hours. A check mark
-shows which days have configured hours. If a day ends earlier than it starts,
-its time window continues into the following day.
+Choose one or more **Open roles**, a region, and the languages your party uses.
 Use **Other** for farming plans, map tiers, loot arrangements, or extra languages.
-Older listings keep their original details until you save them in the updated
-form. You can keep or remove roles saved before the role picker was simplified.
+You can keep or remove roles saved before the role picker was simplified.
 
 The role picker uses terms from PoE1 duo and larger group builds. Players can
 cover several roles, and the builds that fill them change by league.
@@ -61,10 +55,10 @@ suspensions for groups that previously published and lost their prior admission.
 Existing takedowns stay closed.
 
 On staging, save a recap in a one-member workspace and publish listings in a
-public and a private league. Renew a legacy listing and check that its old notes
-are available under **Other**. Check the private listing link with an account
-that has access to the same league, an unrelated account, and a signed-out
-session. Verify that the Today recruitment prompt disappears after a teammate
+public and a private league. Renew a legacy listing and check that its farming
+and loot notes are available under **Other**. Check the private listing link
+with an account that has access to the same league, an unrelated account, and a
+signed-out session. Verify that the Today recruitment prompt disappears after a teammate
 joins. The prior frontend can still call the run eligibility RPC during rollout.
 
 ## Validate with recurring groups

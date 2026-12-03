@@ -7,7 +7,6 @@ export interface FinderFields {
   title: string
   roles: string
   activity: string
-  schedule: string
   gateway: string
   language: string
   loot_split: string
