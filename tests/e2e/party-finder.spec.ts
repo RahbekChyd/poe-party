@@ -13,7 +13,7 @@ const standardListing = {
 const privateWorkspace = {
   ...covensWorkspace,
   name: 'Fixture private party',
-  league: 'Fixture private league (PL12345)',
+  league: 'Fixture private league with a long name (PL12345)',
 }
 const privateListing = {
   ...listing,
@@ -159,7 +159,8 @@ test('eligible organizers can start a listing from the header of a populated Fin
   await expect(publicName).toHaveValue('')
 })
 
-test('an active private workspace sets the board and supplies the posting party', async ({ page }) => {
+test('an active private workspace sets the board and supplies the posting party', async ({ page }, testInfo) => {
+  if (testInfo.project.name === 'chromium-mobile') await page.setViewportSize({ width: 320, height: 568 })
   await mockApp(page, 'poe1', [], { workspaces: [standardWorkspace, privateWorkspace] })
   const accountVerified = await mockPrivateLeagueOptions(page)
   let published = false
@@ -189,6 +190,9 @@ test('an active private workspace sets the board and supplies the posting party'
 
   await page.goto('/party-finder')
   await expect(leaguePicker(page)).toContainText(privateWorkspace.league)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    await page.evaluate(() => document.documentElement.clientWidth),
+  )
   const post = page.locator('header').getByRole('button', { name: 'Post a listing', exact: true })
   await expect(post).toBeInViewport()
   await post.click()

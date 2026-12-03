@@ -297,9 +297,9 @@ function FinderBoard({ userId }: { userId: ReturnType<typeof usePartyFinderUser>
           </Button>
         )}
       </header>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <SelectField
-          className="[&_.select__value]:min-w-0 [&_.select__value]:truncate"
+          className="[&_[data-slot=select-value]]:min-w-0 [&_[data-slot=select-value]]:truncate"
           label="League"
           placeholder="Choose a league"
           selectedKey={board?.id ?? null}
