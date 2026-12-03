@@ -29,18 +29,19 @@ type PlayTimeDraft = Omit<FinderPlayTime, 'days'> & { id: number; day: number }
 type ErrorField = 'title' | 'roles' | 'play-times' | 'region' | 'language' | 'other'
 type FormError = { field: ErrorField; message: string }
 
-function ChoiceField({ label, value, options, onChange, isInvalid }: {
+function ChoiceField({ label, value, options, onChange, isInvalid, placeholder }: {
   label: string
   value: string
   options: { id: string; label: string }[]
   onChange: (value: string) => void
   isInvalid?: boolean
+  placeholder?: string
 }) {
   return (
     <SelectField
       className="[&_[data-slot=select-value]]:min-w-0 [&_[data-slot=select-value]]:truncate"
       label={label}
-      placeholder={`Choose ${label.toLowerCase()}`}
+      placeholder={placeholder ?? `Choose ${label.toLowerCase()}`}
       selectedKey={value || null}
       isInvalid={isInvalid}
       onSelectionChange={(key) => { if (typeof key === 'string') onChange(key) }}
@@ -76,11 +77,12 @@ function groupTimeRanges(playTimes: PlayTimeDraft[]) {
   }))
 }
 
-function PlayTimeSlot({ window, number, onChange, onRemove }: {
+function PlayTimeSlot({ window, number, onChange, onRemove, children }: {
   window: PlayTimeDraft
   number?: number
   onChange: (value: PlayTimeDraft) => void
   onRemove?: () => void
+  children?: ReactNode
 }) {
   return (
     <div
@@ -91,25 +93,26 @@ function PlayTimeSlot({ window, number, onChange, onRemove }: {
     >
       {number !== undefined && <p className="text-sm font-medium">Time slot {number}</p>}
       <div className="grid grid-cols-2 gap-3">
-        <ChoiceField label="Start time" value={window.start} options={timeChoices}
+        <ChoiceField label="Start time" value={window.start} options={timeChoices} placeholder="Select"
           onChange={start => onChange({ ...window, start })} />
-        <ChoiceField label="End time" value={window.end} options={timeChoices}
+        <ChoiceField label="End time" value={window.end} options={timeChoices} placeholder="Select"
           onChange={end => onChange({ ...window, end })} />
       </div>
+      {window.start && window.end && window.end < window.start && (
+        <p className="text-sm text-default-600">Ends the next day.</p>
+      )}
       {onRemove && (
         <div className="flex flex-wrap items-center justify-between gap-x-3">
-          {window.start && window.end && window.end < window.start && (
-            <p className="text-sm text-default-600">Ends the next day.</p>
-          )}
+          {children}
           <Button
             type="button"
             variant="tertiary"
             size="sm"
             onPress={onRemove}
-            aria-label={number === undefined ? undefined : `Remove time slot ${number}`}
+            aria-label={number === undefined ? 'Remove time slot' : `Remove time slot ${number}`}
             className="ml-auto min-h-11"
           >
-            Remove time slot
+            Remove
           </Button>
         </div>
       )}
@@ -153,6 +156,7 @@ export function FinderListingForm({ listing, isPrivate, isPending, submitLabel, 
   const configuredDays = new Set(playTimes.filter(isCompleteTimeRange).map(window => window.day))
   const blankWindow = { id: -activeDay.id, day: activeDay.id, start: '', end: '' }
   const visibleWindows = activeWindows.length ? activeWindows : [blankWindow]
+  const canAddTimeSlot = activeWindows.length > 0 && activeWindows.length < maxTimeRanges
 
   function reportError(form: HTMLFormElement, field: ErrorField, message: string) {
     setError({ field, message })
@@ -344,19 +348,21 @@ export function FinderListingForm({ listing, isPrivate, isPending, submitLabel, 
                   number={visibleWindows.length > 1 ? index + 1 : undefined}
                   onChange={updateTimeSlot}
                   onRemove={activeWindows.length ? () => removeTimeSlot(window.id) : undefined}
-                />
-              ))}
-              {activeWindows.length > 0 && activeWindows.length < maxTimeRanges && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="min-h-11"
-                  isDisabled={!activeWindows.every(isCompleteTimeRange)}
-                  onPress={addTimeSlot}
                 >
-                  <Plus size={16} aria-hidden /> Add time slot
-                </Button>
-              )}
+                  {canAddTimeSlot && index === visibleWindows.length - 1 && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      className="min-h-11"
+                      isDisabled={!activeWindows.every(isCompleteTimeRange)}
+                      onPress={addTimeSlot}
+                    >
+                      <Plus size={16} aria-hidden /> Add time slot
+                    </Button>
+                  )}
+                </PlayTimeSlot>
+              ))}
             </fieldset>
           </div>
           {!playTimes.length && <p className="text-sm text-default-600">Flexible when no hours are set.</p>}
