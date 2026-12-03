@@ -24,7 +24,7 @@ const privateListing = {
 }
 const privateListingPath = `/party-finder/${privateListing.id}`
 
-test.use({ timezoneId: 'UTC' })
+test.use({ locale: 'da-DK', timezoneId: 'UTC' })
 
 const publicDetails = {
   roles: ['carry', 'aurabot', 'culler', 'crybot'],
@@ -186,6 +186,7 @@ test('an eligible founder can open and explicitly publish a public listing', asy
   expect(published).toBeNull()
   const editor = editorFor(page, publicName)
   const roles = editor.getByRole('button', { name: openRoles })
+  await expect(roles).toHaveText('Choose roles')
   await roles.press('Enter')
   const roleOptions = page.getByRole('listbox')
   await expect(roleOptions).toBeVisible()
@@ -199,6 +200,8 @@ test('an eligible founder can open and explicitly publish a public listing', asy
   await expect(roles).toBeFocused()
   const roleLabels = ['Carry', 'Aurabot', 'Culler', 'Crybot']
   await fillListing(page, publicName, listing.title, roleLabels)
+  const formattedRoles = 'Carry, Aurabot, Culler, Crybot'
+  await expect(roles).toHaveText(formattedRoles)
   await expect(editor.getByRole('textbox', { name: /\bother\b/i })).toHaveValue('')
   await roles.click()
   for (const label of roleLabels) {
@@ -211,12 +214,13 @@ test('an eligible founder can open and explicitly publish a public listing', asy
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Publish for seven days' }).click()
   const card = page.getByRole('article').filter({ has: page.getByRole('link', { name: listing.title }) })
-  for (const label of roleLabels) await expect(card).toContainText(label)
+  await expect(card.getByText(formattedRoles, { exact: true })).toBeVisible()
   await expect(card).toContainText('Flexible')
   expect(published).toEqual(publicDetails)
   await page.locator('header').getByRole('button', { name: 'Manage listing', exact: true }).click()
   await expect(publicName).toBeFocused()
   await expect(publicName).toHaveValue(listing.title)
+  await expect(roles).toHaveText(formattedRoles)
   await editor.getByRole('textbox', { name: /\bother\b/i }).fill(updatedOther)
   await page.getByRole('button', { name: 'Save and renew' }).click()
   await expect(page.getByRole('region', { name: 'Recruiting parties' }).getByText(updatedOther)).toBeVisible()
@@ -356,7 +360,9 @@ test('an active private workspace sets the board and supplies the posting party'
   )
   const privateName = page.getByRole('textbox', { name: /^Listing name\*?$/ })
   await fillListing(page, privateName, privateListing.title, ['Carry', 'Aurabot'], privateDetails.other)
-  const schedule = editorFor(page, privateName).getByRole('group', { name: 'Play times' })
+  const editor = editorFor(page, privateName)
+  await expect(editor.getByRole('button', { name: openRoles })).toHaveText('Carry, Aurabot')
+  const schedule = editor.getByRole('group', { name: 'Play times' })
   const friday = playDay(schedule, 'Friday')
   const saturday = playDay(schedule, 'Saturday')
   const sunday = playDay(schedule, 'Sunday')

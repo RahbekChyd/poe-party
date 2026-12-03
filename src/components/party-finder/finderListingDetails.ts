@@ -122,6 +122,10 @@ function optionLabels(ids: string[], options: { id: string; label: string }[]) {
   return ids.map(id => options.find(option => option.id === id)?.label ?? id).join(', ')
 }
 
+export function formatFinderRoles(roles: string[]) {
+  return optionLabels(roles, listingRoles)
+}
+
 export function formatFinderTimeZone(zone: string) {
   return zone.replace(/_/g, ' ')
 }
@@ -139,7 +143,7 @@ export function finderListingFacts(listing: FinderListing) {
   const { details } = listing
   return details
     ? [
-      { label: 'Open roles', value: optionLabels(details.roles, listingRoles) },
+      { label: 'Open roles', value: formatFinderRoles(details.roles) },
       { label: 'Play times', value: formatPlayTimes(details.play_times, details.time_zone) },
       { label: 'Region', value: optionLabels([details.region], finderRegions) },
       { label: 'Language', value: optionLabels(details.languages, finderLanguages) },

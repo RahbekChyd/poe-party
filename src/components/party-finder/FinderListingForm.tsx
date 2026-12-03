@@ -8,6 +8,7 @@ import {
   finderRegions,
   finderRoles,
   finderTimeOptions,
+  formatFinderRoles,
   formatFinderTimeZone,
   initialFinderListingDetails,
   retiredFinderRoles,
@@ -263,6 +264,7 @@ export function FinderListingForm({ listing, isPrivate, isPending, submitLabel, 
             description="Choose up to eight roles."
             selectionMode="multiple"
             value={selectedRoles}
+            valueContent={selectedRoles.length ? formatFinderRoles(selectedRoles) : undefined}
             isInvalid={error?.field === 'roles'}
             onChange={(value) => {
               const picked = Array.isArray(value) ? value.filter((key): key is string => typeof key === 'string') : []
