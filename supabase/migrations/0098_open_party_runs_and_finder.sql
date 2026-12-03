@@ -1,6 +1,12 @@
 -- Drain legacy starters and publishers before taking locks on sessions and
 -- listings. They acquire a workspace row lock before touching either table.
-LOCK TABLE public.groups IN EXCLUSIVE MODE;
+-- Nest the table locks because the CLI uses an implicit extended-protocol
+-- batch. This keeps the locks through the migration and its history insert.
+DO $$
+BEGIN
+  LOCK TABLE public.groups IN EXCLUSIVE MODE;
+END;
+$$;
 
 -- Keep the preview RPC while eligibility now follows PoE1 workspace membership.
 CREATE OR REPLACE FUNCTION public.party_run_pilot_enabled(p_group_id UUID)
@@ -153,7 +159,11 @@ GRANT SELECT, INSERT, DELETE ON public.party_finder_suspended_groups TO service_
 -- A historical listing establishes prior admission. Moderated listings with a
 -- current admission row stay taken down without suspending their whole party.
 -- A missing admission row after publication also covers direct operator removals.
-LOCK TABLE public.party_finder_listings, public.party_finder_pilot_groups IN SHARE ROW EXCLUSIVE MODE;
+DO $$
+BEGIN
+  LOCK TABLE public.party_finder_listings, public.party_finder_pilot_groups IN SHARE ROW EXCLUSIVE MODE;
+END;
+$$;
 
 INSERT INTO public.party_finder_suspended_groups (group_id)
 SELECT DISTINCT l.group_id FROM public.party_finder_listings l
