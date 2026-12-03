@@ -37,9 +37,10 @@ export function PrivacyPolicyPage() {
         </li>
         <li>
           <strong>Party recruitment:</strong> Listings you publish, applications you submit, trial
-          outcomes, and reports. Other users can see a published listing. Applications are shared
-          with the applicant and group organizers, and an accepted trial shares both parties&apos;
-          PoE account names. Reports are available to moderators.
+          outcomes, and reports. Anyone can see listings for public leagues. PoE Party uses
+          your linked account&apos;s league access to verify who can see listings for private leagues.
+          Applications are shared with the applicant and group organizers. An accepted trial
+          shares both parties&apos; PoE account names. Reports are available to moderators.
         </li>
         <li>
           <strong>Run recaps:</strong> Members of a participating group can see saved recaps,

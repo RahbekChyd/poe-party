@@ -1,8 +1,62 @@
 import AxeBuilder from '@axe-core/playwright'
+import type { Page } from '@playwright/test'
 import { expect, groupId, seedSignedIn, test } from './fixture'
-import { covensWorkspace, finderListing as listing, mockApp } from './ui-data'
+import { covensWorkspace, finderListing as listing, mockApp, standardWorkspace } from './ui-data'
 
 const listingPath = `/party-finder/${listing.id}`
+const standardListing = {
+  ...listing,
+  id: '550e8400-e29b-41d4-a716-446655440001',
+  title: 'Standard map party',
+  league: standardWorkspace.league,
+}
+const privateWorkspace = {
+  ...covensWorkspace,
+  name: 'Fixture private party',
+  league: 'Fixture private league (PL12345)',
+}
+const privateListing = {
+  ...listing,
+  id: '550e8400-e29b-41d4-a716-446655440002',
+  title: 'Private map party',
+  league: privateWorkspace.league,
+  is_private: true,
+}
+const privateListingPath = `/party-finder/${privateListing.id}`
+
+function leaguePicker(page: Page) {
+  return page.getByRole('button', { name: /\bleague\b/i })
+}
+
+async function mockPrivateLeagueOptions(page: Page) {
+  let verified = false
+  await page.route('**/functions/v1/poe-public-leagues', route => {
+    const body = route.request().postDataJSON()
+    if (body?.purpose !== 'party-finder' || !body.include_account) return route.fallback()
+    expect(body.game).toBe('poe1')
+    verified = true
+    return route.fulfill({ json: {
+      leagues: [
+        { id: listing.league, is_private: false },
+        { id: standardListing.league, is_private: false },
+        { id: privateListing.league, is_private: true },
+      ],
+      suggested_league: body.suggest_character ? privateListing.league : null,
+    } })
+  })
+  return () => verified
+}
+
+async function fillListing(page: Page, details: typeof listing) {
+  const name = details.is_private ? 'Listing name' : 'Public listing name'
+  await page.getByRole('textbox', { name, exact: true }).fill(details.title)
+  await page.getByLabel('Open roles').fill(details.roles)
+  await page.getByLabel('Farming activity and tier').fill(details.activity)
+  await page.getByLabel('Usual play times and time zone').fill(details.schedule)
+  await page.getByLabel('Gateway').fill(details.gateway)
+  await page.getByLabel('Language').fill(details.language)
+  await page.getByLabel('Loot split').fill(details.loot_split)
+}
 
 test('anonymous players can filter listings and keep the deep link at sign-in', async ({ page }) => {
   await page.route('**/rest/v1/rpc/list_party_finder_listings', route => route.fulfill({ json: [listing] }))
@@ -31,13 +85,34 @@ test('anonymous players can filter listings and keep the deep link at sign-in', 
   expect(login.searchParams.get('next')).toBe(listingPath)
 })
 
+test('anonymous players can switch between public league boards', async ({ page }) => {
+  await page.route('**/rest/v1/rpc/list_party_finder_listings', route => {
+    const { p_league: league } = route.request().postDataJSON()
+    expect([listing.league, standardListing.league]).toContain(league)
+    const publicListing = league === standardListing.league ? standardListing : listing
+    return route.fulfill({ json: [publicListing, privateListing] })
+  })
+  await page.goto('/party-finder')
+  await expect(page.getByRole('link', { name: listing.title })).toBeVisible()
+  await expect(leaguePicker(page)).toContainText(listing.league)
+  await leaguePicker(page).click()
+  await expect(page.getByRole('option', { name: privateListing.league })).toHaveCount(0)
+  await page.getByRole('option', { name: standardListing.league, exact: true }).click()
+  await expect(page.getByRole('link', { name: standardListing.title })).toBeVisible()
+  await expect(page.getByRole('link', { name: listing.title })).toHaveCount(0)
+  await expect(page.getByText(privateListing.title)).toHaveCount(0)
+})
+
 test('an eligible founder can open and explicitly publish a public listing', async ({ page }) => {
   await mockApp(page, 'poe1', [], { workspaces: [covensWorkspace] })
   let published = false
-  await page.route('**/rest/v1/rpc/my_party_finder_groups', route => route.fulfill({ json: [{
-    id: groupId, name: 'Private party name', listing: published ? listing : null,
-    listing_id: published ? listing.id : null, listing_open: published,
-  }] }))
+  await page.route('**/rest/v1/rpc/my_party_finder_groups', route => {
+    expect(route.request().postDataJSON()).toEqual({ p_league: listing.league })
+    return route.fulfill({ json: [{
+      id: groupId, name: 'Fixture public party', league: listing.league, is_private: false,
+      listing: published ? listing : null, listing_id: published ? listing.id : null, listing_open: published,
+    }] })
+  })
   await page.route('**/rest/v1/rpc/list_party_finder_listings', route => route.fulfill({ json: published ? [listing] : [] }))
   await page.route('**/rest/v1/rpc/publish_party_finder_listing', route => {
     expect(route.request().postDataJSON()).toEqual({
@@ -51,20 +126,14 @@ test('an eligible founder can open and explicitly publish a public listing', asy
 
   await page.goto('/party-finder')
   await expect(page.getByText('No parties recruiting yet', { exact: true })).toBeVisible()
-  await expect(page.getByText(/PoE1.*Covens.*PC Softcore Trade/)).toBeVisible()
+  await expect(leaguePicker(page)).toContainText(listing.league)
   await page.getByRole('button', { name: 'Post a listing', exact: true }).click()
   const publicName = page.getByRole('textbox', { name: 'Public listing name' })
   await expect(publicName).toBeVisible()
   await expect(publicName).toBeFocused()
   await expect(publicName).toHaveValue('')
   expect(published).toBe(false)
-  await publicName.fill(listing.title)
-  await page.getByLabel('Open roles').fill(listing.roles)
-  await page.getByLabel('Farming activity and tier').fill(listing.activity)
-  await page.getByLabel('Usual play times and time zone').fill(listing.schedule)
-  await page.getByLabel('Gateway').fill(listing.gateway)
-  await page.getByLabel('Language').fill(listing.language)
-  await page.getByLabel('Loot split').fill(listing.loot_split)
+  await fillListing(page, listing)
   await page.getByRole('button', { name: 'Publish for seven days' }).click()
   await expect(page.getByRole('link', { name: listing.title })).toBeVisible()
   expect(published).toBe(true)
@@ -77,7 +146,8 @@ test('an eligible founder can open and explicitly publish a public listing', asy
 test('eligible organizers can start a listing from the header of a populated Finder', async ({ page }) => {
   await mockApp(page, 'poe1', [], { workspaces: [covensWorkspace] })
   await page.route('**/rest/v1/rpc/my_party_finder_groups', route => route.fulfill({ json: [{
-    id: groupId, name: 'Private party name', listing: null, listing_id: null, listing_open: false,
+    id: groupId, name: 'Fixture public party', league: listing.league, is_private: false,
+    listing: null, listing_id: null, listing_open: false,
   }] }))
   await page.route('**/rest/v1/rpc/list_party_finder_listings', route => route.fulfill({ json: [listing] }))
 
@@ -87,6 +157,63 @@ test('eligible organizers can start a listing from the header of a populated Fin
   const publicName = page.getByRole('textbox', { name: 'Public listing name' })
   await expect(publicName).toBeFocused()
   await expect(publicName).toHaveValue('')
+})
+
+test('an active private workspace sets the board and supplies the posting party', async ({ page }) => {
+  await mockApp(page, 'poe1', [], { workspaces: [standardWorkspace, privateWorkspace] })
+  const accountVerified = await mockPrivateLeagueOptions(page)
+  let published = false
+  await page.route('**/rest/v1/rpc/list_party_finder_listings', route => {
+    const { p_league: league } = route.request().postDataJSON()
+    if (league === privateWorkspace.league) expect(accountVerified()).toBe(true)
+    const listings = league === privateWorkspace.league ? (published ? [privateListing] : []) : [listing]
+    return route.fulfill({ json: listings })
+  })
+  await page.route('**/rest/v1/rpc/my_party_finder_groups', route =>
+    route.fulfill({ json: route.request().postDataJSON().p_league === privateWorkspace.league ? [{
+      id: groupId, name: privateWorkspace.name, league: privateWorkspace.league, is_private: true,
+      listing: published ? privateListing : null,
+      listing_id: published ? privateListing.id : null,
+      listing_open: published,
+    }] : [] }),
+  )
+  await page.route('**/rest/v1/rpc/publish_party_finder_listing', route => {
+    expect(route.request().postDataJSON()).toEqual({
+      p_group_id: groupId, p_title: privateListing.title, p_roles: privateListing.roles,
+      p_activity: privateListing.activity, p_schedule: privateListing.schedule,
+      p_gateway: privateListing.gateway, p_language: privateListing.language, p_loot_split: privateListing.loot_split,
+    })
+    published = true
+    return route.fulfill({ json: privateListing.id })
+  })
+
+  await page.goto('/party-finder')
+  await expect(leaguePicker(page)).toContainText(privateWorkspace.league)
+  const post = page.locator('header').getByRole('button', { name: 'Post a listing', exact: true })
+  await expect(post).toBeInViewport()
+  await post.click()
+  await fillListing(page, privateListing)
+  await page.getByRole('button', { name: 'Publish for seven days' }).click()
+  await expect(page.getByRole('link', { name: privateListing.title })).toBeVisible()
+  const manage = page.locator('header').getByRole('button', { name: 'Manage listing', exact: true })
+  await expect(manage).toBeVisible()
+  await leaguePicker(page).click()
+  await page.getByRole('option', { name: listing.league, exact: true }).click()
+  await expect(page.getByRole('link', { name: listing.title })).toBeVisible()
+  await expect(post.or(manage)).toHaveCount(0)
+  await expect(page.getByRole('link', { name: privateListing.title })).toHaveCount(0)
+})
+
+test('a player without a workspace sees their current character’s available league first', async ({ page }) => {
+  await mockApp(page, 'none')
+  await mockPrivateLeagueOptions(page)
+  await page.route('**/rest/v1/rpc/list_party_finder_listings', route =>
+    route.fulfill({ json: route.request().postDataJSON().p_league === privateListing.league ? [privateListing] : [listing] }),
+  )
+  await page.goto('/party-finder')
+  await expect(leaguePicker(page)).toContainText(privateListing.league)
+  await expect(page.getByRole('link', { name: privateListing.title })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Post a listing', exact: true })).toHaveCount(0)
 })
 
 test('visitors can retry a Finder listings failure', async ({ page }) => {
@@ -105,39 +232,92 @@ test('visitors can retry a Finder listings failure', async ({ page }) => {
   await expect(retry).toHaveCount(0)
 })
 
-test('Finder explains when recruitment is unconfigured', async ({ page }) => {
-  await mockApp(page)
-  await page.route('**/rest/v1/rpc/get_party_finder_league', route => route.fulfill({ json: null }))
-  await page.goto('/party-finder')
-  await expect(page.getByText(/(?:recruitment|listings).*unavailable/i)).toBeVisible()
-  await expect(page.getByText('No parties recruiting yet', { exact: true })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Post a listing', exact: true })).toHaveCount(0)
+test('a private listing link keeps its opaque ID when sending a guest to sign in', async ({ page }) => {
+  await page.route('**/rest/v1/rpc/get_party_finder_listing', route => route.fulfill({ json: privateListing }))
+  await page.goto(privateListingPath)
+  await expect(page.getByRole('heading', { name: 'This listing is no longer available.' })).toBeVisible()
+  await expect(page.getByText(privateListing.title)).toHaveCount(0)
+  await expect(page.getByText(privateListing.league)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Send application' })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Sign in with PoE', exact: true }).click()
+  const login = new URL(page.url())
+  expect(login.pathname).toBe('/auth/login')
+  expect(login.searchParams.get('next')).toBe(privateListingPath)
 })
 
-test('a signed-in player can apply without a workspace', async ({ page }) => {
+test('a signed-in player without league access sees no private listing details', async ({ page }) => {
   await seedSignedIn(page, null)
+  await page.route('**/rest/v1/rpc/get_party_finder_listing', route => route.fulfill({ json: null }))
+  await page.goto(privateListingPath)
+  await expect(page.getByRole('heading', { name: /listing is (?:no longer )?available|listing unavailable/i })).toBeVisible()
+  await expect(page.getByText(privateListing.title)).toHaveCount(0)
+  await expect(page.getByText(privateListing.league)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Send application' })).toHaveCount(0)
+})
+
+test('retry verifies league access before fetching a private listing again', async ({ page }) => {
+  await seedSignedIn(page, null)
+  let canVerify = false
+  let accountVerified = false
+  await page.route('**/functions/v1/poe-public-leagues', async route => {
+    if (!canVerify) {
+      return route.fulfill({ json: {
+        leagues: [{ id: listing.league, is_private: false }],
+        suggested_league: null,
+        account_unavailable: true,
+      } })
+    }
+    // Let the listing request race ahead if the client doesn't await league verification.
+    await new Promise(resolve => setTimeout(resolve, 200))
+    accountVerified = true
+    return route.fulfill({ json: {
+      leagues: [{ id: listing.league, is_private: false }, { id: privateListing.league, is_private: true }],
+      suggested_league: null,
+    } })
+  })
+  await page.route('**/rest/v1/rpc/get_party_finder_listing', route =>
+    route.fulfill({ json: accountVerified ? privateListing : null }),
+  )
+
+  await page.goto(privateListingPath)
+  await expect(page.getByRole('alert')).toHaveText('Couldn’t verify your league access.')
+  await expect(page.getByText(privateListing.title)).toHaveCount(0)
+  canVerify = true
+  await page.getByRole('button', { name: 'Try again', exact: true }).click()
+  await expect(page.getByRole('heading', { name: privateListing.title, level: 1 })).toBeVisible()
+})
+
+test('a signed-in player with league access can apply from a private link without a workspace', async ({ page }) => {
+  await seedSignedIn(page, null)
+  const accountVerified = await mockPrivateLeagueOptions(page)
   let application: Record<string, unknown> | null = null
-  await page.route('**/rest/v1/rpc/get_party_finder_listing', route => route.fulfill({ json: listing }))
+  await page.route('**/rest/v1/rpc/get_party_finder_listing', route => {
+    expect(route.request().postDataJSON()).toEqual({ p_listing_id: privateListing.id })
+    expect(accountVerified()).toBe(true)
+    return route.fulfill({ json: privateListing })
+  })
   await page.route('**/rest/v1/rpc/my_party_finder_applications', route =>
     route.fulfill({ json: application ? [application] : [] }),
   )
   await page.route('**/rest/v1/rpc/apply_to_party_finder_listing', async route => {
     const body = route.request().postDataJSON()
-    expect(body).toEqual({ p_listing_id: listing.id, p_note: 'Aura support on weekends.' })
+    expect(body).toEqual({ p_listing_id: privateListing.id, p_note: 'Aura support on weekends.' })
     application = {
       id: 'fixture-application',
-      listing_id: listing.id,
+      listing_id: privateListing.id,
       note: body.p_note,
       status: 'pending',
       is_applicant: true,
-      title: listing.title,
+      title: privateListing.title,
+      league: privateListing.league,
+      is_private: true,
       contact_name: null,
     }
     await route.fulfill({ status: 204 })
   })
 
-  await page.goto(`/auth/login?next=${encodeURIComponent(listingPath)}`)
-  await expect(page).toHaveURL(new RegExp(`/party-finder/${listing.id}$`))
+  await page.goto(`/auth/login?next=${encodeURIComponent(privateListingPath)}`)
+  await expect(page).toHaveURL(new RegExp(`/party-finder/${privateListing.id}$`))
   await page.getByLabel('Your role, availability, and farming experience').fill('Aura support on weekends.')
   await page.getByRole('button', { name: 'Send application' }).click()
   await expect(page.getByRole('link', { name: 'View your application' })).toBeVisible()

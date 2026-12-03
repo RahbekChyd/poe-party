@@ -9,15 +9,19 @@ six current members, then import `logs/Client.txt` afterward to see maps played
 and time in maps. Manual entry is also available. Saved recaps are private to
 workspace members.
 
-## Configure recruitment
+## Recruit by league
 
-Apply migrations through 0098 using the [reviewed staging workflow](manual-release-runbook.md)
-before releasing the frontend. Use the restricted operator workflow to set
-`party_finder_pilot.league` to the exact name of the active PoE1 PC Softcore Trade
-challenge league. Verified admins of parties in that league can explicitly
-publish a listing with a public name, including when they are the only member.
-Listings expire after seven days unless renewed. Applications are private and an
-accepted trial requires a separate invitation to join the workspace.
+Apply migrations through 0099 and deploy the updated `poe-public-leagues` Edge
+Function using the [reviewed staging workflow](manual-release-runbook.md) before
+releasing the frontend. Finder gets public PoE1 leagues from GGG and reuses the
+existing `account:leagues` scope to verify each signed-in player's private league
+access. It opens on the active workspace's league when available.
+
+Guests can browse public PC leagues that support party play. Private league
+listings and their detail links require verified access to that league. Verified
+admins post in the party's saved league, including when they are the only member.
+Listings expire after seven days unless renewed. Applications are private and
+players still redeem a workspace invitation to join after a trial.
 
 Assign a moderator to review `party_finder_reports`. The service-only
 `moderate_party_finder_listing` RPC can take down a listing and record an explicit
@@ -25,9 +29,11 @@ group suspension that prevents republishing. The migration carries forward
 suspensions for groups that previously published and lost their prior admission.
 Existing takedowns stay closed.
 
-On staging, save a recap in a one-member workspace, publish a test listing,
-and verify that the Today recruitment prompt disappears after a teammate joins.
-The prior frontend can still call the run eligibility RPC during rollout.
+On staging, save a recap in a one-member workspace and publish listings in a
+public and a private league. Check the private listing link with an account
+that has access to the same league, an unrelated account, and a signed-out
+session. Verify that the Today recruitment prompt disappears after a teammate
+joins. The prior frontend can still call the run eligibility RPC during rollout.
 
 ## Validate with recurring groups
 

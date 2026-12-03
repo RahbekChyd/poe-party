@@ -12,6 +12,7 @@ export const finderListing = {
   title: 'Weekend maps',
   game: 'poe1',
   league: 'Covens',
+  is_private: false,
   roles: 'Aurabot',
   activity: 'T16 mapping',
   schedule: 'Saturday at 19:00 UTC',
@@ -164,7 +165,9 @@ export async function mockApp(
         poe_token_expires_at: result !== undefined ? new Date(now + 86_400_000).toISOString() : null,
       },
       group_members: query.get('select')?.includes('group:groups')
-        ? workspace === 'none' ? [] : fixtureGroups.map((group) => ({
+        ? workspace === 'none' ? [] : fixtureGroups
+          .filter(group => !query.has('group_id') || query.get('group_id') === `eq.${group.id}`)
+          .map((group) => ({
             role: membershipRole,
             group: result !== undefined && group.id === groupId
               ? { ...group, name: runMapWorkspaceName, current_strategy_id: strategyId }
@@ -172,7 +175,6 @@ export async function mockApp(
           }))
         : [{ role: membershipRole, user: { ...profile, ...options?.savedMemberPobs } }],
       my_workspaces_are_single_member: workspace === 'poe1' && fixtureGroups.length > 0,
-      get_party_finder_league: finderListing.league,
       gear_suggestions: query.has('id') ? gear : [gear],
       services: query.has('id') ? service : [service],
       strategies: query.has('id') ? activeStrategy : [activeStrategy],

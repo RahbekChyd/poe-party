@@ -109,9 +109,10 @@ export function SecurityTrustPage() {
         discovery view, that public summary can be visible outside the signed-in workspace.
       </p>
       <p>
-        Party Finder shows the listing details a verified admin chooses to publish. Applications
-        are private to the applicant and authorized organizers. Joining the workspace after a
-        trial requires a separate invitation.
+        Party Finder shows the listing details a verified admin chooses to share. Private
+        league listings are visible only to players whose linked PoE account has verified
+        access to that league. Applications are private to the applicant and authorized
+        organizers. Joining the workspace after a trial requires a separate invitation.
       </p>
       <p>
         Party run recaps are private to current workspace members. When you import{' '}

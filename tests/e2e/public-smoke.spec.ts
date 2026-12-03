@@ -52,11 +52,10 @@ test.describe('public application shell', () => {
   })
 
   test('Party Finder is accessible from home even when recruitment is empty', async ({ page }) => {
-    await page.route('**/rest/v1/rpc/get_party_finder_league', (route) => route.fulfill({ json: finderListing.league }))
     await page.goto('/')
     await page.getByRole('link', { name: 'Find a party' }).click()
     await expect(page.getByText('No parties recruiting yet', { exact: true })).toBeVisible()
-    await expect(page.getByText(/PoE1.*Covens.*PC Softcore Trade/)).toBeVisible()
+    await expect(page.getByRole('button', { name: /\bleague\b/i })).toContainText(finderListing.league)
     await expect(page.getByRole('link', { name: 'PoE Party Discord' })).toBeVisible()
   })
 

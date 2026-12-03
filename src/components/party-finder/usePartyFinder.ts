@@ -16,12 +16,15 @@ export interface FinderListing extends FinderFields {
   id: string
   game: 'poe1'
   league: string
+  is_private: boolean
   expires_at: string
 }
 
 interface FinderGroup {
   id: string
   name: string
+  league: string
+  is_private: boolean
   listing: FinderListing | null
   listing_id: string | null
   listing_open: boolean
@@ -31,6 +34,8 @@ interface FinderApplication {
   id: string
   listing_id: string
   title: string
+  league: string
+  is_private: boolean
   note: string
   status: 'pending' | 'accepted' | 'declined' | 'withdrawn' | 'closed'
   is_applicant: boolean
@@ -42,8 +47,21 @@ interface FinderApplication {
 const publicKey = ['party-finder'] as const
 const privateKey = ['party-finder-private'] as const
 
-async function finderRpc<T>(name: string, args?: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.rpc(name, args)
+type FinderUserId = string | null | undefined
+
+interface FinderLeagueDirectory {
+  leagues: { id: string; is_private: boolean }[]
+  suggested_league: string | null
+  account_unavailable?: boolean
+}
+
+function finderQueryScope(userId: FinderUserId) {
+  return userId ? [...privateKey, userId, 'poe1'] as const : [...publicKey, 'poe1'] as const
+}
+
+async function finderRpc<T>(name: string, args?: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
+  const request = supabase.rpc(name, args)
+  const { data, error } = await (signal ? request.abortSignal(signal) : request)
   if (error?.code === '23514' || error?.code === '23502') {
     throw new Error('Complete all required fields within their character limits.')
   }
@@ -52,7 +70,7 @@ async function finderRpc<T>(name: string, args?: Record<string, unknown>): Promi
 }
 
 export function usePartyFinderUser() {
-  const [userId, setUserId] = useState<string | null>(null)
+  const [userId, setUserId] = useState<FinderUserId>(undefined)
   const client = useQueryClient()
 
   useEffect(() => {
@@ -73,6 +91,8 @@ export function usePartyFinderUser() {
     })
     void supabase.auth.getSession().then(({ data }) => {
       if (active && !receivedAuthEvent) updateUser(data.session?.user.id ?? null)
+    }).catch(() => {
+      if (active && !receivedAuthEvent) updateUser(null)
     })
 
     return () => {
@@ -84,47 +104,101 @@ export function usePartyFinderUser() {
   return userId
 }
 
-export function usePartyFinderListings(enabled = true) {
+export function usePartyFinderWorkspace(userId: FinderUserId, groupId: string | null) {
   return useQuery({
-    queryKey: [...publicKey, 'listings'],
-    queryFn: () => finderRpc<FinderListing[]>('list_party_finder_listings'),
-    enabled,
-    staleTime: 30_000,
-  })
-}
-
-export function usePartyFinderLeague() {
-  return useQuery({
-    queryKey: [...publicKey, 'league'],
-    queryFn: () => finderRpc<string | null>('get_party_finder_league'),
-    staleTime: 30_000,
-  })
-}
-
-export function usePartyFinderListing(listingId: string | undefined) {
-  return useQuery({
-    queryKey: [...publicKey, 'listing', listingId],
-    queryFn: () => finderRpc<FinderListing | null>('get_party_finder_listing', {
-      p_listing_id: listingId,
-    }),
-    enabled: !!listingId,
-  })
-}
-
-export function usePartyFinderGroups(userId: string | null) {
-  return useQuery({
-    queryKey: [...privateKey, userId, 'groups'],
-    queryFn: () => finderRpc<FinderGroup[]>('my_party_finder_groups'),
-    enabled: !!userId,
+    queryKey: [...finderQueryScope(userId), 'workspace', groupId],
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase.from('group_members')
+        .select('group:groups(game, league)')
+        .eq('user_id', userId!)
+        .eq('group_id', groupId!)
+        .abortSignal(signal)
+      if (error) throw error
+      return (data as unknown as { group: { game: string; league: string } | null }[])[0]?.group ?? null
+    },
+    enabled: !!userId && !!groupId,
     gcTime: 0,
   })
 }
 
-export function usePartyFinderApplications(userId: string | null) {
+export function usePartyFinderLeagueDirectory(
+  userId: FinderUserId,
+  { enabled = true, suggestCharacter = false }: { enabled?: boolean; suggestCharacter?: boolean } = {},
+) {
+  const queryKey = [...finderQueryScope(userId), 'leagues', suggestCharacter] as const
   return useQuery({
-    queryKey: [...privateKey, userId, 'applications'],
-    queryFn: () => finderRpc<FinderApplication[]>('my_party_finder_applications'),
-    enabled: !!userId,
+    queryKey,
+    queryFn: async ({ signal, client }) => {
+      const previous = client.getQueryData<FinderLeagueDirectory>(queryKey)
+      const fetchSuggestion = !!userId && suggestCharacter && (!previous || previous.account_unavailable)
+      const { data, error } = await supabase.functions.invoke<FinderLeagueDirectory>('poe-public-leagues', {
+        body: {
+          game: 'poe1',
+          purpose: 'party-finder',
+          include_account: !!userId,
+          suggest_character: !!fetchSuggestion,
+        },
+        signal,
+      })
+      if (error || !data) throw error ?? new Error('League choices are unavailable.')
+      return {
+        ...data,
+        suggested_league: fetchSuggestion ? data.suggested_league
+          : data.leagues.find((league) => league.id === previous?.suggested_league)?.id ?? null,
+      }
+    },
+    enabled: userId !== undefined && enabled,
+    staleTime: userId ? 60_000 : 25 * 60_000,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
+    refetchInterval: userId ? 60_000 : false,
+    gcTime: userId ? 0 : undefined,
+  })
+}
+
+export function usePartyFinderListings(league: string | undefined, userId: FinderUserId) {
+  return useQuery({
+    queryKey: [...finderQueryScope(userId), 'listings', league],
+    queryFn: async ({ signal }) => {
+      const listings = await finderRpc<FinderListing[]>('list_party_finder_listings', { p_league: league }, signal)
+      return userId ? listings : listings.filter((listing) => !listing.is_private)
+    },
+    enabled: userId !== undefined && !!league,
+    staleTime: 30_000,
+    refetchInterval: userId ? 60_000 : false,
+    gcTime: userId ? 0 : undefined,
+  })
+}
+
+export function usePartyFinderListing(listingId: string, userId: FinderUserId, enabled: boolean) {
+  return useQuery({
+    queryKey: [...finderQueryScope(userId), 'listing', listingId],
+    queryFn: async ({ signal }) => {
+      const listing = await finderRpc<FinderListing | null>('get_party_finder_listing', { p_listing_id: listingId }, signal)
+      return !userId && listing?.is_private ? null : listing
+    },
+    enabled: userId !== undefined && enabled,
+    refetchInterval: userId ? 60_000 : false,
+    gcTime: userId ? 0 : undefined,
+  })
+}
+
+export function usePartyFinderGroups(userId: FinderUserId, league: string | undefined) {
+  return useQuery({
+    queryKey: [...finderQueryScope(userId), 'groups', league],
+    queryFn: ({ signal }) => finderRpc<FinderGroup[]>('my_party_finder_groups', { p_league: league }, signal),
+    enabled: !!userId && !!league,
+    refetchInterval: userId ? 60_000 : false,
+    gcTime: 0,
+  })
+}
+
+export function usePartyFinderApplications(userId: FinderUserId, enabled: boolean) {
+  return useQuery({
+    queryKey: [...finderQueryScope(userId), 'applications'],
+    queryFn: ({ signal }) => finderRpc<FinderApplication[]>('my_party_finder_applications', undefined, signal),
+    enabled: !!userId && enabled,
+    refetchInterval: userId ? 60_000 : false,
     gcTime: 0,
   })
 }

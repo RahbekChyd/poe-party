@@ -122,7 +122,7 @@ npm exec --yes pnpm@10.33.2 -- generate:seo
 
 ## Find a Party and Party Runs
 
-PoE1 workspaces can record private runs with one to six participants. Verified party admins can publish recruitment listings for the configured PoE1 PC Softcore Trade league. The [recruitment and run guide](docs/party-pilot.md) covers configuration, moderation, and validation before public rankings.
+PoE1 workspaces can record private runs with one to six participants. Verified party admins can publish recruitment listings in their party's league. Public leagues are open to guests, and PoE Party verifies account access to see or apply to listings in a private league. The [recruitment and run guide](docs/party-pilot.md) covers rollout, moderation, and validation before public rankings.
 
 ## Optimizer Worker
 

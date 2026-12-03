@@ -33,7 +33,9 @@ SELECT is(public.get_party_finder_league(), NULL::text, 'Unconfigured Finder has
 SELECT is(public.list_party_finder_listings(), '[]'::jsonb, 'Unconfigured Finder has no public listings');
 RESET ROLE;
 
-INSERT INTO public.party_finder_pilot (league) VALUES ('Recruitment League');
+SET LOCAL ROLE service_role;
+SELECT public.sync_party_finder_public_leagues(ARRAY['Recruitment League'], statement_timestamp());
+RESET ROLE;
 INSERT INTO public.party_finder_listings (id, group_id, league, title, roles, activity, schedule, gateway, language, loot_split, expires_at) VALUES
   ('13400000-0000-0000-0000-000000000001', '13300000-0000-0000-0000-000000000001', 'Recruitment League',
     'Public party', 'Support', 'T16 maps', '20:00 CET', 'Frankfurt', 'English', 'Even split', now() + interval '1 day'),
@@ -41,9 +43,9 @@ INSERT INTO public.party_finder_listings (id, group_id, league, title, roles, ac
     'Wrong league', 'Carry', 'T16 maps', '22:00 CET', 'Frankfurt', 'English', 'Even split', now() + interval '1 day');
 
 SET LOCAL ROLE anon;
-SELECT is(public.get_party_finder_league(), 'Recruitment League', 'The public configuration contains the configured league name');
-SELECT ok(NOT has_table_privilege('anon', 'public.party_finder_pilot', 'SELECT'), 'The recruitment configuration table stays private');
-SELECT is(jsonb_array_length(public.list_party_finder_listings()), 1, 'Only the configured recruitment league is public');
+SELECT is(public.get_party_finder_league(), 'Recruitment League', 'Legacy previews receive a verified public league');
+SELECT ok(NOT has_table_privilege('anon', 'public.party_finder_public_leagues', 'SELECT'), 'The verification table stays private');
+SELECT is(jsonb_array_length(public.list_party_finder_listings()), 1, 'Only verified public listings are returned');
 SELECT is(public.get_party_finder_listing('13400000-0000-0000-0000-000000000001')->>'title', 'Public party', 'Anonymous can open listing');
 SELECT ok(NOT (public.get_party_finder_listing('13400000-0000-0000-0000-000000000001') ?| ARRAY['group_id','invite_code','contact_name']), 'Public projection omits private identifiers, invites and contact');
 SELECT ok(NOT has_table_privilege('anon', 'public.party_finder_listings', 'SELECT'), 'Anonymous cannot read the listing base table');
