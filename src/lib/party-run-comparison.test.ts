@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest'
+import { comparePartyRunLogs } from './party-run-comparison'
+import type { PartyRunLogReview, PartyRunMap } from './party-run-log'
+
+const strand = 'MapWorldsStrand'
+const dunes = 'MapWorldsDunes'
+
+function map(area: string, ...visits: [number, number][]): PartyRunMap {
+  return {
+    area,
+    visits: visits.map(([start, end]) => ({
+      started_at: new Date(start * 1000).toISOString(),
+      ended_at: new Date(end * 1000).toISOString(),
+    })),
+  }
+}
+
+function report(...maps: PartyRunMap[]): PartyRunLogReview {
+  return { version: 1, source: 'client_log', maps }
+}
+
+describe('comparePartyRunLogs', () => {
+  it('counts shared re-entries once and separates repeated layouts', () => {
+    const recorder = report(map(strand, [10, 20], [30, 40]), map(strand, [100, 120]))
+    const teammate = report(map(strand, [13, 20], [31, 37]), map(strand, [105, 110]))
+    expect(comparePartyRunLogs(recorder, teammate)).toEqual({
+      recorderMapIndices: [0, 1], overlappingMilliseconds: 18_000,
+    })
+  })
+
+  it('requires the same area and a positive overlap', () => {
+    const recorder = report(map(strand, [10, 20]), map(dunes, [20, 40]))
+    const teammate = report(map(dunes, [13, 17]), map(strand, [20, 25]))
+    expect(comparePartyRunLogs(recorder, teammate)).toEqual({
+      recorderMapIndices: [], overlappingMilliseconds: 0,
+    })
+  })
+
+  it('skips ambiguous matches in either direction', () => {
+    const single = report(map(strand, [10, 50]))
+    const split = report(map(strand, [16, 23]), map(strand, [30, 48]))
+    expect(comparePartyRunLogs(single, split)).toEqual({ recorderMapIndices: [], overlappingMilliseconds: 0 })
+    expect(comparePartyRunLogs(split, single)).toEqual({ recorderMapIndices: [], overlappingMilliseconds: 0 })
+  })
+})

@@ -116,8 +116,8 @@ export function SecurityTrustPage() {
       </p>
       <p>
         Party run recaps are private to current workspace members. When you import{' '}
-        <code>Client.txt</code>, the browser reads the file locally and sends the recap you review
-        and save.
+        <code>Client.txt</code>, the browser reads the file locally. Saving a recap or adding a
+        teammate log sends the reviewed map areas and visit times to your workspace.
       </p>
       <p>
         You should only join groups you trust and only sync data you are comfortable sharing with

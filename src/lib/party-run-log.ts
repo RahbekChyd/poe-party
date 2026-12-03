@@ -21,9 +21,21 @@ export interface PartyRunManualReview {
   reported_minutes: number
 }
 
+export interface PartyRunLogWindow {
+  started_at: string
+  finished_at: string
+}
+
 export interface PartyRunLogResult {
   review: PartyRunLogReview
   skippedVisits: number
+  window?: PartyRunLogWindow
+}
+
+interface MapEntry {
+  area: string
+  key: string
+  time: number
 }
 
 const clientLine = /^(\d{4})\/(\d{2})\/(\d{2}) (\d{2}):(\d{2}):(\d{2}) .+? \[\s*(DEBUG|INFO|WARN|ERROR) Client (\d+)\] (.*)$/
@@ -31,6 +43,10 @@ const generation = /^Generating level \d+ area "(MapWorlds[A-Za-z0-9_]{1,80})" w
 const instanceId = /^Client-Safe Instance ID = (\d{1,10})$/
 const areaEntry = /^: You have entered .+\.$/
 const maximumTransitionDelay = 90_000
+const maximumVisitCount = 1000
+const mappingBreak = 30 * 60_000
+const maximumRunDuration = 24 * 60 * 60_000
+const comparisonContext = 5 * 60_000
 
 export async function* readLogLines(stream: ReadableStream<Uint8Array>) {
   const reader = stream.getReader()
@@ -63,28 +79,23 @@ function logTime(match: RegExpMatchArray) {
   return date.getTime()
 }
 
-export async function parsePartyRunLog(
+async function scanCompletedVisits(
   lines: AsyncIterable<string>,
-  window: { started_at: string; finished_at: string },
-): Promise<PartyRunLogResult> {
-  const start = Date.parse(window.started_at)
-  const end = Date.parse(window.finished_at)
-  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
-    throw new Error('The run needs a valid start and finish time.')
-  }
-  const maps = new Map<string, PartyRunMap>()
-  let pending: { area: string; key: string; time: number } | undefined
+  { start, end }: { start: number; end: number },
+  onVisit: (entry: MapEntry, endedAt: number) => void,
+  onSkip: (startedAt: number) => void,
+) {
+  let pending: MapEntry | undefined
   let instance: { id: string; time: number } | undefined
-  let active: typeof pending
+  let active: MapEntry | undefined
   let awaitingEntry = false
   let processId: string | undefined
   let lastTime = start
-  let skippedVisits = 0
-  let recognizedEvents = 0
-  let visitCount = 0
+  let recognizedEvents = false
 
   function discardUnfinishedVisit() {
-    if (active || pending) skippedVisits++
+    const skipped = active ?? pending
+    if (skipped) onSkip(skipped.time)
     active = undefined
     pending = undefined
     instance = undefined
@@ -112,7 +123,7 @@ export async function parsePartyRunLog(
         : undefined
       instance = undefined
       awaitingEntry = true
-      recognizedEvents++
+      recognizedEvents = true
       continue
     }
 
@@ -133,35 +144,100 @@ export async function parsePartyRunLog(
     }
 
     if (level !== 'INFO' || !areaEntry.test(message)) continue
-    recognizedEvents++
+    recognizedEvents = true
     if (active) {
-      if (time > active.time) {
-        // Only normalized area IDs and observed intervals leave the browser.
-        const map = maps.get(active.key) ?? { area: active.area, visits: [] }
-        map.visits.push({
-          started_at: new Date(active.time).toISOString(),
-          ended_at: new Date(time).toISOString(),
-        })
-        maps.set(active.key, map)
-        visitCount++
-        if (visitCount > 1000) throw new Error('The log contains too many map visits for one run.')
-      } else {
-        skippedVisits++
-      }
+      if (time > active.time) onVisit(active, time)
+      else onSkip(active.time)
     }
     active = pending && time - pending.time <= maximumTransitionDelay
       ? { ...pending, time }
       : undefined
-    if (pending && !active) skippedVisits++
+    if (pending && !active) onSkip(pending.time)
     pending = undefined
     instance = undefined
     awaitingEntry = false
   }
 
   discardUnfinishedVisit()
+  return recognizedEvents
+}
+
+function addVisit(maps: Map<string, PartyRunMap>, entry: MapEntry, startedAt: number, endedAt: number) {
+  // Session summaries contain normalized areas and observed intervals only.
+  const map = maps.get(entry.key) ?? { area: entry.area, visits: [] }
+  map.visits.push({
+    started_at: new Date(startedAt).toISOString(),
+    ended_at: new Date(endedAt).toISOString(),
+  })
+  maps.set(entry.key, map)
+}
+
+export async function parsePartyRunLog(
+  lines: AsyncIterable<string>,
+  window: PartyRunLogWindow,
+  { clipToWindow = false }: { clipToWindow?: boolean } = {},
+): Promise<PartyRunLogResult> {
+  const start = Date.parse(window.started_at)
+  const end = Date.parse(window.finished_at)
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
+    throw new Error('The run needs a valid start and finish time.')
+  }
+  const context = clipToWindow ? comparisonContext : 0
+  const maps = new Map<string, PartyRunMap>()
+  let skippedVisits = 0
+  let visitCount = 0
+
+  const recognizedEvents = await scanCompletedVisits(lines, { start: start - context, end: end + context }, (entry, endedAt) => {
+    const clippedStart = Math.max(start, entry.time)
+    const clippedEnd = Math.min(end, endedAt)
+    if (clippedStart >= clippedEnd) return
+    visitCount++
+    if (visitCount > maximumVisitCount) throw new Error('The log contains too many map visits for one run.')
+    addVisit(maps, entry, clippedStart, clippedEnd)
+  }, (startedAt) => {
+    if (!clipToWindow || (startedAt >= start && startedAt <= end)) skippedVisits++
+  })
   if (!recognizedEvents) throw new Error('No supported area events were found in this run’s time window.')
   return {
     review: { version: 1, source: 'client_log', maps: [...maps.values()] },
     skippedVisits,
+  }
+}
+
+export async function parseLatestPartyRunLog(lines: AsyncIterable<string>): Promise<PartyRunLogResult> {
+  const maps = new Map<string, PartyRunMap>()
+  let startedAt = 0
+  let finishedAt = 0
+  let visitCount = 0
+  let skippedVisits = 0
+
+  const recognizedEvents = await scanCompletedVisits(lines, { start: -Infinity, end: Infinity }, (entry, endedAt) => {
+    if (visitCount === 0 || entry.time - finishedAt > mappingBreak) {
+      maps.clear()
+      startedAt = entry.time
+      visitCount = 0
+      skippedVisits = 0
+    }
+    visitCount++
+    finishedAt = endedAt
+    // Keep scanning after oversized older blocks so a newer valid block can still be imported.
+    if (visitCount <= maximumVisitCount) addVisit(maps, entry, entry.time, endedAt)
+  }, (skippedAt) => {
+    if (visitCount > 0 && skippedAt >= startedAt && skippedAt - finishedAt <= mappingBreak) skippedVisits++
+  })
+
+  if (!recognizedEvents) throw new Error('No supported area events were found. Select a Path of Exile 1 Client.txt with area messages enabled.')
+  if (!visitCount) throw new Error('No complete map visits were found. Leave the last map before importing your log.')
+  if (visitCount > maximumVisitCount || finishedAt - startedAt > maximumRunDuration) {
+    throw new Error('The latest mapping block exceeds 24 hours or 1,000 map visits. Record a shorter run.')
+  }
+
+  return {
+    review: { version: 1, source: 'client_log', maps: [...maps.values()] },
+    skippedVisits,
+    window: {
+      started_at: new Date(startedAt).toISOString(),
+      finished_at: new Date(finishedAt).toISOString(),
+    },
   }
 }

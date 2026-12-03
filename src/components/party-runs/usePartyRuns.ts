@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
 import { supabase } from '../../lib/supabase'
-import type { PartyRunLogReview, PartyRunManualReview } from '../../lib/party-run-log'
+import type { PartyRunLogReview, PartyRunLogWindow, PartyRunManualReview } from '../../lib/party-run-log'
 
 export type PartyRunReview = PartyRunLogReview | PartyRunManualReview
 
@@ -22,6 +22,11 @@ export interface PartyRunSession {
   review_summary: PartyRunReview | null
 }
 
+export interface PartyRunContribution {
+  user_id: string
+  summary: PartyRunLogReview
+}
+
 export function usePartyRuns(groupId: string) {
   const { data: user } = useCurrentUser()
   return useQuery({
@@ -37,10 +42,29 @@ export function usePartyRuns(groupId: string) {
   })
 }
 
+export function usePartyRunContributions(groupId: string, sessionId: string) {
+  const { data: user } = useCurrentUser()
+  return useQuery({
+    queryKey: ['party-runs', user?.id, groupId, 'contributions', sessionId],
+    enabled: !!user,
+    staleTime: 15_000,
+    refetchInterval: 15_000,
+    gcTime: 0,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase.rpc('list_party_run_contributions', { p_session_id: sessionId })
+        .abortSignal(signal)
+      if (error) throw error
+      return data as PartyRunContribution[]
+    },
+  })
+}
+
 type RunAction =
   | { kind: 'start'; id: string; recorderId: string; participants: string[] }
   | { kind: 'finish' | 'discard'; id: string }
   | { kind: 'save'; id: string; summary: PartyRunReview }
+  | { kind: 'import'; id: string; window: PartyRunLogWindow; summary: PartyRunLogReview }
+  | { kind: 'contribute'; id: string; summary: PartyRunLogReview }
 
 export function usePartyRunAction(groupId: string) {
   const { data: user } = useCurrentUser()
@@ -52,6 +76,8 @@ export function usePartyRunAction(groupId: string) {
         finish: 'finish_party_run_session',
         discard: 'discard_party_run_session',
         save: 'save_party_run_review',
+        import: 'import_party_run_session',
+        contribute: 'save_party_run_contribution',
       } as const
       const args: Record<string, unknown> = { p_session_id: action.id }
       if (action.kind === 'start') {
@@ -61,12 +87,19 @@ export function usePartyRunAction(groupId: string) {
           p_participant_ids: action.participants,
         })
       }
-      if (action.kind === 'save') args.p_summary = action.summary
+      if (action.kind === 'import') {
+        Object.assign(args, {
+          p_group_id: groupId,
+          p_started_at: action.window.started_at,
+          p_finished_at: action.window.finished_at,
+        })
+      }
+      if (action.kind === 'save' || action.kind === 'import' || action.kind === 'contribute') args.p_summary = action.summary
       const { error } = await supabase.rpc(requests[action.kind], args)
       if (error) throw error
     },
     onSettled: () => queryClient.invalidateQueries({
-      queryKey: ['party-runs', user?.id, groupId, 'sessions'],
+      queryKey: ['party-runs', user?.id, groupId],
     }),
   })
 }

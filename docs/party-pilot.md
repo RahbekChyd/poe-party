@@ -4,10 +4,30 @@ Use **Create a party** to start with just the founder. Invite teammates to that
 workspace, or use **Redeem invitation** to join another. **Find a party** is
 available from the homepage and the Party menu.
 
-In a PoE1 workspace, open **Runs → Party runs** before mapping. Select one to
-six current members, then import `logs/Client.txt` afterward to see maps played
-and time in maps. Manual entry is also available. Saved recaps are private to
-workspace members.
+## Import and compare party runs
+
+After mapping in a PoE1 workspace, an admin or editor can open **Runs → Party
+runs** and select `logs/Client.txt` on the computer that recorded it. The browser
+uses English area messages to find the latest block of complete map visits.
+A gap of more than 30 minutes starts another block. Check the first and last
+visit times before saving. To set a specific time window or enter a manual
+recap, start a timed run before mapping and select the one to six party
+members who are playing.
+
+Open **Compare teammate logs** on a saved log recap. A current workspace
+member can add their own log to the recap. GGG's Account Characters API lists
+characters for the authorized account. Party runs use the log for timings
+and the signed-in member for attribution. [Account Characters API](https://www.pathofexile.com/developer/docs/reference#account-characters)
+
+The comparison shows each member’s map count and time in maps,
+and pairs same-area visits that overlap in time. Ambiguous map pairs are
+excluded. Treat matches as candidate shared visits until real logs establish
+how reliably they identify the same instance.
+
+The browser sends the reviewed area IDs and timestamps. Raw files, chat,
+character names, seeds, and instance IDs stay on the selected computer.
+Recaps and member comparisons are private to current workspace members.
+Apply migration `0101` before testing import-first recaps and teammate logs.
 
 ## Recruit by league
 
@@ -68,13 +88,16 @@ site and share the copyable listing links in Discord. An organizer records
 whether an accepted trial was played and whether the players ran together again.
 Keep workspace invitations separate from recruitment.
 
-Record a regular mapping run with each group. The recorder imports their
-`logs/Client.txt` on the game computer and compares the preview to a tally of
-distinct maps. Include same-layout runs, portal re-entry, side areas,
-disconnects, and incomplete files. Test manual recaps and file picker fallback.
-Use consenting participants and redact samples before keeping regression
-fixtures. Keep raw logs out of analytics, support submissions, and repository
-fixtures.
+Record a regular mapping run with each group. At least two members import
+`logs/Client.txt` on their respective game computers. Compare the inferred
+session bounds, per-player maps, and candidate shared visits against a manual
+tally of which instances the members played together. Include repeat maps of
+the same layout, staggered arrivals, portal re-entry, different time zones
+and clock skew, side areas, disconnects, solo detours, and incomplete files.
+Check that the proposal does not join separate sessions or count a shared map
+twice. Test the timed run and manual workflows and the file picker fallback.
+Use consenting participants and retain only redacted regression fixtures.
+Keep raw logs out of analytics, support submissions, and repository fixtures.
 
 Use the count of groups that save a shared recap in consecutive weeks as the
 primary measure. Review accepted applications, played trials, repeat runs, and
@@ -87,9 +110,13 @@ group, and group membership changes revoke private run access.
 Consider one-way Discord posting when organizers regularly share links and
 Discord referrals produce played trials. Keep the web listing authoritative.
 
-Open public map comparisons after at least five groups have eligible sessions in
-two weeks and the client-log counts have been checked against pilot tallies.
-Future scoring requires separate group consent, second-participant confirmation,
-aggregate-only output, and a way to withdraw results. Keep economic comparisons
-private during the valuation pilot. The current strategy snapshot benchmark
-uses elapsed snapshot time and remains separate from session-derived metrics.
+Keep the public leaderboard gated until at least five groups each have eligible
+sessions in two weeks and the client-log counts and cross-log matches agree
+with the pilot tallies. Validate same-instance evidence before using map matches
+for rankings. Require separate group opt-in, a confirming teammate's log, and
+the option to withdraw a result. Compare PoE1 sessions within the same league,
+party size, and comparable strategy. Evaluate maps per hour over the full
+agreed session window and publish aggregate scores only. Incomplete and manual
+recaps remain private. Keep economic comparisons private during the valuation
+pilot. The strategy snapshot benchmark uses elapsed snapshot time and remains
+separate from run metrics.

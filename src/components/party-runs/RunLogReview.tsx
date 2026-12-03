@@ -1,48 +1,83 @@
 import { useEffect, useRef, useState } from 'react'
+import { FileUp } from 'lucide-react'
 import {
   forgetLogFile,
   getRememberedLogFile,
   selectRememberedLogFile,
   supportsRememberedLogFile,
 } from '../../lib/party-run-log-file'
-import type { PartyRunLogResult } from '../../lib/party-run-log'
+import type { PartyRunLogResult, PartyRunLogWindow } from '../../lib/party-run-log'
 import type { PartyRunReview, PartyRunSession } from './usePartyRuns'
 
-interface Props {
-  run: PartyRunSession
+type Props = {
+  ownerId: string
   busy: boolean
-  onSave: (summary: PartyRunReview) => void
+  onSave: (summary: PartyRunReview, window?: PartyRunLogWindow) => void
+} & (
+  | { mode: 'import'; run?: never }
+  | { mode: 'timed' | 'contribution'; run: Pick<PartyRunSession, 'started_at' | 'finished_at'> }
+)
+
+const runDateTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+const runTime = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' })
+
+function DetectedRunWindow({ window }: { window: PartyRunLogWindow }) {
+  const start = new Date(window.started_at)
+  const finish = new Date(window.finished_at)
+  const endFormat = start.toDateString() === finish.toDateString() ? runTime : runDateTime
+  return (
+    <div className="text-sm text-default-600 tabular-nums" role="group" aria-label="Detected run window">
+      <time dateTime={window.started_at}>{runDateTime.format(start)}</time>
+      {' to '}
+      <time dateTime={window.finished_at}>{endFormat.format(finish)}</time>
+    </div>
+  )
 }
 
-export function RunLogReview({ run, busy, onSave }: Props) {
+export function RunLogReview({ mode, run, ownerId, busy, onSave }: Props) {
   const [result, setResult] = useState<PartyRunLogResult>()
   const [error, setError] = useState('')
   const [parsing, setParsing] = useState(false)
+  const [openingFile, setOpeningFile] = useState(false)
   const [manual, setManual] = useState(false)
   const [rememberedFile, setRememberedFile] = useState<Awaited<ReturnType<typeof getRememberedLogFile>>>()
   const worker = useRef<Worker | null>(null)
+  const fileScope = useRef<symbol>(undefined)
+  const fileControlsDisabled = busy || parsing || openingFile
 
   useEffect(() => {
-    let active = true
+    const scope = Symbol()
+    fileScope.current = scope
     if (supportsRememberedLogFile) {
-      void getRememberedLogFile(run.recorder_id).then((handle) => {
-        if (active) setRememberedFile(handle)
+      void getRememberedLogFile(ownerId).then((handle) => {
+        if (fileScope.current === scope) setRememberedFile(handle)
       }).catch(() => undefined)
     }
     return () => {
-      active = false
+      fileScope.current = undefined
       worker.current?.terminate()
       worker.current = null
     }
-  }, [run.recorder_id])
+  }, [ownerId])
 
   function parse(file: File) {
     worker.current?.terminate()
+    worker.current = null
     setResult(undefined)
     setError('')
     setManual(false)
+    if (mode !== 'import' && !run.finished_at) {
+      setError('Finish this run before selecting a log.')
+      return
+    }
+    let parser: Worker
+    try {
+      parser = new Worker(new URL('../../lib/party-run-log.worker.ts', import.meta.url), { type: 'module' })
+    } catch {
+      setError('The log could not be read. Try selecting it again.')
+      return
+    }
     setParsing(true)
-    const parser = new Worker(new URL('../../lib/party-run-log.worker.ts', import.meta.url), { type: 'module' })
     worker.current = parser
     const complete = () => {
       parser.terminate()
@@ -59,96 +94,118 @@ export function RunLogReview({ run, busy, onSave }: Props) {
     parser.onerror = () => {
       if (complete()) setError('The log could not be read. Try selecting it again.')
     }
-    parser.postMessage({ file, started_at: run.started_at, finished_at: run.finished_at })
+    parser.postMessage(mode === 'import' ? { file } : {
+      file,
+      started_at: run.started_at,
+      finished_at: run.finished_at,
+      ...(mode === 'contribution' ? { clipToWindow: true } : {}),
+    })
   }
 
   async function remember() {
+    const scope = fileScope.current
+    setOpeningFile(true)
     try {
-      const selected = await selectRememberedLogFile(run.recorder_id)
-      if (!selected) return
+      const selected = await selectRememberedLogFile(ownerId)
+      if (!selected || fileScope.current !== scope) return
       setRememberedFile(selected.handle)
       parse(selected.file)
     } catch (reason) {
-      if (!(reason instanceof DOMException && reason.name === 'AbortError')) {
+      if (fileScope.current === scope && !(reason instanceof DOMException && reason.name === 'AbortError')) {
         setError('The browser could not remember this file. Select it using the file picker.')
       }
+    } finally {
+      if (fileScope.current === scope) setOpeningFile(false)
     }
   }
 
-  async function importLatest() {
+  async function readRememberedFile() {
     if (!rememberedFile) return
+    const scope = fileScope.current
+    setOpeningFile(true)
     try {
       if (await rememberedFile.queryPermission({ mode: 'read' }) !== 'granted' &&
         await rememberedFile.requestPermission({ mode: 'read' }) !== 'granted') {
-        setError('File access was declined. Select Client.txt using the file picker.')
+        if (fileScope.current === scope) setError('File access was declined. Select Client.txt using the file picker.')
         return
       }
-      parse(await rememberedFile.getFile())
+      const file = await rememberedFile.getFile()
+      if (fileScope.current === scope) parse(file)
     } catch {
-      setError('The remembered file is unavailable. Select Client.txt using the file picker.')
+      if (fileScope.current === scope) setError('The remembered file is unavailable. Select Client.txt using the file picker.')
+    } finally {
+      if (fileScope.current === scope) setOpeningFile(false)
     }
   }
 
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-default-600">
-        On the computer you played on, open the Path of Exile installation folder and select
-        <code> logs/Client.txt</code>. For Steam, use Manage → Browse local files. Keep area messages
-        enabled while playing so the log records area transitions. The browser reads only the
-        selected file and sends the reviewed map summary when you save.
+    <div className="min-w-0 space-y-3">
+      <p className="max-w-prose text-sm text-default-600">
+        {mode === 'import'
+          ? 'Choose your log after mapping to review the maps and timestamps from your latest run.'
+          : mode === 'contribution'
+            ? 'Choose your own log to compare your map visits during this run.'
+            : 'Choose the recorder’s log after leaving the last map.'}
       </p>
-      <label className="flex flex-col gap-1 text-sm font-medium">
-        Select Client.txt
-        <input
-          type="file"
-          accept=".txt,text/plain"
-          disabled={busy || parsing}
-          onChange={(event) => {
-            const file = event.currentTarget.files?.[0]
-            event.currentTarget.value = ''
-            if (file) parse(file)
-          }}
-        />
-      </label>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <label className={`button ${result ? 'button--secondary' : 'button--primary'} relative min-h-11 cursor-pointer gap-2 has-disabled:cursor-default has-disabled:opacity-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary`}>
+          <FileUp size={16} aria-hidden="true" />
+          Select Client.txt
+          <input
+            type="file"
+            className="sr-only"
+            accept=".txt,text/plain"
+            disabled={fileControlsDisabled}
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0]
+              event.currentTarget.value = ''
+              if (file) parse(file)
+            }}
+          />
+        </label>
         {supportsRememberedLogFile && !rememberedFile && (
-          <button type="button" className="button button--secondary" disabled={busy || parsing}
+          <button type="button" className="button button--ghost min-h-11" disabled={fileControlsDisabled}
             onClick={() => void remember()}>Remember this file</button>
         )}
         {rememberedFile && (
           <>
-            <button type="button" className="button button--secondary" disabled={busy || parsing}
-              onClick={() => void importLatest()}>Import latest</button>
-            <button type="button" className="button button--ghost" disabled={busy || parsing}
+            <button type="button" className="button button--secondary min-h-11" disabled={fileControlsDisabled}
+              onClick={() => void readRememberedFile()}>Use remembered file</button>
+            <button type="button" className="button button--ghost min-h-11" disabled={fileControlsDisabled}
               onClick={() => {
-                void forgetLogFile(run.recorder_id).then(() => setRememberedFile(undefined))
+                void forgetLogFile(ownerId).then(() => setRememberedFile(undefined))
                   .catch(() => setError('The remembered file could not be cleared.'))
               }}>Forget file</button>
           </>
         )}
-        <button type="button" className="button button--ghost" disabled={busy || parsing}
-          onClick={() => setManual(!manual)}>
-          {manual ? 'Hide manual recap' : 'Enter a manual recap'}
-        </button>
+        {mode === 'timed' && (
+          <button type="button" className="button button--ghost min-h-11" disabled={fileControlsDisabled}
+            aria-expanded={manual} onClick={() => setManual(!manual)}>
+            {manual ? 'Hide manual recap' : 'Enter a manual recap'}
+          </button>
+        )}
       </div>
-      {parsing && <p role="status">Reading maps from your log…</p>}
-      {error && <p role="alert" className="text-danger">{error}</p>}
+      {parsing && <p role="status" className="text-sm">Reading maps from your log…</p>}
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       {result && !manual && (
-        <div className="space-y-3">
-          <p role="status" className="text-sm text-default-600">Log read. Review the detected maps below.</p>
+        <div className="space-y-3 border-t border-divider pt-4">
+          <p role="status" className="text-sm font-medium">Review detected maps</p>
+          {mode === 'import' && result.window && <DetectedRunWindow window={result.window} />}
           <RunRecap summary={result.review} />
           {result.skippedVisits > 0 && (
             <p className="text-sm text-default-600">
-              {result.skippedVisits} incomplete or ambiguous visits were skipped. Check the detected maps before saving.
+              Skipped {result.skippedVisits} {result.skippedVisits === 1 ? 'visit' : 'visits'} with incomplete or ambiguous data.
             </p>
           )}
           {result.review.maps.length === 0 ? (
             <p className="text-sm text-default-600">
-              No complete map visits were detected. Check the file or enter a manual recap.
+              No complete map visits were detected. {mode === 'timed' ? 'Check the file or enter a manual recap.' : 'Check the file and try again.'}
             </p>
           ) : (
-            <button type="button" className="button button--primary" disabled={busy}
-              onClick={() => onSave(result.review)}>Save run recap</button>
+            <button type="button" className="button button--primary" disabled={fileControlsDisabled}
+              onClick={() => onSave(result.review, result.window)}>
+              {mode === 'contribution' ? 'Add log to recap' : 'Save run recap'}
+            </button>
           )}
         </div>
       )}
@@ -176,6 +233,14 @@ export function RunLogReview({ run, busy, onSave }: Props) {
           <button type="submit" className="button button--primary" disabled={busy}>Save manual recap</button>
         </form>
       )}
+      <p className="text-sm text-default-600">Your file stays on this device. Saving shares the map summary with your workspace.</p>
+      <details className="text-sm text-default-600">
+        <summary className="w-fit cursor-pointer text-brand-readable">Find Client.txt</summary>
+        <p className="mt-2 max-w-prose leading-6">
+          Open <code>logs/Client.txt</code> in the Path of Exile installation folder on the computer you played on.
+          In Steam, open Manage → Browse local files. Use the English game client with area messages enabled.
+        </p>
+      </details>
     </div>
   )
 }

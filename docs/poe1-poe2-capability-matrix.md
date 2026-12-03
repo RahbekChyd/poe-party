@@ -7,7 +7,7 @@ This document tracks what the current app supports for each game after the dual-
 | Group model and active workspace context | `both` | Groups now carry `game` plus `league`, and the active workspace derives `game`, `league`, `apiRealm`, and capabilities. |
 | Party onboarding | `both` | **Create a party** chooses game and league and starts with one member. **Redeem invitation** joins an existing workspace. |
 | Group switcher and workspace labels | `both` | Group selection surfaces now show both game and league so overlapping league names do not confuse users. |
-| Party runs | `poe1-only` | Members can review private recaps. Organizers can start runs with one to six current members. |
+| Party runs | `poe1-only` | Organizers can import completed runs or record timed runs with one to six members. Members can add their own logs and compare map visits in private recaps. |
 | Find a party | `poe1-only` | Verified admins can post in the party's PC league when the league supports party play. Private league listings require verified access to the same league. Players redeem a workspace invitation to join after a trial. |
 | OAuth-based account access | `both` | OAuth character sync and profile sync are shared across both games. |
 | Cookie/session auth | `poe1-only` | Cookie-based flows remain available for PoE1 and are intentionally hidden or blocked for PoE2. |
