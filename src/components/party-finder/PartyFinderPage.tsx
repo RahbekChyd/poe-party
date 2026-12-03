@@ -107,7 +107,7 @@ function FinderOrganizer({
   return (
     <details ref={panelRef} className={panelClass}>
       <summary className="cursor-pointer font-semibold">
-        {groupName} · {listingOpen ? 'Manage recruitment' : 'Post a listing'}
+        {groupName} · {listingOpen ? 'Manage listing' : 'Post a listing'}
       </summary>
       <form className="mt-4 space-y-4" onSubmit={publish}>
         <p className="text-sm text-default-500">
@@ -255,10 +255,17 @@ export function PartyFinderPage() {
 
   return (
     <FinderLayout>
-      <header className="space-y-2">
-        <h1 className="text-3xl font-semibold">Find a party</h1>
-        <p className="text-default-500">Find a regular farming party and see which roles they need.</p>
-        {userId && <a className={linkClass} href="/dashboard">Open workspace</a>}
+      <header className="flex flex-col items-start gap-3 sm:flex-row sm:justify-between">
+        <div className="min-w-0 space-y-2">
+          <h1 className="text-3xl font-semibold">Find a party</h1>
+          <p className="text-default-500">Find a regular farming party and see which roles they need.</p>
+          {userId && <a className={linkClass} href="/dashboard">Open workspace</a>}
+        </div>
+        {postingGroup && (
+          <Button className="min-h-11 shrink-0" onPress={openPostingForm}>
+            {postingGroup.listing_open ? 'Manage listing' : 'Post a listing'}
+          </Button>
+        )}
       </header>
       {hasListings ? (
         <label className="grid max-w-md gap-1 text-sm font-medium">
@@ -296,9 +303,7 @@ export function PartyFinderPage() {
               <>
                 <h2 className="text-lg font-semibold">No parties recruiting yet</h2>
                 <p className="text-sm text-default-600">PoE1 · {league.data} · PC Softcore Trade</p>
-                {postingGroup ? (
-                  <Button onPress={openPostingForm}>Post a listing</Button>
-                ) : (
+                {!postingGroup && (
                   <a className={`inline-flex min-h-11 items-center ${linkClass}`} href={DISCORD_URL} target="_blank" rel="noreferrer">
                     PoE Party Discord
                   </a>

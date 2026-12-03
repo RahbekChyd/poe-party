@@ -8,6 +8,8 @@ test('anonymous players can filter listings and keep the deep link at sign-in', 
   await page.route('**/rest/v1/rpc/list_party_finder_listings', route => route.fulfill({ json: [listing] }))
   await page.route('**/rest/v1/rpc/get_party_finder_listing', route => route.fulfill({ json: listing }))
   await page.goto('/party-finder')
+  await expect(page.getByRole('link', { name: listing.title })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^(Post a listing|Manage listing)$/ })).toHaveCount(0)
   const search = page.getByRole('searchbox', { name: 'Filter listings' })
   await search.fill('No matching gateway')
   await expect(page.getByText('No listings match your search.')).toBeVisible()
@@ -66,6 +68,25 @@ test('an eligible founder can open and explicitly publish a public listing', asy
   await page.getByRole('button', { name: 'Publish for seven days' }).click()
   await expect(page.getByRole('link', { name: listing.title })).toBeVisible()
   expect(published).toBe(true)
+  await page.locator('header').getByRole('button', { name: 'Manage listing', exact: true }).click()
+  await expect(publicName).toBeFocused()
+  await expect(publicName).toHaveValue(listing.title)
+  await expect(page.getByRole('button', { name: 'Save and renew' })).toBeVisible()
+})
+
+test('eligible organizers can start a listing from the header of a populated Finder', async ({ page }) => {
+  await mockApp(page, 'poe1', [], { workspaces: [covensWorkspace] })
+  await page.route('**/rest/v1/rpc/my_party_finder_groups', route => route.fulfill({ json: [{
+    id: groupId, name: 'Private party name', listing: null, listing_id: null, listing_open: false,
+  }] }))
+  await page.route('**/rest/v1/rpc/list_party_finder_listings', route => route.fulfill({ json: [listing] }))
+
+  await page.goto('/party-finder')
+  await expect(page.getByRole('link', { name: listing.title })).toBeVisible()
+  await page.locator('header').getByRole('button', { name: 'Post a listing', exact: true }).click()
+  const publicName = page.getByRole('textbox', { name: 'Public listing name' })
+  await expect(publicName).toBeFocused()
+  await expect(publicName).toHaveValue('')
 })
 
 test('visitors can retry a Finder listings failure', async ({ page }) => {
