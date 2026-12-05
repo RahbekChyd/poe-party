@@ -8,9 +8,10 @@ available from the homepage and the Party menu.
 
 After mapping in a PoE1 workspace, an admin or editor can open **Runs → Party
 runs** and select `logs/Client.txt` on the computer that recorded it. The browser
-uses English area messages to find the latest block of complete map visits.
-A gap of more than 30 minutes starts another block. Check the first and last
-visit times before saving. To set a specific time window or enter a manual
+uses English area messages and map-generation records to find complete map
+visits. A gap of more than 30 minutes starts another block. Review the first
+and last visit times before saving, or choose from the eight most recent usable
+blocks in the file. To set a specific time window or enter a manual
 recap, start a timed run before mapping and select the one to six party
 members who are playing.
 
@@ -19,15 +20,22 @@ member can add their own log to the recap. GGG's Account Characters API lists
 characters for the authorized account. Party runs use the log for timings
 and the signed-in member for attribution. [Account Characters API](https://www.pathofexile.com/developer/docs/reference#account-characters)
 
-The comparison shows each member’s map count and time in maps,
-and pairs same-area visits that overlap in time. Ambiguous map pairs are
-excluded. Treat matches as candidate shared visits until real logs establish
-how reliably they identify the same instance.
+The recap shows a timeline of observed map visits, time outside those visits,
+and a map breakdown with entry times, area levels, and returns. Time outside
+tracked visits can include hideouts, loading, side areas, or missing evidence.
+Area level comes from the generation event. The recap measures time in an
+area, and map counts represent detected instances with at least one complete
+visit. Loot, boss kills, and map completion need separate evidence. [Mapwatch log notes](https://github.com/mapwatch/mapwatch/blob/master/README-archived.md#the-map-i-just-finished-isnt-included-in-todays-statistics-yet) · [TraXile](https://github.com/dermow/Traxile#-features)
 
-The browser sends the reviewed area IDs and timestamps. Raw files, chat,
+Teammate comparisons pair same-area visits that overlap in time, checking
+area levels when both logs have them. Ambiguous pairs are excluded. Treat
+matches as candidate shared visits until real logs establish how reliably
+they identify the same instance.
+
+The browser sends the reviewed area IDs, recorded levels, and timestamps. Raw files, chat,
 character names, seeds, and instance IDs stay on the selected computer.
 Recaps and member comparisons are private to current workspace members.
-Apply migration `0101` before testing import-first recaps and teammate logs.
+Apply migrations through `0102` before testing import-first recaps and teammate logs.
 
 ## Recruit by league
 

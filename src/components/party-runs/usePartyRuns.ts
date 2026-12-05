@@ -95,8 +95,9 @@ export function usePartyRunAction(groupId: string) {
         })
       }
       if (action.kind === 'save' || action.kind === 'import' || action.kind === 'contribute') args.p_summary = action.summary
-      const { error } = await supabase.rpc(requests[action.kind], args)
+      const { data, error } = await supabase.rpc(requests[action.kind], args)
       if (error) throw error
+      if (action.kind === 'import') return (Array.isArray(data) ? data[0] : data) as PartyRunSession | undefined
     },
     onSettled: () => queryClient.invalidateQueries({
       queryKey: ['party-runs', user?.id, groupId],

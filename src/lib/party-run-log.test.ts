@@ -18,8 +18,8 @@ async function* lines(...input: string[]) {
   yield* input
 }
 
-const generate = (offset: number, seed: number) =>
-  log(offset, `Generating level 83 area "MapWorldsStrand" with seed ${seed}`, 'DEBUG')
+const generate = (offset: number, seed: number, areaLevel = 83) =>
+  log(offset, `Generating level ${areaLevel} area "MapWorldsStrand" with seed ${seed}`, 'DEBUG')
 const enter = (offset: number, area: string) => log(offset, `: You have entered ${area}.`)
 const utcAt = (offset: number) => new Date(start.getTime() + offset * 1000).toISOString()
 
@@ -34,6 +34,7 @@ describe('parsePartyRunLog', () => {
       generate(1201, 3), enter(1202, 'Strand'),
     ), window)
     expect(result.skippedVisits).toBe(0)
+    expect(result.review.maps.map(({ area_level }) => area_level)).toEqual([83, 83])
     expect(result.review.maps.map(({ visits }) => visits.length)).toEqual([2, 1])
     expect(result.review.maps[0].visits.map(({ started_at, ended_at }) =>
       Date.parse(ended_at) - Date.parse(started_at),
@@ -56,6 +57,21 @@ describe('parsePartyRunLog', () => {
     expect(result.skippedVisits).toBe(2)
   })
 
+  it('distinguishes equal instance IDs and seeds and keeps different area levels separate', async () => {
+    const result = await parsePartyRunLog(lines(
+      log(9, 'Client-Safe Instance ID = 7', 'DEBUG'), generate(10, 4), enter(12, 'Strand'),
+      enter(20, 'Hideout'),
+      generate(25, 7), enter(27, 'Strand'), enter(40, 'Hideout'),
+      generate(45, 7, 80), enter(47, 'Strand'), enter(50, 'Hideout'),
+      generate(55, 7, 200), enter(57, 'Strand'), enter(65, 'Hideout'),
+      generate(70, 7), enter(72, 'Strand'), enter(90, 'Hideout'),
+    ), window)
+    expect(result.review.maps.map(({ area_level }) => area_level)).toEqual([83, 83, 80, undefined])
+    expect(result.review.maps.map(({ visits }) => visits.length)).toEqual([1, 2, 1, 1])
+    expect(result.review.maps[3]).not.toHaveProperty('area_level')
+    expect(JSON.stringify(result)).not.toMatch(/instance|seed/i)
+  })
+
   it('drops stale generation and rejects files with no usable events in the window', async () => {
     const result = await parsePartyRunLog(lines(generate(10, 1), enter(180, 'Strand')), window)
     expect(result.review.maps).toHaveLength(0)
@@ -74,6 +90,16 @@ describe('parsePartyRunLog', () => {
     expect(result.review.maps[0].visits[0].started_at).toBe(new Date(start.getTime() + 82_000).toISOString())
   })
 
+  it('counts both interrupted map observations when a later generation replaces an unwritten entry', async () => {
+    const result = await parsePartyRunLog(lines(
+      generate(10, 1), enter(12, 'Strand'),
+      generate(20, 2),
+      generate(30, 3), enter(32, 'Strand'), enter(45, 'Hideout'),
+    ), window)
+    expect(result.skippedVisits).toBe(2)
+    expect(result.review.maps[0].visits).toEqual([{ started_at: utcAt(32), ended_at: utcAt(45) }])
+  })
+
   it('clips an overlapping teammate visit and drops visits outside the recorder window', async () => {
     const result = await parsePartyRunLog(lines(
       generate(-50, 1), enter(-49, 'Strand'), enter(-45, 'Hideout'),
@@ -82,15 +108,15 @@ describe('parsePartyRunLog', () => {
       generate(1225, 4), enter(1227, 'Strand'), enter(1240, 'Hideout'),
     ), window, { clipToWindow: true })
     expect(result.review.maps).toEqual([
-      { area: 'MapWorldsStrand', visits: [{ started_at: window.started_at, ended_at: utcAt(40) }] },
-      { area: 'MapWorldsStrand', visits: [{ started_at: utcAt(1160), ended_at: window.finished_at }] },
+      { area: 'MapWorldsStrand', area_level: 83, visits: [{ started_at: window.started_at, ended_at: utcAt(40) }] },
+      { area: 'MapWorldsStrand', area_level: 83, visits: [{ started_at: utcAt(1160), ended_at: window.finished_at }] },
     ])
     expect(result.window).toBeUndefined()
   })
 })
 
 describe('parseLatestPartyRunLog', () => {
-  it('finds the latest complete mapping block and keeps only map area IDs and UTC times', async () => {
+  it('finds the latest complete mapping block and keeps only normalized maps and UTC times', async () => {
     const result = await parseLatestPartyRunLog(lines(
       generate(-604800, 1), enter(-604798, 'Older map'), enter(-604700, 'Hideout'),
       generate(10, 222), enter(12, 'Strand'),
@@ -103,6 +129,8 @@ describe('parseLatestPartyRunLog', () => {
     expect(result.window).toEqual({ started_at: utcAt(12), finished_at: utcAt(172) })
     expect(result.review.maps.map(({ visits }) => visits.length)).toEqual([2, 1])
     expect(result.skippedVisits).toBe(1)
+    expect(result.recentRuns?.map(({ window }) => window.started_at)).toEqual([utcAt(-604798)])
+    expect(result.recentRuns?.[0].skippedVisits).toBe(0)
     expect(JSON.stringify(result)).not.toMatch(/Older map|OtherPlayer|Nick|private message|Hideout|Side area|seed/)
   })
 
@@ -120,6 +148,25 @@ describe('parseLatestPartyRunLog', () => {
       generate(1860, 2), enter(1861, 'Strand'), enter(1921, 'Hideout'),
     ))
     expect(continuous.review.maps).toHaveLength(2)
+    expect(continuous.recentRuns).toBeUndefined()
+  })
+
+  it('retains the eight newest completed blocks in reverse chronological order', async () => {
+    async function* longHistory() {
+      for (let index = 0; index < 11; index++) {
+        const offset = index * 1901
+        yield generate(offset, 1, 80 + index % 4)
+        yield enter(offset + 1, 'Strand')
+        yield enter(offset + 61, 'Hideout')
+      }
+    }
+    const result = await parseLatestPartyRunLog(longHistory())
+    expect(result.window?.started_at).toBe(utcAt(10 * 1901 + 1))
+    expect(result.recentRuns?.map(({ window }) => window.started_at)).toEqual(
+      [9, 8, 7, 6, 5, 4, 3].map(index => utcAt(index * 1901 + 1)),
+    )
+    expect(result.recentRuns?.[0].review.maps[0].area_level).toBe(81)
+    expect(result.omittedNewerRuns).toBeUndefined()
   })
 
   it('does not guess at incomplete visits or unsupported entries', async () => {
@@ -130,6 +177,15 @@ describe('parseLatestPartyRunLog', () => {
     ))).rejects.toThrow('No complete map visits')
     await expect(parseLatestPartyRunLog(lines(log(42, '@From Nick: chat'))))
       .rejects.toThrow('No supported area events')
+  })
+
+  it('explains which map evidence is missing when a log contains area events', async () => {
+    await expect(parseLatestPartyRunLog(lines(enter(12, 'Strand'), enter(72, 'Hideout'))))
+      .rejects.toThrow('No supported map-generation records')
+    await expect(parseLatestPartyRunLog(lines(generate(10, 1), enter(180, 'Strand'))))
+      .rejects.toThrow('without a matching English area-entry message')
+    await expect(parseLatestPartyRunLog(lines(generate(10, 1), enter(12, 'Strand'))))
+      .rejects.toThrow('Leave the last map')
   })
 
   it('bounds the latest report even when an older part of the file exceeds its visit limit', async () => {
@@ -152,6 +208,17 @@ describe('parseLatestPartyRunLog', () => {
     const latest = await parseLatestPartyRunLog(multiSessionLog())
     expect(latest.window).toEqual({ started_at: utcAt(9001), finished_at: utcAt(9061) })
     expect(latest.review.maps).toHaveLength(1)
+    expect(latest.omittedNewerRuns).toBeUndefined()
+
+    async function* oversizedLatest() {
+      yield generate(-3600, 900)
+      yield enter(-3599, 'Strand')
+      yield enter(-3539, 'Hideout')
+      yield* runWithManyVisits()
+    }
+    const earlier = await parseLatestPartyRunLog(oversizedLatest())
+    expect(earlier.window).toEqual({ started_at: utcAt(-3599), finished_at: utcAt(-3539) })
+    expect(earlier.omittedNewerRuns).toBe(1)
 
     await expect(parseLatestPartyRunLog(lines(
       generate(0, 1), enter(1, 'Strand'), enter(25 * 60 * 60, 'Hideout'),

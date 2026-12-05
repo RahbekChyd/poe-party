@@ -1,13 +1,20 @@
 import { useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, ChevronRight, Clock3, History } from 'lucide-react'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
 import { useActiveGroupContext, useGroupMembers, type GroupMember } from '../../hooks/useGroups'
 import type { PartyRunLogReview } from '../../lib/party-run-log'
 import { DashboardNotice, DashboardPage, DashboardPageHeader } from '../ui/dashboard'
 import { RunComparison } from './RunComparison'
-import { RunLogReview, RunRecap } from './RunLogReview'
+import { RunLogReview } from './RunLogReview'
+import { RunRecap } from './RunRecap'
 import { usePartyRunAction, usePartyRuns, type PartyRunSession } from './usePartyRuns'
+
+const runListDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
+function runTitle(run: PartyRunSession) {
+  return run.strategy_context?.name ?? (run.review_summary?.source === 'manual' ? 'Manual mapping recap' : 'Party mapping')
+}
 
 function mostPlayedSetup(history: PartyRunSession[]) {
   const setups = new Map<string, { name: string; maps: number }>()
@@ -42,24 +49,27 @@ function StartPartyRun({
     }}>
       <fieldset className="space-y-2" disabled={busy}>
         <legend className="mb-2 font-semibold">Who is playing?</legend>
-        {members.map(({ user, gameplay_role }) => {
-          const checked = participants.includes(user.id)
-          return (
-            <label key={user.id} className="flex min-h-8 items-center gap-2 text-sm">
-              <input type="checkbox" checked={checked} disabled={!checked && selected.length >= 6}
-                onChange={() => setParticipants((current) => checked
-                  ? current.filter((id) => id !== user.id)
-                  : [...current, user.id])} />
-              {user.display_name ?? user.poe_account_name}
-              {gameplay_role ? ` · ${gameplay_role}` : ''}
-            </label>
-          )
-        })}
+        <div className="grid max-w-2xl gap-2 sm:grid-cols-2">
+          {members.map(({ user, gameplay_role }) => {
+            const checked = participants.includes(user.id)
+            return (
+              <label key={user.id} className={`flex min-h-11 items-center gap-3 rounded-lg border px-3 py-2 text-sm wrap-anywhere ${checked ? 'border-control bg-selected' : 'border-divider bg-surface'}`}>
+                <input type="checkbox" className="size-4 shrink-0 accent-primary" checked={checked} disabled={!checked && selected.length >= 6}
+                  onChange={() => setParticipants((current) => checked
+                    ? current.filter((id) => id !== user.id)
+                    : [...current, user.id])} />
+                <span className="min-w-0">{user.display_name ?? user.poe_account_name}
+                  {gameplay_role && <span className="text-default-600">{` · ${gameplay_role}`}</span>}
+                </span>
+              </label>
+            )
+          })}
+        </div>
       </fieldset>
       <label className="flex max-w-sm flex-col gap-1 text-sm font-medium">
         Run recorder
         <select value={recorder} disabled={!selected.length || busy}
-          className="rounded-lg border border-control bg-content1 p-2"
+          className="min-h-11 w-full rounded-lg border border-control bg-surface px-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           onChange={(event) => setRecorderId(event.target.value)}>
           {selected.map(({ user }) => (
             <option key={user.id} value={user.id}>{user.display_name ?? user.poe_account_name}</option>
@@ -67,10 +77,98 @@ function StartPartyRun({
         </select>
       </label>
       <p className="text-sm text-default-600">Choose one to six party members.</p>
-      <button type="submit" className="button button--primary" disabled={busy || !selected.length}>
+      <button type="submit" className="button button--primary min-h-11" disabled={busy || !selected.length}>
         Start run
       </button>
     </form>
+  )
+}
+
+function RunHistory({ history, selected, members, userId, onSelect }: {
+  history: PartyRunSession[]
+  selected: PartyRunSession | undefined
+  members: GroupMember[] | undefined
+  userId: string | undefined
+  onSelect: (id: string) => void
+}) {
+  const [comparisonId, setComparisonId] = useState<string>()
+  const favoriteSetup = mostPlayedSetup(history)
+  const comparing = selected?.id === comparisonId
+  const canCompare = selected?.review_summary?.source === 'client_log' && userId
+
+  return (
+    <section className="min-w-0 space-y-3" aria-labelledby="run-history-heading">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="run-history-heading" className="text-xl font-semibold">Run history</h2>
+        {favoriteSetup && <p className="min-w-0 text-sm text-default-600 wrap-anywhere">
+          Most-played setup · {favoriteSetup.name} · {favoriteSetup.maps} {favoriteSetup.maps === 1 ? 'map' : 'maps'}
+        </p>}
+      </div>
+      {!selected ? (
+        <div className="flex items-center gap-3 rounded-xl border border-divider bg-content1 p-4 text-sm text-default-600 sm:p-5">
+          <History size={18} className="shrink-0" aria-hidden="true" />
+          <p>Saved recaps will appear here.</p>
+        </div>
+      ) : (
+        <div className="grid min-w-0 overflow-hidden rounded-xl border border-divider bg-content1 lg:grid-cols-[minmax(12rem,16rem)_minmax(0,1fr)]">
+          <div className="min-w-0 border-b border-divider bg-surface lg:border-b-0 lg:border-r">
+            <ul className="max-h-44 divide-y divide-divider overflow-y-auto lg:max-h-[38rem]" aria-label="Saved runs">
+              {history.map((session) => (
+                <li key={session.id}>
+                  <button
+                    type="button"
+                    className="group flex min-h-14 w-full min-w-0 items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-content1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary aria-pressed:bg-selected"
+                    aria-pressed={session.id === selected.id}
+                    aria-controls="selected-party-run"
+                    onClick={() => onSelect(session.id)}
+                  >
+                    <span className="min-w-0 space-y-0.5">
+                      <span className="block text-sm font-medium wrap-anywhere group-aria-pressed:text-highlight">{runTitle(session)}</span>
+                      <time className="block text-xs tabular-nums text-default-600" dateTime={session.started_at}>
+                        {runListDate.format(new Date(session.started_at))}
+                      </time>
+                    </span>
+                    <ChevronRight className="hidden shrink-0 text-brand-readable group-aria-pressed:block" size={16} aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <article id="selected-party-run" className="min-w-0 space-y-4 p-4 sm:p-5" aria-label="Selected run recap">
+            <header className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0 space-y-1">
+                <h3 className="text-lg font-semibold wrap-anywhere">{runTitle(selected)}</h3>
+                <p className="text-sm tabular-nums text-default-600">
+                  <time dateTime={selected.started_at}>{runListDate.format(new Date(selected.started_at))}</time>
+                  {selected.review_summary?.source === 'manual' &&
+                    ` · ${selected.participant_ids.length} ${selected.participant_ids.length === 1 ? 'player' : 'players'}`}
+                </p>
+              </div>
+              {canCompare && (
+                <button
+                  type="button"
+                  className="button button--secondary min-h-11 gap-2"
+                  aria-expanded={comparing}
+                  aria-controls={comparing ? 'selected-run-comparison' : undefined}
+                  onClick={() => setComparisonId(comparing ? undefined : selected.id)}
+                >
+                  Compare teammate logs
+                  <ChevronDown size={16} aria-hidden="true" className={comparing ? 'rotate-180' : undefined} />
+                </button>
+              )}
+            </header>
+            {canCompare && comparing && (
+              <div id="selected-run-comparison">
+                <RunComparison key={`${selected.id}:${userId}`} run={selected} userId={userId} members={members} />
+              </div>
+            )}
+            {selected.review_summary && <RunRecap key={selected.id} summary={selected.review_summary} window={selected.finished_at
+              ? { started_at: selected.started_at, finished_at: selected.finished_at }
+              : undefined} />}
+          </article>
+        </div>
+      )}
+    </section>
   )
 }
 
@@ -85,14 +183,14 @@ function PartyRunWorkspace({ groupId }: { groupId: string }) {
   const [importRevision, setImportRevision] = useState(0)
   const importAttempt = useRef<{ id: string; summary: PartyRunLogReview }>(undefined)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
-  const [comparisonId, setComparisonId] = useState<string>()
+  const [selectedRecap, setSelectedRecap] = useState<string>()
   const canOrganize = role === 'admin' || role === 'editor'
   const current = sessions.data?.find((session) => session.status === 'active' || session.status === 'review')
   const recorder = current?.recorder_id === user?.id
   const recorderMember = members?.find((member) => member.user.id === current?.recorder_id)?.user
   const history = sessions.data?.filter((session) => session.status === 'completed') ?? []
   const firstRun = !current && !history.length
-  const favoriteSetup = mostPlayedSetup(history)
+  const selected = history.find(session => session.id === selectedRecap) ?? history[0]
   const startHeading = firstRun ? 'Record your first run' : 'Import a party run'
 
   return (
@@ -104,15 +202,15 @@ function PartyRunWorkspace({ groupId }: { groupId: string }) {
         {action.error?.message || 'The run could not be updated. Try again.'}
       </p>}
       {sessions.isSuccess && (
-        <section className="space-y-4 rounded-xl border border-divider bg-content1 p-5" aria-labelledby="run-heading">
-          <div className="space-y-1">
-            <h2 id="run-heading" className="text-lg font-semibold">
+        <section className="min-w-0 space-y-5 rounded-xl border border-divider bg-content1 p-4 sm:p-5" aria-labelledby="run-heading">
+          <header className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+            <h2 id="run-heading" className="text-xl font-semibold">
               {current?.status === 'active' ? 'Run in progress' : current ? 'Review run' : startHeading}
             </h2>
-            <p className="text-sm text-default-600">
+            {league && <p className="min-w-0 rounded-md border border-divider px-2.5 py-1 text-sm text-default-600 wrap-anywhere">
               {league}{current?.strategy_context?.name ? ` · ${current.strategy_context.name}` : ''}
-            </p>
-          </div>
+            </p>}
+          </header>
           {current ? (
             <>
               <p className="text-sm">
@@ -126,7 +224,9 @@ function PartyRunWorkspace({ groupId }: { groupId: string }) {
               {current.status === 'review' && (
                 recorder && current.finished_at ? (
                   <RunLogReview key={current.id} mode="timed" ownerId={current.recorder_id} run={current} busy={action.isPending}
-                    onSave={(summary) => action.mutate({ kind: 'save', id: current.id, summary })} />
+                    onSave={(summary) => action.mutate({ kind: 'save', id: current.id, summary }, {
+                      onSuccess: () => setSelectedRecap(current.id),
+                    })} />
                 ) : <p className="text-sm text-default-600">Waiting for the recorder to save the run recap.</p>
               )}
               {(recorder || canOrganize) && (
@@ -161,8 +261,9 @@ function PartyRunWorkspace({ groupId }: { groupId: string }) {
                   const id = attempt?.summary === summary ? attempt.id : crypto.randomUUID()
                   importAttempt.current = { id, summary }
                   action.mutate({ kind: 'import', id, window, summary }, {
-                    onSuccess: () => {
+                    onSuccess: (saved) => {
                       importAttempt.current = undefined
+                      setSelectedRecap(saved?.id ?? id)
                       setImportRevision((revision) => revision + 1)
                     },
                   })
@@ -172,9 +273,11 @@ function PartyRunWorkspace({ groupId }: { groupId: string }) {
                 <p role="status" className="text-sm">Run recap saved. <a className="text-brand-readable underline-offset-4 hover:underline"
                   href="#run-history-heading">View run history</a></p>
               )}
-              <details className="border-t border-divider pt-2">
-                <summary className="min-h-11 cursor-pointer py-3 text-sm text-brand-readable">
-                  Record a timed run or enter a manual recap
+              <details className="group border-t border-divider pt-2">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-sm py-2 text-sm font-medium text-brand-readable focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+                  <Clock3 size={16} className="shrink-0" aria-hidden="true" />
+                  <span className="min-w-0 flex-1">Record a timed run or enter a manual recap</span>
+                  <ChevronDown size={16} className="shrink-0 group-open:rotate-180" aria-hidden="true" />
                 </summary>
                 <div className="space-y-4 pb-1">
                   <p className="text-sm text-default-600">
@@ -204,48 +307,8 @@ function PartyRunWorkspace({ groupId }: { groupId: string }) {
           ) : <p role="status" className="text-sm text-default-600">Loading your workspace…</p>}
         </section>
       )}
-      {sessions.isSuccess && <section className="space-y-3" aria-labelledby="run-history-heading">
-        <h2 id="run-history-heading" className="text-lg font-semibold">Run history</h2>
-        {favoriteSetup && <p className="text-sm text-default-600">
-          Most-played setup in recent logs · {favoriteSetup.name} · {favoriteSetup.maps} {favoriteSetup.maps === 1 ? 'map' : 'maps'}
-        </p>}
-        {history.length === 0 && <p className="text-sm text-default-600">Saved recaps will appear here.</p>}
-        {history.map((session) => {
-          const comparing = comparisonId === session.id
-          const comparisonPanelId = `run-comparison-${session.id}`
-          return (
-            <article key={session.id} className="min-w-0 space-y-2 rounded-xl border border-divider bg-content1 p-4">
-              <h3 className="font-semibold wrap-anywhere">{session.strategy_context?.name ?? 'Party mapping'}</h3>
-              <p className="text-sm text-default-600">
-                {new Date(session.started_at).toLocaleString()}
-                {session.review_summary?.source === 'manual' &&
-                  ` · ${session.participant_ids.length} ${session.participant_ids.length === 1 ? 'player' : 'players'}`}
-                {session.finished_at ? ` · ${Math.round((Date.parse(session.finished_at) - Date.parse(session.started_at)) / 60_000)} min elapsed` : ''}
-              </p>
-              {session.review_summary && <RunRecap summary={session.review_summary} />}
-              {session.review_summary?.source === 'client_log' && user && (
-                <>
-                  <button
-                    type="button"
-                    className="button button--secondary mt-1 min-h-11 gap-2"
-                    aria-expanded={comparing}
-                    aria-controls={comparing ? comparisonPanelId : undefined}
-                    onClick={() => setComparisonId(comparing ? undefined : session.id)}
-                  >
-                    Compare teammate logs
-                    <ChevronDown size={16} aria-hidden="true" className={comparing ? 'rotate-180' : undefined} />
-                  </button>
-                  {comparing && (
-                    <div id={comparisonPanelId}>
-                      <RunComparison key={user.id} run={session} userId={user.id} members={members} />
-                    </div>
-                  )}
-                </>
-              )}
-            </article>
-          )
-        })}
-      </section>}
+      {sessions.isSuccess && <RunHistory history={history} selected={selected} members={members} userId={user?.id}
+        onSelect={setSelectedRecap} />}
     </>
   )
 }

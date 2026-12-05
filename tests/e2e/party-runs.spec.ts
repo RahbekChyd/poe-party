@@ -40,44 +40,65 @@ async function mockRoster(page: Page, recorderId = userId) {
 
 const importedStart = timestamp('19:00:03')
 const importedFinish = timestamp('19:05:03')
+const earlierStart = timestamp('17:01:03')
+const earlierFinish = timestamp('17:04:03')
 const importedSummary: PartyRunLogReview = {
   version: 1,
   source: 'client_log',
   maps: [
-    { area: 'MapWorldsStrand', visits: [{ started_at: importedStart, ended_at: timestamp('19:01:03') }] },
-    { area: 'MapWorldsDunes', visits: [{ started_at: timestamp('19:04:03'), ended_at: importedFinish }] },
+    { area: 'MapWorldsStrand', area_level: 83, visits: [{ started_at: importedStart, ended_at: timestamp('19:01:03') }] },
+    { area: 'MapWorldsDunes', area_level: 83, visits: [{ started_at: timestamp('19:04:03'), ended_at: importedFinish }] },
   ],
 }
+const earlierSummary: PartyRunLogReview = {
+  version: 1,
+  source: 'client_log',
+  maps: [{
+    area: 'MapWorldsBeach', area_level: 80,
+    visits: [
+      { started_at: earlierStart, ended_at: timestamp('17:02:03') },
+      { started_at: timestamp('17:03:03'), ended_at: earlierFinish },
+    ],
+  }],
+}
 
-test('an organizer imports their latest mapping block before choosing any party members', async ({ page }) => {
+test('an organizer can save and revisit either detected mapping block without choosing party members', async ({ page }) => {
   await mockApp(page, 'poe1')
   await mockRoster(page)
-  let run: PartyRunSession | undefined
+  const savedRuns: PartyRunSession[] = []
   const runWrites: string[] = []
   page.on('request', request => {
     if (/\/rpc\/(start_party_run_session|import_party_run_session|save_party_run_review)$/.test(request.url())) {
       runWrites.push(request.url().split('/').pop() ?? '')
     }
   })
-  await page.route('**/rest/v1/rpc/list_party_run_sessions', route => route.fulfill({ json: run ? [run] : [] }))
+  await page.route('**/rest/v1/rpc/list_party_run_sessions', route => route.fulfill({ json: savedRuns }))
   await page.route('**/rest/v1/rpc/import_party_run_session', route => {
     const body = route.request().postDataJSON()
+    const earlier = savedRuns.length === 0
     expect(body).toEqual({
       p_group_id: groupId,
       p_session_id: expect.any(String),
-      p_started_at: importedStart,
-      p_finished_at: importedFinish,
-      p_summary: importedSummary,
+      p_started_at: earlier ? earlierStart : importedStart,
+      p_finished_at: earlier ? earlierFinish : importedFinish,
+      p_summary: earlier ? earlierSummary : importedSummary,
     })
-    run = {
-      id: body.p_session_id, group_id: groupId, recorder_id: userId, participant_ids: [userId],
-      strategy_context: null, started_at: importedStart, finished_at: importedFinish,
+    const run: PartyRunSession = {
+      id: earlier ? body.p_session_id : '30000000-0000-0000-0000-000000000091',
+      group_id: groupId, recorder_id: userId, participant_ids: [userId],
+      strategy_context: null, started_at: body.p_started_at, finished_at: body.p_finished_at,
       status: 'completed', review_summary: body.p_summary,
     }
+    savedRuns.unshift(run)
+    if (!earlier) savedRuns.unshift({
+      ...run,
+      id: '30000000-0000-0000-0000-000000000092',
+      review_summary: { ...importedSummary, maps: importedSummary.maps.slice(0, 1) },
+    })
     return route.fulfill({ json: run })
   })
   await page.route('**/rest/v1/rpc/list_party_run_contributions', (route) => {
-    expect(route.request().postDataJSON()).toEqual({ p_session_id: run?.id })
+    expect(route.request().postDataJSON()).toEqual({ p_session_id: savedRuns[savedRuns.length - 1]?.id })
     return route.fulfill({ json: [] })
   })
 
@@ -89,10 +110,13 @@ test('an organizer imports their latest mapping block before choosing any party 
   await expect(importer.getByRole('alert')).toContainText('No supported area events were found')
   await expect(importer.getByRole('button', { name: 'Save run recap' })).toHaveCount(0)
 
-  await input.setInputFiles(clientLog(
-    ['17:01:02', 'Generating level 83 area "MapWorldsBeach" with seed 987654321', 'DEBUG'],
+  const fixture = clientLog(
+    ['17:01:02', 'Generating level 80 area "MapWorldsBeach" with seed 987654321', 'DEBUG'],
     ['17:01:03', ': You have entered Beach.'],
     ['17:02:03', ': You have entered Hideout.'],
+    ['17:03:02', 'Generating level 80 area "MapWorldsBeach" with seed 987654321', 'DEBUG'],
+    ['17:03:03', ': You have entered Beach.'],
+    ['17:04:03', ': You have entered Hideout.'],
     ['19:00:02', 'Generating level 83 area "MapWorldsStrand" with seed 123456789', 'DEBUG'],
     ['19:00:03', ': You have entered Strand.'],
     ['19:00:04', '@From FixturePrivateCharacter: discarded chat'],
@@ -100,17 +124,54 @@ test('an organizer imports their latest mapping block before choosing any party 
     ['19:04:02', 'Generating level 83 area "MapWorldsDunes" with seed 234567891', 'DEBUG'],
     ['19:04:03', ': You have entered Dunes.'],
     ['19:05:03', ': You have entered Hideout.'],
-  ))
+  )
+  const dataTransfer = await page.evaluateHandle(({ text, name, mimeType }) => {
+    const transfer = new DataTransfer()
+    transfer.items.add(new File([text], name, { type: mimeType }))
+    return transfer
+  }, { text: fixture.buffer.toString(), name: fixture.name, mimeType: fixture.mimeType })
+  await importer.getByText('Drop Client.txt here', { exact: true }).dispatchEvent('drop', { dataTransfer })
+  await dataTransfer.dispose()
+
   const detectedTimes = importer.getByRole('group', { name: 'Detected run window' }).locator('time')
   await expect(detectedTimes.first()).toHaveAttribute('datetime', importedStart)
   await expect(detectedTimes.last()).toHaveAttribute('datetime', importedFinish)
-  await expect(importer.getByText('2 maps · 2 min in maps')).toBeVisible()
+  const detectedSession = importer.getByLabel('Detected session')
+  await expect(detectedSession).toHaveValue('0')
+  const breakdown = importer.getByRole('region', { name: 'Map breakdown' })
+  await expect(breakdown.getByRole('listitem')).toHaveText([/Strand.*Area level 83/, /Dunes.*Area level 83/])
+  await expect(importer.getByText('Map activity', { exact: true })).toBeVisible()
+
+  await input.setInputFiles({ name: 'wrong.csv', mimeType: 'text/csv', buffer: Buffer.from('not a log') })
+  await expect(importer.getByRole('alert')).toContainText('Choose a .txt file')
+  await expect(importer.getByRole('button', { name: 'Save run recap' })).toHaveCount(0)
+  await input.setInputFiles(fixture)
+  await expect(detectedSession).toHaveValue('0')
+  await detectedSession.selectOption('1')
+  await expect(detectedTimes.first()).toHaveAttribute('datetime', earlierStart)
+  await expect(detectedTimes.last()).toHaveAttribute('datetime', earlierFinish)
+  await expect(breakdown).toContainText('Area level 80')
+  await expect(breakdown).toContainText('1 return visit')
+  await breakdown.getByText('2 visits', { exact: true }).click()
+  await expect(breakdown.locator('time[datetime="2026-11-28T17:03:03.000Z"]')).toBeVisible()
   expect(runWrites).toEqual([])
   await importer.getByRole('button', { name: 'Save run recap' }).click()
 
   const history = page.getByRole('region', { name: 'Run history' })
-  await expect(history.getByText('2 maps · 2 min in maps')).toBeVisible()
-  expect(runWrites).toEqual(['import_party_run_session'])
+  const selected = history.getByRole('article', { name: 'Selected run recap' })
+  await expect(selected).toContainText('Area level 80')
+  const nextImport = page.getByRole('region', { name: 'Import a party run' })
+  await nextImport.getByLabel('Select Client.txt').setInputFiles(fixture)
+  await expect(nextImport.getByLabel('Detected session')).toHaveValue('0')
+  await nextImport.getByRole('button', { name: 'Save run recap' }).click()
+  await expect(selected.getByRole('region', { name: 'Map breakdown' })).toContainText('Dunes')
+  const saved = history.getByRole('list', { name: 'Saved runs' }).getByRole('button')
+  await expect(saved).toHaveCount(3)
+  await expect(saved.nth(1)).toHaveAttribute('aria-pressed', 'true')
+  await saved.last().click()
+  await expect(saved.last()).toHaveAttribute('aria-pressed', 'true')
+  await expect(selected.getByRole('region', { name: 'Map breakdown' })).toContainText('Beach')
+  expect(runWrites).toEqual(['import_party_run_session', 'import_party_run_session'])
   await history.getByRole('button', { name: 'Compare teammate logs' }).click()
   await expect(history.getByRole('list', { name: 'Member log comparison' })).toContainText('Recorder')
   await expect(history.getByRole('button', { name: 'Add my log' })).toHaveCount(0)
@@ -138,8 +199,8 @@ test('a teammate compares their own overlapping map visits without sending the l
         version: 1,
         source: 'client_log',
         maps: [
-          { area: 'MapWorldsStrand', visits: [{ started_at: importedStart, ended_at: timestamp('19:00:33') }] },
-          { area: 'MapWorldsBeach', visits: [{ started_at: timestamp('19:04:15'), ended_at: timestamp('19:04:45') }] },
+          { area: 'MapWorldsStrand', area_level: 83, visits: [{ started_at: importedStart, ended_at: timestamp('19:00:33') }] },
+          { area: 'MapWorldsBeach', area_level: 83, visits: [{ started_at: timestamp('19:04:15'), ended_at: timestamp('19:04:45') }] },
         ],
       },
     })
@@ -204,6 +265,7 @@ test('a party records and reviews a run without sending the client log', async (
         source: 'client_log',
         maps: [{
           area: 'MapWorldsStrand',
+          area_level: 83,
           visits: [{
             started_at: timestamp('19:00:03'),
             ended_at: timestamp('19:01:03'),

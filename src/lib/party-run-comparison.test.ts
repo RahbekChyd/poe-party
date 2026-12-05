@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { comparePartyRunLogs } from './party-run-comparison'
+import { comparePartyRunLogs, getPartyRunInsights } from './party-run-comparison'
 import type { PartyRunLogReview, PartyRunMap } from './party-run-log'
 
 const strand = 'MapWorldsStrand'
@@ -41,5 +41,25 @@ describe('comparePartyRunLogs', () => {
     const split = report(map(strand, [16, 23]), map(strand, [30, 48]))
     expect(comparePartyRunLogs(single, split)).toEqual({ recorderMapIndices: [], overlappingMilliseconds: 0 })
     expect(comparePartyRunLogs(split, single)).toEqual({ recorderMapIndices: [], overlappingMilliseconds: 0 })
+  })
+
+  it('distinguishes known area levels and can compare a legacy log without a level', () => {
+    const visit = map(strand, [10, 20])
+    const recorder = report({ ...visit, area_level: 83 })
+    expect(comparePartyRunLogs(recorder, report({ ...visit, area_level: 80 })).recorderMapIndices).toEqual([])
+    expect(comparePartyRunLogs(recorder, report(visit)).recorderMapIndices).toEqual([0])
+  })
+})
+
+describe('getPartyRunInsights', () => {
+  it('groups return visits and distinguishes observed map time from the enclosing window', () => {
+    const summary = report(map(strand, [10, 20], [70, 80]), map(dunes, [30, 60]))
+    const insights = getPartyRunInsights(summary, {
+      started_at: new Date(0).toISOString(), finished_at: new Date(90_000).toISOString(),
+    })
+
+    expect(insights).toMatchObject({ elapsed: 90_000, inMaps: 50_000, betweenVisits: 40_000, median: 25_000, returns: 1 })
+    expect(insights.maps.map(({ area, milliseconds }) => [area, milliseconds])).toEqual([[strand, 20_000], [dunes, 30_000]])
+    expect(insights.visits.map(({ start }) => start)).toEqual([10_000, 30_000, 70_000])
   })
 })

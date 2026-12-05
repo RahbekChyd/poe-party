@@ -5,6 +5,7 @@ export interface PartyRunVisit {
 
 export interface PartyRunMap {
   area: string
+  area_level?: number
   visits: PartyRunVisit[]
 }
 
@@ -26,24 +27,32 @@ export interface PartyRunLogWindow {
   finished_at: string
 }
 
-export interface PartyRunLogResult {
+export interface PartyRunLogCandidate {
   review: PartyRunLogReview
   skippedVisits: number
+  window: PartyRunLogWindow
+}
+
+export interface PartyRunLogResult extends Omit<PartyRunLogCandidate, 'window'> {
   window?: PartyRunLogWindow
+  recentRuns?: PartyRunLogCandidate[]
+  omittedNewerRuns?: number
 }
 
 interface MapEntry {
   area: string
+  areaLevel?: number
   key: string
   time: number
 }
 
 const clientLine = /^(\d{4})\/(\d{2})\/(\d{2}) (\d{2}):(\d{2}):(\d{2}) .+? \[\s*(DEBUG|INFO|WARN|ERROR) Client (\d+)\] (.*)$/
-const generation = /^Generating level \d+ area "(MapWorlds[A-Za-z0-9_]{1,80})" with seed (\d{1,10})$/
+const generation = /^Generating level (\d+) area "(MapWorlds[A-Za-z0-9_]{1,80})" with seed (\d{1,10})$/
 const instanceId = /^Client-Safe Instance ID = (\d{1,10})$/
 const areaEntry = /^: You have entered .+\.$/
 const maximumTransitionDelay = 90_000
 const maximumVisitCount = 1000
+const maximumRunCandidates = 8
 const mappingBreak = 30 * 60_000
 const maximumRunDuration = 24 * 60 * 60_000
 const comparisonContext = 5 * 60_000
@@ -92,10 +101,12 @@ async function scanCompletedVisits(
   let processId: string | undefined
   let lastTime = start
   let recognizedEvents = false
+  let recognizedMapGeneration = false
+  let confirmedMapEntry = false
 
   function discardUnfinishedVisit() {
-    const skipped = active ?? pending
-    if (skipped) onSkip(skipped.time)
+    if (active) onSkip(active.time)
+    if (pending) onSkip(pending.time)
     active = undefined
     pending = undefined
     instance = undefined
@@ -118,9 +129,16 @@ async function scanCompletedVisits(
       const generated = message.match(generation)
       const id = instance && time - instance.time <= maximumTransitionDelay ? instance.id : null
       if (awaitingEntry) discardUnfinishedVisit()
-      pending = generated
-        ? { area: generated[1], key: `${generated[1]}:${id ?? generated[2]}`, time }
-        : undefined
+      if (generated) {
+        recognizedMapGeneration = true
+        const [, rawLevel, area, seed] = generated
+        const parsedLevel = Number(rawLevel)
+        const areaLevel = parsedLevel >= 1 && parsedLevel <= 100 ? parsedLevel : undefined
+        const identity = id ? `instance:${id}` : `seed:${seed}`
+        pending = { area, areaLevel, key: `${area}:${areaLevel ?? 'unknown'}:${identity}`, time }
+      } else {
+        pending = undefined
+      }
       instance = undefined
       awaitingEntry = true
       recognizedEvents = true
@@ -152,6 +170,7 @@ async function scanCompletedVisits(
     active = pending && time - pending.time <= maximumTransitionDelay
       ? { ...pending, time }
       : undefined
+    if (active) confirmedMapEntry = true
     if (pending && !active) onSkip(pending.time)
     pending = undefined
     instance = undefined
@@ -159,12 +178,16 @@ async function scanCompletedVisits(
   }
 
   discardUnfinishedVisit()
-  return recognizedEvents
+  return { recognizedEvents, recognizedMapGeneration, confirmedMapEntry }
 }
 
 function addVisit(maps: Map<string, PartyRunMap>, entry: MapEntry, startedAt: number, endedAt: number) {
-  // Session summaries contain normalized areas and observed intervals only.
-  const map = maps.get(entry.key) ?? { area: entry.area, visits: [] }
+  // Session summaries contain normalized areas, area levels and observed intervals only.
+  const map = maps.get(entry.key) ?? {
+    area: entry.area,
+    ...(entry.areaLevel !== undefined ? { area_level: entry.areaLevel } : {}),
+    visits: [],
+  }
   map.visits.push({
     started_at: new Date(startedAt).toISOString(),
     ended_at: new Date(endedAt).toISOString(),
@@ -187,7 +210,7 @@ export async function parsePartyRunLog(
   let skippedVisits = 0
   let visitCount = 0
 
-  const recognizedEvents = await scanCompletedVisits(lines, { start: start - context, end: end + context }, (entry, endedAt) => {
+  const { recognizedEvents } = await scanCompletedVisits(lines, { start: start - context, end: end + context }, (entry, endedAt) => {
     const clippedStart = Math.max(start, entry.time)
     const clippedEnd = Math.min(end, endedAt)
     if (clippedStart >= clippedEnd) return
@@ -206,13 +229,34 @@ export async function parsePartyRunLog(
 
 export async function parseLatestPartyRunLog(lines: AsyncIterable<string>): Promise<PartyRunLogResult> {
   const maps = new Map<string, PartyRunMap>()
+  const candidates: PartyRunLogCandidate[] = []
   let startedAt = 0
   let finishedAt = 0
   let visitCount = 0
   let skippedVisits = 0
+  let omittedNewerRuns = 0
 
-  const recognizedEvents = await scanCompletedVisits(lines, { start: -Infinity, end: Infinity }, (entry, endedAt) => {
+  function collectBlock() {
+    if (visitCount === 0) return
+    if (visitCount > maximumVisitCount || finishedAt - startedAt > maximumRunDuration) {
+      omittedNewerRuns++
+      return
+    }
+    omittedNewerRuns = 0
+    candidates.push({
+      review: { version: 1, source: 'client_log', maps: [...maps.values()] },
+      skippedVisits,
+      window: {
+        started_at: new Date(startedAt).toISOString(),
+        finished_at: new Date(finishedAt).toISOString(),
+      },
+    })
+    if (candidates.length > maximumRunCandidates) candidates.shift()
+  }
+
+  const evidence = await scanCompletedVisits(lines, { start: -Infinity, end: Infinity }, (entry, endedAt) => {
     if (visitCount === 0 || entry.time - finishedAt > mappingBreak) {
+      collectBlock()
       maps.clear()
       startedAt = entry.time
       visitCount = 0
@@ -220,24 +264,29 @@ export async function parseLatestPartyRunLog(lines: AsyncIterable<string>): Prom
     }
     visitCount++
     finishedAt = endedAt
-    // Keep scanning after oversized older blocks so a newer valid block can still be imported.
-    if (visitCount <= maximumVisitCount) addVisit(maps, entry, entry.time, endedAt)
+    // Keep scanning oversized blocks so another valid block can still be imported.
+    if (visitCount <= maximumVisitCount && finishedAt - startedAt <= maximumRunDuration) {
+      addVisit(maps, entry, entry.time, endedAt)
+    }
   }, (skippedAt) => {
     if (visitCount > 0 && skippedAt >= startedAt && skippedAt - finishedAt <= mappingBreak) skippedVisits++
   })
 
-  if (!recognizedEvents) throw new Error('No supported area events were found. Select a Path of Exile 1 Client.txt with area messages enabled.')
-  if (!visitCount) throw new Error('No complete map visits were found. Leave the last map before importing your log.')
-  if (visitCount > maximumVisitCount || finishedAt - startedAt > maximumRunDuration) {
-    throw new Error('The latest mapping block exceeds 24 hours or 1,000 map visits. Record a shorter run.')
+  if (!evidence.recognizedEvents) throw new Error('No supported area events were found. Select a Path of Exile 1 Client.txt with area messages enabled.')
+  if (!evidence.recognizedMapGeneration) {
+    throw new Error('No supported map-generation records were found. Select the full Client.txt from the computer that recorded the run.')
   }
+  if (!evidence.confirmedMapEntry) {
+    throw new Error('Map generation was found without a matching English area-entry message. Check the game language and area messages.')
+  }
+  if (!visitCount) throw new Error('No complete map visits were found. Leave the last map before importing your log.')
+  collectBlock()
+  const [latest, ...recentRuns] = candidates.reverse()
+  if (!latest) throw new Error('The detected mapping blocks exceed 24 hours or 1,000 map visits. Record a shorter run.')
 
   return {
-    review: { version: 1, source: 'client_log', maps: [...maps.values()] },
-    skippedVisits,
-    window: {
-      started_at: new Date(startedAt).toISOString(),
-      finished_at: new Date(finishedAt).toISOString(),
-    },
+    ...latest,
+    ...(recentRuns.length ? { recentRuns } : {}),
+    ...(omittedNewerRuns ? { omittedNewerRuns } : {}),
   }
 }

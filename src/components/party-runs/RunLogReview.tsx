@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { FileUp } from 'lucide-react'
+import { useEffect, useRef, useState, type DragEvent } from 'react'
+import { FileUp, Loader2, LockKeyhole } from 'lucide-react'
 import {
   forgetLogFile,
   getRememberedLogFile,
@@ -7,6 +7,7 @@ import {
   supportsRememberedLogFile,
 } from '../../lib/party-run-log-file'
 import type { PartyRunLogResult, PartyRunLogWindow } from '../../lib/party-run-log'
+import { RunRecap } from './RunRecap'
 import type { PartyRunReview, PartyRunSession } from './usePartyRuns'
 
 type Props = {
@@ -36,6 +37,8 @@ function DetectedRunWindow({ window }: { window: PartyRunLogWindow }) {
 
 export function RunLogReview({ mode, run, ownerId, busy, onSave }: Props) {
   const [result, setResult] = useState<PartyRunLogResult>()
+  const [candidateIndex, setCandidateIndex] = useState(0)
+  const [dragging, setDragging] = useState(false)
   const [error, setError] = useState('')
   const [parsing, setParsing] = useState(false)
   const [openingFile, setOpeningFile] = useState(false)
@@ -43,7 +46,14 @@ export function RunLogReview({ mode, run, ownerId, busy, onSave }: Props) {
   const [rememberedFile, setRememberedFile] = useState<Awaited<ReturnType<typeof getRememberedLogFile>>>()
   const worker = useRef<Worker | null>(null)
   const fileScope = useRef<symbol>(undefined)
+  const dragDepth = useRef(0)
   const fileControlsDisabled = busy || parsing || openingFile
+  const previousRuns = result?.recentRuns ?? []
+  const omittedNewerRuns = result?.omittedNewerRuns ?? 0
+  const candidate = candidateIndex > 0 ? previousRuns[candidateIndex - 1] ?? result : result
+  const previewWindow = candidate?.window ?? (run?.finished_at
+    ? { started_at: run.started_at, finished_at: run.finished_at }
+    : undefined)
 
   useEffect(() => {
     const scope = Symbol()
@@ -60,10 +70,21 @@ export function RunLogReview({ mode, run, ownerId, busy, onSave }: Props) {
     }
   }, [ownerId])
 
+  function rejectFileSelection(message: string) {
+    setResult(undefined)
+    setCandidateIndex(0)
+    setError(message)
+  }
+
   function parse(file: File) {
+    if (!/\.txt$/i.test(file.name)) {
+      rejectFileSelection('Choose a .txt file from the Path of Exile logs folder.')
+      return
+    }
     worker.current?.terminate()
     worker.current = null
     setResult(undefined)
+    setCandidateIndex(0)
     setError('')
     setManual(false)
     if (mode !== 'import' && !run.finished_at) {
@@ -138,18 +159,61 @@ export function RunLogReview({ mode, run, ownerId, busy, onSave }: Props) {
     }
   }
 
+  function dragEnter(event: DragEvent) {
+    if (!event.dataTransfer.types.includes('Files')) return
+    event.preventDefault()
+    dragDepth.current++
+    if (!fileControlsDisabled) setDragging(true)
+  }
+
+  function dragLeave(event: DragEvent) {
+    if (!event.dataTransfer.types.includes('Files')) return
+    dragDepth.current = Math.max(0, dragDepth.current - 1)
+    if (dragDepth.current === 0) setDragging(false)
+  }
+
+  function dropFile(event: DragEvent) {
+    if (!event.dataTransfer.types.includes('Files')) return
+    event.preventDefault()
+    dragDepth.current = 0
+    setDragging(false)
+    if (fileControlsDisabled) return
+    const files = event.dataTransfer.files
+    if (files.length === 1) parse(files[0])
+    else rejectFileSelection('Choose one client log at a time.')
+  }
+
   return (
-    <div className="min-w-0 space-y-3">
-      <p className="max-w-prose text-sm text-default-600">
-        {mode === 'import'
-          ? 'Choose your log after mapping to review the maps and timestamps from your latest run.'
-          : mode === 'contribution'
-            ? 'Choose your own log to compare your map visits during this run.'
-            : 'Choose the recorder’s log after leaving the last map.'}
-      </p>
-      <div className="flex flex-wrap items-center gap-2">
-        <label className={`button ${result ? 'button--secondary' : 'button--primary'} relative min-h-11 cursor-pointer gap-2 has-disabled:cursor-default has-disabled:opacity-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary`}>
-          <FileUp size={16} aria-hidden="true" />
+    <div className="min-w-0 space-y-4">
+      <div
+        className={`flex min-w-0 flex-col gap-4 rounded-lg border border-dashed px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 ${dragging ? 'border-primary bg-selected' : 'border-control bg-surface'}`}
+        onDragEnter={dragEnter}
+        onDragLeave={dragLeave}
+        onDragOver={(event) => {
+          if (!event.dataTransfer.types.includes('Files')) return
+          event.preventDefault()
+          event.dataTransfer.dropEffect = fileControlsDisabled ? 'none' : 'copy'
+        }}
+        onDrop={dropFile}
+      >
+        <div className="flex min-w-0 items-start gap-3 sm:items-center">
+          <div className="grid size-10 shrink-0 place-items-center rounded-lg border border-divider bg-content1 text-brand-readable">
+            {parsing ? <Loader2 className="motion-safe:animate-spin" size={18} aria-hidden="true" /> : <FileUp size={18} aria-hidden="true" />}
+          </div>
+          <div className="min-w-0 space-y-0.5">
+            <p className="text-sm font-semibold">
+              {parsing ? 'Reading Client.txt…' : dragging ? 'Drop to read this log' : 'Drop Client.txt here'}
+            </p>
+            <p className="text-sm leading-5 text-default-600">
+              {mode === 'import'
+                ? 'Review the mapping sessions in your log.'
+                : mode === 'contribution'
+                  ? 'Compare your map visits during this run.'
+                  : 'Read the recorder’s log after leaving the last map.'}
+            </p>
+          </div>
+        </div>
+        <label className={`button ${result ? 'button--secondary' : 'button--primary'} relative min-h-11 w-full cursor-pointer justify-center has-disabled:cursor-default has-disabled:opacity-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary sm:w-auto sm:shrink-0`}>
           Select Client.txt
           <input
             type="file"
@@ -163,6 +227,8 @@ export function RunLogReview({ mode, run, ownerId, busy, onSave }: Props) {
             }}
           />
         </label>
+      </div>
+      {(supportsRememberedLogFile || mode === 'timed') && <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {supportsRememberedLogFile && !rememberedFile && (
           <button type="button" className="button button--ghost min-h-11" disabled={fileControlsDisabled}
             onClick={() => void remember()}>Remember this file</button>
@@ -184,28 +250,56 @@ export function RunLogReview({ mode, run, ownerId, busy, onSave }: Props) {
             {manual ? 'Hide manual recap' : 'Enter a manual recap'}
           </button>
         )}
-      </div>
-      {parsing && <p role="status" className="text-sm">Reading maps from your log…</p>}
-      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-      {result && !manual && (
-        <div className="space-y-3 border-t border-divider pt-4">
-          <p role="status" className="text-sm font-medium">Review detected maps</p>
-          {mode === 'import' && result.window && <DetectedRunWindow window={result.window} />}
-          <RunRecap summary={result.review} />
-          {result.skippedVisits > 0 && (
-            <p className="text-sm text-default-600">
-              Skipped {result.skippedVisits} {result.skippedVisits === 1 ? 'visit' : 'visits'} with incomplete or ambiguous data.
+      </div>}
+      {parsing && <p role="status" className="sr-only">Reading maps from your log…</p>}
+      {error && <p role="alert" className="rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">{error}</p>}
+      {candidate && !manual && (
+        <div className="space-y-4 border-t border-divider pt-5">
+          {mode === 'import' && omittedNewerRuns > 0 && (
+            <p className="text-sm text-warning">
+              {omittedNewerRuns === 1 ? 'A newer session exceeded the import limit.' : `${omittedNewerRuns} newer sessions exceeded the import limit.`}
             </p>
           )}
-          {result.review.maps.length === 0 ? (
+          <div className="flex min-w-0 flex-wrap items-end justify-between gap-3">
+            <div className="min-w-0 space-y-1">
+              <p role="status" className="text-lg font-semibold">Review detected maps</p>
+              {mode === 'import' && candidate.window && <DetectedRunWindow window={candidate.window} />}
+            </div>
+            {candidate.review.maps.length > 0 && (
+              <button type="button" className="button button--primary min-h-11" disabled={fileControlsDisabled}
+                onClick={() => onSave(candidate.review, candidate.window)}>
+                {mode === 'contribution' ? 'Add log to recap' : 'Save run recap'}
+              </button>
+            )}
+          </div>
+          {mode === 'import' && previousRuns.length > 0 && result && (
+            <label className="flex max-w-md flex-col gap-1.5 text-sm font-medium">
+              Detected session
+              <select
+                className="min-h-11 w-full min-w-0 rounded-lg border border-control bg-surface px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                value={candidateIndex}
+                disabled={fileControlsDisabled}
+                onChange={(event) => setCandidateIndex(Number(event.currentTarget.value))}
+              >
+                {[result, ...previousRuns].map(({ window, review }, index) => (
+                  <option key={window?.started_at ?? 'latest'} value={index}>
+                    {window && `${runDateTime.format(new Date(window.started_at))} · `}
+                    {review.maps.length} {review.maps.length === 1 ? 'map' : 'maps'}
+                    {index === 0 ? (omittedNewerRuns > 0 ? ' (latest available)' : ' (latest)') : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {candidate.review.maps.length === 0 ? (
             <p className="text-sm text-default-600">
               No complete map visits were detected. {mode === 'timed' ? 'Check the file or enter a manual recap.' : 'Check the file and try again.'}
             </p>
-          ) : (
-            <button type="button" className="button button--primary" disabled={fileControlsDisabled}
-              onClick={() => onSave(result.review, result.window)}>
-              {mode === 'contribution' ? 'Add log to recap' : 'Save run recap'}
-            </button>
+          ) : <RunRecap key={candidate.window?.started_at} summary={candidate.review} window={previewWindow} />}
+          {candidate.skippedVisits > 0 && (
+            <p className="text-sm text-default-600">
+              Skipped {candidate.skippedVisits} {candidate.skippedVisits === 1 ? 'visit' : 'visits'} with incomplete or ambiguous data.
+            </p>
           )}
         </div>
       )}
@@ -233,47 +327,19 @@ export function RunLogReview({ mode, run, ownerId, busy, onSave }: Props) {
           <button type="submit" className="button button--primary" disabled={busy}>Save manual recap</button>
         </form>
       )}
-      <p className="text-sm text-default-600">Your file stays on this device. Saving shares the map summary with your workspace.</p>
-      <details className="text-sm text-default-600">
-        <summary className="w-fit cursor-pointer text-brand-readable">Find Client.txt</summary>
-        <p className="mt-2 max-w-prose leading-6">
-          Open <code>logs/Client.txt</code> in the Path of Exile installation folder on the computer you played on.
-          In Steam, open Manage → Browse local files. Use the English game client with area messages enabled.
+      <div className="space-y-2">
+        <p className="flex items-start gap-2 text-sm leading-5 text-default-600">
+          <LockKeyhole size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+          Your file stays on this device. Saving shares the map summary with your workspace.
         </p>
-      </details>
-    </div>
-  )
-}
-
-export function RunRecap({ summary }: { summary: PartyRunReview }) {
-  if (summary.source === 'manual') {
-    return <p>{summary.reported_map_count} maps · {summary.reported_minutes} minutes in maps · Manual recap</p>
-  }
-  const durations = summary.maps.map((map) => map.visits.reduce(
-    (total, visit) => total + Date.parse(visit.ended_at) - Date.parse(visit.started_at), 0,
-  ))
-  const ordered = [...durations].sort((a, b) => a - b)
-  const middle = Math.floor(ordered.length / 2)
-  const median = ordered.length % 2 ? ordered[middle] : ((ordered[middle - 1] ?? 0) + (ordered[middle] ?? 0)) / 2
-  const minutes = (milliseconds: number) => (milliseconds / 60_000).toLocaleString(undefined, { maximumFractionDigits: 1 })
-  const count = summary.maps.length
-
-  return (
-    <div className="space-y-1">
-      <p>{count} {count === 1 ? 'map' : 'maps'} · {minutes(durations.reduce((sum, duration) => sum + duration, 0))} min in maps</p>
-      {summary.maps.length > 0 && (
         <details className="text-sm text-default-600">
-          <summary className="cursor-pointer">Map details · {minutes(median)} min median</summary>
-          <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto">
-            {summary.maps.map((map, index) => (
-              <li key={map.visits[0].started_at}>
-                {map.area.replace(/^MapWorlds/, '').replace(/([a-z])([A-Z])/g, '$1 $2')} · {minutes(durations[index])} min
-                {map.visits.length > 1 ? ` · ${map.visits.length} visits` : ''}
-              </li>
-            ))}
-          </ul>
+          <summary className="w-fit cursor-pointer text-brand-readable">Find Client.txt</summary>
+          <p className="mt-2 max-w-prose leading-6">
+            Open <code>logs/Client.txt</code> in the Path of Exile installation folder on the computer you played on.
+            In Steam, open Manage → Browse local files. Use the English game client with area messages enabled.
+          </p>
         </details>
-      )}
+      </div>
     </div>
   )
 }
