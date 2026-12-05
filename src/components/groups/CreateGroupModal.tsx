@@ -13,7 +13,7 @@ import { CharacterPickerStep } from './CharacterPickerStep'
 import type { PoeGame } from '../../lib/poe-game'
 import { FieldInput, FieldTextArea, ListBox, SelectField } from '../ui/heroui-native'
 const schema = z.object({
-  name: z.string().min(1, 'Group name is required').max(64, 'Name must be 64 characters or less'),
+  name: z.string().min(1, 'Party name is required').max(64, 'Name must be 64 characters or less'),
   game: z.enum(['poe1', 'poe2']),
   league: z.string().min(1, 'League is required'),
   description: z.string().max(256, 'Description must be 256 characters or less').optional(),
@@ -99,12 +99,12 @@ export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
             ) : (
               <form className="flex min-h-0 flex-col" onSubmit={handleSubmit(onSubmit)}>
                 <Modal.Header>
-                  <Modal.Heading>Create a Group</Modal.Heading>
+                  <Modal.Heading>Create a party</Modal.Heading>
                   <p className="text-default-500 text-xs">Step 1 of 2 · Workspace</p>
                 </Modal.Header>
                 <Modal.Body className="min-h-0 gap-4 overflow-y-auto">
                   <FieldInput
-                    label="Group Name"
+                    label="Party name"
                     placeholder="The Exiles"
                     isInvalid={!!errors.name}
                     errorMessage={errors.name?.message}
@@ -199,14 +199,14 @@ export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
 
                   <FieldTextArea
                     label="Description"
-                    placeholder="Optional - what is the group about?"
+                    placeholder="What is your party about?"
                     isInvalid={!!errors.description}
                     errorMessage={errors.description?.message}
                     {...register('description')}
                   />
                   {createGroup.error && (
                     <p role="alert" className="text-danger text-sm">
-                      Couldn?t create the group. Try again.
+                      Couldn’t create the party. Try again.
                     </p>
                   )}
                 </Modal.Body>
@@ -218,7 +218,7 @@ export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
                     {({ isPending }) => (
                       <>
                         {isPending ? <Spinner color="current" size="sm" /> : null}
-                        Create Group
+                        Create a party
                       </>
                     )}
                   </Button>

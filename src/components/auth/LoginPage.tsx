@@ -61,7 +61,7 @@ export function LoginPage() {
             <div>
               <h1 id="login-title" className="entry-display entry-login-title">Connect to PoE Party</h1>
               <p className="text-default-500 mt-3 text-sm leading-relaxed sm:text-base">
-                Sign in on the Path of Exile website to manage your characters and league workspaces.
+                Use your Path of Exile account to join a party or open your league workspace.
               </p>
             </div>
 

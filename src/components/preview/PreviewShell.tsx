@@ -41,17 +41,17 @@ interface PreviewNavItem {
 }
 
 const publicItems: readonly PreviewNavItem[] = [
-  { label: 'Analysis', to: '/preview/analysis', icon: Sparkles },
-  { label: 'Directory', to: '/preview/search', icon: Search },
-  { label: 'Services', to: '/preview/services', icon: Handshake },
   { label: 'Strategies', to: '/preview/strategies', icon: Target },
+  { label: 'Directory', to: '/preview/search', icon: Search },
+  { label: 'Analysis', to: '/preview/analysis', icon: Sparkles },
+  { label: 'Services', to: '/preview/services', icon: Handshake },
 ]
 
 const privateWorkspaceItems: readonly PreviewNavItem[] = [
   { label: 'Overview', to: '/preview', icon: LayoutDashboard, exact: true },
+  { label: 'Members', to: '/preview/members', icon: Users },
   { label: 'Economy', to: '/preview/economy', icon: Coins },
   { label: 'Gear', to: '/preview/gear', icon: Sword },
-  { label: 'Members', to: '/preview/members', icon: Users },
 ]
 
 function isItemActive(pathname: string, item: PreviewNavItem) {
@@ -63,7 +63,7 @@ function PreviewSidebar({ pathname }: { pathname: string }) {
   return (
     <nav className="workspace-sidebar" aria-label="Workspace sample">
       {[
-        { label: 'Sample workspace', items: privateWorkspaceItems },
+        { label: 'Sample party', items: privateWorkspaceItems },
         { label: 'Explore', items: publicItems },
       ].map(({ label, items }) => (
         <WorkspaceSidebarGroup key={label} label={label}>
@@ -168,7 +168,7 @@ export function PreviewShell({ children }: { children: ReactNode }) {
                   {isSample ? previewWorkspace.leagueLabel : publicPage?.label ?? 'PoE Party'}
                 </p>
                 <p className="text-default-500 mt-0.5 text-xs leading-tight wrap-anywhere">
-                  {isSample ? getPoeGameShortLabel(previewWorkspace.game) + ' · Workspace sample' : 'Public tool'}
+                  {isSample ? getPoeGameShortLabel(previewWorkspace.game) + ' · Sample party' : 'Public tool'}
                 </p>
               </div>
             </div>

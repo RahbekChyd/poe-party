@@ -7,6 +7,21 @@ export const serviceId = '40000000-0000-0000-0000-000000000001'
 export const strategyId = '50000000-0000-0000-0000-000000000001'
 export const gearId = '60000000-0000-0000-0000-000000000001'
 
+export const finderListing = {
+  id: '550e8400-e29b-41d4-a716-446655440000',
+  title: 'Weekend maps',
+  game: 'poe1',
+  league: 'Covens',
+  is_private: false,
+  roles: 'Aurabot',
+  activity: 'T16 mapping',
+  schedule: 'Saturday at 19:00 UTC',
+  gateway: 'Amsterdam',
+  language: 'English',
+  loot_split: 'Equal split',
+  expires_at: '2099-01-01T00:00:00Z',
+}
+
 const date = '2026-11-18T00:00:00Z'
 export const groupName = 'FixturePartyWithAnUnbrokenName'.repeat(3)
 export const characterName = 'FixtureCharacterWithAnUnbrokenName'.repeat(2)
@@ -26,6 +41,8 @@ const groups = [
     is_solo: false, current_strategy_id: null,
   },
 ]
+
+export const covensWorkspace = groups[0]
 
 export const standardWorkspace = {
   ...groups[0],
@@ -89,13 +106,14 @@ export async function mockApp(
     profileTheme?: 'light' | 'dark'
     membershipRole?: 'admin' | 'viewer'
     savedMemberPobs?: { pob_code: string; pob_support_code: string }
+    workspaces?: typeof groups
   },
 ) {
   if (workspace !== 'guest') {
     await seedSignedIn(page, workspace === 'none' ? null : groupId)
   }
 
-  const fixtureGroups = [...groups, ...extraGroups]
+  const fixtureGroups = [...(options?.workspaces ?? groups), ...extraGroups]
   const membershipRole = options?.membershipRole ?? 'admin'
   const now = Date.now()
   const result = options?.runMapResult
@@ -132,7 +150,7 @@ export async function mockApp(
       body?.p_game === group.game ||
       body?.p_viewer_group_id === group.id ||
       query.get('group_id') === `eq.${group.id}`,
-    ) ?? fixtureGroups[0]
+    ) ?? fixtureGroups[0] ?? covensWorkspace
     const { publicGroup, character, service, strategy, gear } = records(currentGroup)
     const isRunMapGroup = result !== undefined && currentGroup.id === groupId
     const activeStrategy = isRunMapGroup
@@ -147,13 +165,16 @@ export async function mockApp(
         poe_token_expires_at: result !== undefined ? new Date(now + 86_400_000).toISOString() : null,
       },
       group_members: query.get('select')?.includes('group:groups')
-        ? workspace === 'none' ? [] : fixtureGroups.map((group) => ({
+        ? workspace === 'none' ? [] : fixtureGroups
+          .filter(group => !query.has('group_id') || query.get('group_id') === `eq.${group.id}`)
+          .map((group) => ({
             role: membershipRole,
             group: result !== undefined && group.id === groupId
               ? { ...group, name: runMapWorkspaceName, current_strategy_id: strategyId }
               : group,
           }))
         : [{ role: membershipRole, user: { ...profile, ...options?.savedMemberPobs } }],
+      my_workspaces_are_single_member: workspace === 'poe1' && fixtureGroups.length > 0,
       gear_suggestions: query.has('id') ? gear : [gear],
       services: query.has('id') ? service : [service],
       strategies: query.has('id') ? activeStrategy : [activeStrategy],

@@ -60,7 +60,7 @@ export function JoinGroupModal({ isOpen, onClose }: JoinGroupModalProps) {
             ) : (
               <form className="flex min-h-0 flex-col" onSubmit={handleSubmit(onSubmit)}>
                 <Modal.Header>
-                  <Modal.Heading>Join a Group</Modal.Heading>
+                  <Modal.Heading>Redeem invitation</Modal.Heading>
                   <p className="text-default-500 text-xs">Step 1 of 2 · Workspace</p>
                 </Modal.Header>
                 <Modal.Body className="min-h-0 gap-4 overflow-y-auto">
@@ -75,7 +75,7 @@ export function JoinGroupModal({ isOpen, onClose }: JoinGroupModalProps) {
                     <p role="alert" className="text-danger text-sm">
                       {joinGroup.error.message.includes('Invalid invite code')
                         ? 'Invalid invite code — double-check and try again.'
-                        : 'Couldn?t join the group. Try again.'}
+                        : 'Couldn’t redeem the invitation. Try again.'}
                     </p>
                   )}
                 </Modal.Body>
@@ -87,7 +87,7 @@ export function JoinGroupModal({ isOpen, onClose }: JoinGroupModalProps) {
                     {({ isPending }) => (
                       <>
                         {isPending ? <Spinner color="current" size="sm" /> : null}
-                        Join Group
+                        Redeem invitation
                       </>
                     )}
                   </Button>

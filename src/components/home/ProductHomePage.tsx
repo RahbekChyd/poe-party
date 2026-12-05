@@ -4,11 +4,10 @@ import {
   ChartNoAxesCombined,
   Github,
   Menu,
-  Search,
   ShieldCheck,
   Sparkles,
-  Swords,
   Target,
+  Users,
 } from 'lucide-react'
 import logo from '../../assets/poe-party-logo.png'
 import { getLoginHref } from '../../lib/auth-redirect'
@@ -22,31 +21,31 @@ import { EntryScene } from '../shared/EntryScene'
 
 const loop = [
   {
-    title: 'Plan',
-    description: 'Choose a strategy and keep the setup visible to the people running it.',
+    title: 'Get the party together',
+    description: 'Invite teammates to your league workspace and see the characters everyone is bringing.',
+    icon: Users,
+  },
+  {
+    title: 'Pick a strategy',
+    description: 'Keep the active strategy and setup notes where the whole party can find them.',
     icon: Target,
   },
   {
-    title: 'Play',
-    description: 'Keep characters, party context, and active work in one league-scoped workspace.',
-    icon: Swords,
-  },
-  {
-    title: 'Snapshot',
-    description: 'Capture PoE1 stash value and connect the result to the strategy you played.',
+    title: 'Review the results',
+    description: 'In PoE1, link stash snapshots to the strategy and see how your tracked group wealth changed.',
     icon: ChartNoAxesCombined,
   },
   {
-    title: 'Learn',
-    description: 'Review the outcome, analyze the build, and decide the next useful upgrade.',
+    title: 'Plan the next upgrades',
+    description: 'Share gear suggestions so teammates know which upgrades to work toward.',
     icon: Sparkles,
   },
 ] as const
 
 const productLinks = [
-  { to: '/preview/analysis' as const, label: 'Analysis' },
+  { to: '/preview' as const, label: 'Sample party' },
   { to: '/preview/strategies' as const, label: 'Strategies' },
-  { to: '/preview/search' as const, label: 'Directory' },
+  { to: '/preview/economy' as const, label: 'Group economy' },
 ] as const
 
 const sampleStrategy = previewStrategies.find((strategy) => strategy.is_active)
@@ -54,16 +53,15 @@ const sampleStrategy = previewStrategies.find((strategy) => strategy.is_active)
 function SignInLink({
   placement,
   className,
-  label = 'Connect PoE account',
+  label,
   testId,
 }: {
   placement: string
   className: string
-  label?: string
+  label: string
   testId?: string
 }) {
-  const href =
-    typeof window === 'undefined' ? '/auth/login' : getLoginHref(window.location.pathname)
+  const href = getLoginHref('/dashboard')
 
   return (
     <a
@@ -154,33 +152,36 @@ export function ProductHomePage() {
           <div className="entry-wrap entry-hero-stage">
             <div className="entry-hero-copy">
               <h1 id="home-headline" className="entry-display entry-hero-title">
-                Plan the run. <span>See what changed.</span>
+                A workspace for <span>your PoE party.</span>
               </h1>
               <p className="entry-hero-summary">
-                Plan strategies, track PoE1 stash value, and find gear upgrades in one workspace
-                for solo and group play.
+                Share a strategy, plan upgrades, and track your group’s stash value in PoE1.
               </p>
               <div className="entry-hero-actions" data-testid="home-hero-ctas">
-                <Link
-                  to="/preview/analysis"
-                  activeOptions={{ exact: true }}
+                <SignInLink
+                  placement="hero"
+                  label="Create or join a party"
                   className="button button--lg button--primary min-h-12 justify-center"
-                  data-testid="home-hero-analysis-cta"
+                  testId="home-hero-connect-cta"
+                />
+                <Link
+                  to="/preview"
+                  activeOptions={{ exact: true }}
+                  className="button button--lg button--outline min-h-12 justify-center"
+                  data-testid="home-hero-sample-cta"
                   onClick={() =>
                     trackPublicEvent('public_home_cta_click', {
-                      target: 'analysis',
+                      target: 'sample_party',
                     })
                   }
                 >
-                  Try public analysis
+                  Explore a sample party
                   <ArrowRight size={17} aria-hidden="true" />
                 </Link>
-                <SignInLink
-                  placement="hero"
-                  className="button button--lg button--outline min-h-12 justify-center"
-                  testId="home-hero-connect-cta"
-                />
               </div>
+              <Link to="/party-finder" className="entry-nav-link mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-medium">
+                Find a party <ArrowRight size={16} aria-hidden="true" />
+              </Link>
             </div>
 
             <figure className="entry-hero-art">
@@ -191,7 +192,7 @@ export function ProductHomePage() {
             </figure>
 
             <section aria-labelledby="sample-today" className="entry-sample">
-              <h2 id="sample-today">Sample workspace</h2>
+              <h2 id="sample-today">Sample party</h2>
               {sampleStrategy && (
                 <dl>
                   <div>
@@ -206,8 +207,8 @@ export function ProductHomePage() {
                   </div>
                 </dl>
               )}
-              <Link to="/preview" className="entry-sample-link inline-flex min-h-11 items-center gap-2">
-                Explore sample <ArrowRight size={16} aria-hidden="true" />
+              <Link to="/preview/economy" hash="strategy-results" className="entry-sample-link inline-flex min-h-11 items-center gap-2">
+                See sample results <ArrowRight size={16} aria-hidden="true" />
               </Link>
             </section>
           </div>
@@ -215,7 +216,7 @@ export function ProductHomePage() {
 
         <section aria-labelledby="workflow-title" className="entry-home-band">
           <div className="entry-wrap">
-            <h2 id="workflow-title" className="entry-display entry-section-title">From strategy to upgrades</h2>
+            <h2 id="workflow-title" className="entry-display entry-section-title">How a party uses PoE Party</h2>
             <div className="entry-workflow">
               {loop.map(({ title, description, icon: Icon }) => (
                 <div key={title}>
@@ -231,13 +232,13 @@ export function ProductHomePage() {
 
         <section aria-labelledby="game-support-title" className="entry-home-band entry-home-band--raised">
           <div className="entry-wrap grid gap-6 lg:grid-cols-[0.8fr_1.2fr]">
-            <h2 id="game-support-title" className="entry-display entry-section-title">Tools for each game</h2>
+            <h2 id="game-support-title" className="entry-display entry-section-title">Party tools by game</h2>
             <div className="entry-game-support">
               <div>
                 <h3 className="font-semibold">Path of Exile 1</h3>
                 <p className="text-default-500 mt-2 text-sm leading-relaxed">
-                  Character sync, strategies, market data, stash snapshots, wealth history, Atlas
-                  planning, and upgrade analysis.
+                  Coordinate characters and strategies, track group wealth with stash snapshots,
+                  and plan Atlas setups and build upgrades.
                 </p>
               </div>
               <div>
@@ -245,8 +246,8 @@ export function ProductHomePage() {
                   Path of Exile 2 <span className="text-info text-xs font-medium">Beta</span>
                 </h3>
                 <p className="text-default-500 mt-2 text-sm leading-relaxed">
-                  Character sync, market overview, public discovery, strategy basics, and shared
-                  planning.
+                  Sync your characters, share strategy notes, and exchange gear suggestions in a
+                  league workspace where beta access is available.
                 </p>
               </div>
             </div>
@@ -272,20 +273,16 @@ export function ProductHomePage() {
 
         <section className="entry-home-band entry-home-band--raised px-4 text-center">
           <div className="mx-auto max-w-2xl">
-            <h2 className="entry-display entry-section-title">Start with your build</h2>
-            <p className="text-default-500 mt-3">
-              Run a public analysis without connecting, or create a private workspace when you are
-              ready to keep the loop together.
-            </p>
+            <h2 className="entry-display entry-section-title">Ready for your next party run?</h2>
             <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
-              <Link to="/preview/analysis" activeOptions={{ exact: true }} className="button button--primary min-h-11 justify-center">
-                <Search size={17} aria-hidden="true" /> Open public analysis
-              </Link>
               <SignInLink
                 placement="final"
-                label="Create a workspace"
-                className="button button--tertiary min-h-11 justify-center"
+                label="Set up your party"
+                className="button button--primary min-h-11 justify-center"
               />
+              <Link to="/preview/analysis" activeOptions={{ exact: true }} className="button button--tertiary min-h-11 justify-center">
+                Try public analysis
+              </Link>
             </div>
           </div>
         </section>

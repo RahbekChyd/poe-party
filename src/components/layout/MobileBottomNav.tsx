@@ -1,11 +1,11 @@
 import { Dropdown } from '@heroui/react/dropdown'
 import { createLink, Link, useRouterState } from '@tanstack/react-router'
 import { Check } from 'lucide-react'
-import { useIsSoloGroup } from '../../hooks/useGroups'
-import { useGroupStore } from '../../store/group-store'
+import { useActiveGroupContext } from '../../hooks/useGroups'
 import { cn } from '../../lib/utils'
 import {
   dashboardNavigation,
+  dashboardNavigationWithHistory,
   isDashboardNavItemActive,
   isDashboardSectionActive,
 } from './dashboard-navigation'
@@ -14,15 +14,15 @@ const MenuLink = createLink(Dropdown.Item)
 
 export function MobileBottomNav() {
   const { location } = useRouterState()
-  const groupId = useGroupStore((state) => state.activeGroupId)
-  const isSolo = useIsSoloGroup(groupId)
+  const { capabilities } = useActiveGroupContext()
+  const navigation = capabilities?.supportsPartyRuns ? dashboardNavigationWithHistory : dashboardNavigation
 
   return (
     <nav
       aria-label="Primary dashboard"
       className="workspace-dock grid shrink-0 grid-cols-5 lg:hidden"
     >
-      {dashboardNavigation.map((section) => {
+      {navigation.map((section) => {
         const destination = section.items[0]
         const isActive = isDashboardSectionActive(location.pathname, section)
         const Icon = section.icon
@@ -84,13 +84,6 @@ export function MobileBottomNav() {
             to={destination.to}
             activeOptions={{ exact: true }}
             aria-current={isActive ? 'page' : undefined}
-            aria-label={
-              section.label === 'Party'
-                ? isSolo
-                  ? 'Party, characters'
-                  : 'Party, members'
-                : undefined
-            }
             className={tabClassName}
           >
             {label}

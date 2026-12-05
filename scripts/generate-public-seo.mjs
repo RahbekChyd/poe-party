@@ -64,9 +64,9 @@ function renderLlms() {
 
   return `# PoE Party
 
-> PoE Party is an independent Path of Exile web app for group economy tracking, stash snapshots, public strategies, service listings, gear planning, and upgrade analysis for PoE 1 and Path of Exile 2.
+> PoE Party is an independent workspace for Path of Exile parties to coordinate characters, plan strategies, and track shared progress.
 
-PoE Party is built for Path of Exile players who coordinate groups, track shared wealth, plan farming strategies, publish service listings, compare character progress, and organize upgrades. It is not affiliated with or endorsed by Grinding Gear Games.
+Party members can share a league roster, choose an active strategy, and plan upgrades together. PoE1 parties can track group wealth from strategy-linked stash snapshots. PoE Party is not affiliated with or endorsed by Grinding Gear Games.
 
 ${body}
 

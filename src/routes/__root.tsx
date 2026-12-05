@@ -1,6 +1,7 @@
 import { createRootRoute, Outlet, redirect } from '@tanstack/react-router'
 import { DocumentHead } from '../components/layout/DocumentHead'
 import { supabase } from '../lib/supabase'
+import { getLoginHref, resolvePostLoginTarget } from '../lib/auth-redirect'
 import {
   DEFAULT_SEO_DESCRIPTION,
   SITE_NAME,
@@ -27,11 +28,16 @@ export const Route = createRootRoute({
       location.pathname.startsWith('/auth') ||
       location.pathname.startsWith('/legal') ||
       location.pathname.startsWith('/preview') ||
+      location.pathname === '/party-finder' ||
+      location.pathname.startsWith('/party-finder/') ||
       location.pathname.startsWith('/tools') ||
       location.pathname.startsWith('/poe-strategies')
 
     if (!session && !isPublicRoute) {
-      throw redirect({ to: '/preview/analysis' })
+      if (location.pathname === '/dashboard' || location.pathname.startsWith('/dashboard/')) {
+        throw redirect({ href: getLoginHref(location.href) })
+      }
+      throw redirect({ to: '/preview' })
     }
 
     if (session && !isPublicRoute) {
@@ -40,12 +46,13 @@ export const Route = createRootRoute({
       const { error } = await supabase.auth.getUser()
       if (error) {
         await supabase.auth.signOut()
-        throw redirect({ to: '/auth/login' })
+        throw redirect({ href: getLoginHref(location.href) })
       }
     }
 
     if (session && location.pathname === '/auth/login') {
-      throw redirect({ to: '/dashboard' })
+      const { searchParams } = new URL(location.href, window.location.origin)
+      throw redirect({ href: resolvePostLoginTarget(searchParams.get('next')) })
     }
   },
   component: () => (

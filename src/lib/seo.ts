@@ -8,7 +8,7 @@ export const DISCORD_URL = 'https://discord.gg/hSMV2r83mU'
 export const GITHUB_URL = 'https://github.com/RahbekChyd/poe-party'
 
 export const DEFAULT_SEO_DESCRIPTION =
-  'PoE Party is a Path of Exile group tool for party economy tracking, stash snapshots, public strategies, service listings, gear planning, and upgrade analysis for PoE 1 and Path of Exile 2.'
+  'Create a Path of Exile party on your own or with teammates. Find a party, coordinate builds and strategies, and record private PoE1 runs.'
 
 type RouteMeta = NonNullable<AnyRouteMatch['meta']>
 type RouteLinks = NonNullable<AnyRouteMatch['links']>
@@ -90,7 +90,7 @@ export const softwareApplicationJsonLd = {
   operatingSystem: 'Web',
   description: DEFAULT_SEO_DESCRIPTION,
   keywords:
-    'Path of Exile tool, PoE group tool, PoE economy tracker, PoE stash snapshot, PoE gear planner, Path of Exile 2 tools',
+    'Path of Exile party planner, PoE party recruitment, PoE party runs, PoE group economy, PoE party roster, PoE farming strategies, PoE stash snapshots',
   offers: {
     '@type': 'Offer',
     price: '0',

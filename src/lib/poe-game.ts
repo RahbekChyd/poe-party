@@ -6,6 +6,7 @@ export interface PoeGameCapabilities {
   supportsAccountLeagues: boolean
   supportsStashSnapshots: boolean
   supportsGroupEconomy: boolean
+  supportsPartyRuns: boolean
   supportsAtlasTree: boolean
   supportsMapInvestmentPlanning: boolean
   supportsOptimizer: boolean
@@ -19,6 +20,7 @@ const POE_GAME_CAPABILITIES: Record<PoeGame, PoeGameCapabilities> = {
     supportsAccountLeagues: true,
     supportsStashSnapshots: true,
     supportsGroupEconomy: true,
+    supportsPartyRuns: true,
     supportsAtlasTree: true,
     supportsMapInvestmentPlanning: true,
     supportsOptimizer: true,
@@ -30,6 +32,7 @@ const POE_GAME_CAPABILITIES: Record<PoeGame, PoeGameCapabilities> = {
     supportsAccountLeagues: false,
     supportsStashSnapshots: false,
     supportsGroupEconomy: false,
+    supportsPartyRuns: false,
     supportsAtlasTree: false,
     supportsMapInvestmentPlanning: false,
     supportsOptimizer: false,

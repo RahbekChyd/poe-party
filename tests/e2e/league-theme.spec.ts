@@ -110,7 +110,7 @@ test('the featured scene follows entry routes and clears on a trust page', async
   await expect(root).toHaveAttribute('data-league-theme', 'covens')
   await expect(root).toHaveAttribute('data-theme', 'dark')
   await expect.poll(() => artworkRequests).toBeGreaterThan(0)
-  await expect(page.getByTestId('home-hero-analysis-cta')).toBeInViewport()
+  await expect(page.getByTestId('home-hero-sample-cta')).toBeInViewport()
   await page.getByTestId('home-hero-connect-cta').click()
   await expect(root).toHaveAttribute('data-league-theme', 'covens')
   await expect(page.getByRole('button', { name: 'Connect with PoE Account' })).toBeInViewport()

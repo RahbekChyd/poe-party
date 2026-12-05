@@ -1,17 +1,12 @@
 import { corsHeaders, handleCors } from '../_shared/cors.ts'
+import { finderLeagueDirectory } from '../_shared/party-finder-leagues.ts'
+import { type PoeLeague } from '../_shared/poe-api-client.ts'
 import { getPoeRealm, normalizePoeGame } from '../_shared/poe-game.ts'
 import { getPoeServiceAccessToken } from '../_shared/poe-service-token.ts'
 
 const POE_API_BASE = 'https://api.pathofexile.com'
 const POE_WEBSITE_BASE = 'https://www.pathofexile.com'
 const POE_SERVICE_SCOPE = 'service:leagues'
-
-interface PoeLeague {
-  id: string
-  realm: string
-  startAt?: string
-  endAt?: string | null
-}
 
 function toErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message
@@ -80,29 +75,55 @@ async function fetchLegacyPoe1Leagues(): Promise<PoeLeague[]> {
   return normalizeLeagueResponse(await response.json())
 }
 
+async function getPublicLeagues(game: 'poe1' | 'poe2') {
+  try {
+    return { leagues: await fetchOfficialLeagues(game), source: 'official' }
+  } catch (error) {
+    if (game !== 'poe1') throw error
+    return { leagues: await fetchLegacyPoe1Leagues(), source: 'legacy-poe1-fallback' }
+  }
+}
+
 Deno.serve(async (req) => {
   const corsResponse = handleCors(req)
   if (corsResponse) return corsResponse
 
-  try {
-    const body = (await req.json().catch(() => ({}))) as { game?: unknown }
-    const game = normalizePoeGame(body.game)
+  const body = await req.json().catch(() => null) as {
+    game?: unknown
+    purpose?: unknown
+    include_account?: unknown
+    suggest_character?: unknown
+  } | null
+  const game = normalizePoeGame(body?.game)
 
-    try {
-      const leagues = await fetchOfficialLeagues(game)
-      return new Response(JSON.stringify({ leagues, source: 'official' }), {
+  if (body?.purpose === 'party-finder') {
+    if (game !== 'poe1' || req.method !== 'POST') {
+      return new Response(JSON.stringify({ error: 'Finder uses a PoE1 league' }), {
+        status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
-    } catch (error) {
-      if (game === 'poe1') {
-        const leagues = await fetchLegacyPoe1Leagues()
-        return new Response(JSON.stringify({ leagues, source: 'legacy-poe1-fallback' }), {
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        })
-      }
-
-      throw error
     }
+
+    try {
+      return await finderLeagueDirectory(
+        req,
+        body.include_account === true,
+        body.suggest_character === true,
+        async () => (await getPublicLeagues('poe1')).leagues,
+      )
+    } catch {
+      console.error('Finder league directory failed')
+      return new Response(JSON.stringify({ error: 'Could not load Finder leagues' }), {
+        status: 503,
+        headers: { ...corsHeaders, 'Cache-Control': 'private, no-store', 'Content-Type': 'application/json' },
+      })
+    }
+  }
+
+  try {
+    return new Response(JSON.stringify(await getPublicLeagues(game)), {
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    })
   } catch (error) {
     console.error('Public leagues error:', error)
     return new Response(

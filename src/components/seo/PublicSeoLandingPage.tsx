@@ -30,7 +30,7 @@ const toolContent: Record<string, ToolPageContent> = {
     eyebrow: 'PoE wealth tracker',
     headline: 'Track stash value, wealth movement, and party progress in one workspace.',
     intro:
-      'PoE Party turns selected stash snapshots into a readable economy view for solo players and groups. Use it to understand what changed, who synced recently, and which strategies are moving the account forward.',
+      'PoE Party gives your PoE1 group a shared view of selected stash snapshots. See what changed, who synced recently, and how wealth moved while you ran a strategy.',
     primaryTo: '/preview/economy',
     primaryLabel: 'Preview Economy',
     points: [
@@ -54,15 +54,15 @@ const toolContent: Record<string, ToolPageContent> = {
   },
   'poe-group-economy-tracker': {
     eyebrow: 'PoE group economy tracker',
-    headline: 'Give your party a shared economy board instead of scattered notes.',
+    headline: 'Give your party a shared view of its stash value.',
     intro:
-      'PoE Party is built around shared workspaces, member coordination, public discovery, and strategy-linked economy tracking for groups that want more context than one stash total.',
+      'See what each teammate has captured, when they last synced, and how your tracked PoE1 stash value changed while running a strategy.',
     primaryTo: '/preview',
     primaryLabel: 'Preview Workspace',
     points: [
-      'Create solo or group workspaces with game and league context.',
-      'Track member snapshots, public characters, and shared strategy progress.',
-      'Use public strategy and service surfaces to turn group activity into discovery.',
+      'Invite teammates to the same league workspace.',
+      'Review member snapshots and group wealth history.',
+      'Link stash snapshots to your active farming strategy.',
     ],
   },
   'poe-farming-strategy-tracker': {

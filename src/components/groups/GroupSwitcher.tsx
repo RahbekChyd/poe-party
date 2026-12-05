@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Button } from '@heroui/react/button'
 import { Description } from '@heroui/react/description'
 import { Dropdown } from '@heroui/react/dropdown'
@@ -7,7 +7,9 @@ import { Label } from '@heroui/react/label'
 import { Modal } from '@heroui/react/modal'
 import { Separator } from '@heroui/react/separator'
 import { Spinner } from '@heroui/react/spinner'
-import { Copy, LogIn, LogOut, Plus, Trash2 } from 'lucide-react'
+import { Copy, LogIn, LogOut, Plus, Search, Trash2 } from 'lucide-react'
+import { createLink } from '@tanstack/react-router'
+import { useCopyGroupInvite } from '../../hooks/useCopyGroupInvite'
 import { useDeleteGroup, useLeaveGroup, useMyGroups } from '../../hooks/useGroups'
 import { useGroupStore } from '../../store/group-store'
 import { getPoeGameShortLabel } from '../../lib/poe-game'
@@ -17,6 +19,8 @@ import { JoinGroupModal } from './JoinGroupModal'
 
 type GroupActionIntent = 'leave' | 'delete'
 type GroupAction = { intent: GroupActionIntent; id: string; name: string }
+
+const MenuLink = createLink(Dropdown.Item)
 
 export function GroupSwitcher() {
   const { data: memberships, isLoading } = useMyGroups()
@@ -28,7 +32,7 @@ export function GroupSwitcher() {
   const [createOpen, setCreateOpen] = useState(false)
   const [joinOpen, setJoinOpen] = useState(false)
   const [pendingAction, setPendingAction] = useState<GroupAction | null>(null)
-  const [inviteFeedback, setInviteFeedback] = useState('')
+  const { copyInvite, inviteFeedback } = useCopyGroupInvite()
 
   const activeMembership = memberships?.find((membership) => membership.group.id === activeGroupId)
   const activeGroup = activeMembership?.group
@@ -36,21 +40,6 @@ export function GroupSwitcher() {
   const isMutating = leaveGroup.isPending || deleteGroup.isPending
   const mutation = pendingAction?.intent === 'delete' ? deleteGroup : leaveGroup
   const destructiveActionLabel = pendingAction?.intent === 'delete' ? 'Delete group' : 'Leave group'
-
-  useEffect(() => {
-    if (!inviteFeedback) return
-    const timeout = window.setTimeout(() => setInviteFeedback(''), 5000)
-    return () => window.clearTimeout(timeout)
-  }, [inviteFeedback])
-
-  async function copyInvite(code: string) {
-    try {
-      await navigator.clipboard.writeText(code)
-      setInviteFeedback('Invite code copied')
-    } catch {
-      setInviteFeedback('Couldn’t copy the invite code')
-    }
-  }
 
   return (
     <>
@@ -99,14 +88,15 @@ export function GroupSwitcher() {
                 } else if (key === '__delete__') {
                   deleteGroup.reset()
                   if (activeGroup) setPendingAction({ intent: 'delete', id: activeGroup.id, name: activeGroup.name })
-                } else if (key !== '__empty__' && key !== activeGroupId) {
-                  setActiveGroupId(key as string)
+                } else if (typeof key === 'string' && key !== activeGroupId
+                  && memberships?.some(({ group }) => group.id === key)) {
+                  setActiveGroupId(key)
                 }
               }}
             >
               {memberships && memberships.length > 0 ? (
                 <Dropdown.Section>
-                  <Header>Your Groups</Header>
+                  <Header>Your parties</Header>
                   {memberships.map(({ group, role }) => (
                     <Dropdown.Item key={group.id} id={group.id} textValue={group.name}>
                       <Dropdown.ItemIndicator />
@@ -132,7 +122,7 @@ export function GroupSwitcher() {
               )}
               <Separator />
               <Dropdown.Section>
-                {activeGroup && !activeGroup.is_solo ? (
+                {activeGroup?.invite_code ? (
                   <Dropdown.Item id="__invite__" textValue="Copy Invite Code">
                     <Copy size={14} className="text-muted shrink-0" />
                     <Label>Copy Invite Code</Label>
@@ -150,14 +140,18 @@ export function GroupSwitcher() {
                     <Label>Delete Group</Label>
                   </Dropdown.Item>
                 ) : null}
-                <Dropdown.Item id="__create__" textValue="Create Group">
+                <Dropdown.Item id="__create__" textValue="Create a party">
                   <Plus size={14} className="text-muted shrink-0" />
-                  <Label>Create Group</Label>
+                  <Label>Create a party</Label>
                 </Dropdown.Item>
-                <Dropdown.Item id="__join__" textValue="Join Group">
+                <Dropdown.Item id="__join__" textValue="Redeem invitation">
                   <LogIn size={14} className="text-muted shrink-0" />
-                  <Label>Join Group</Label>
+                  <Label>Redeem invitation</Label>
                 </Dropdown.Item>
+                <MenuLink id="__finder__" to="/party-finder" textValue="Find a party">
+                  <Search size={14} className="text-muted shrink-0" aria-hidden="true" />
+                  <Label>Find a party</Label>
+                </MenuLink>
               </Dropdown.Section>
             </Dropdown.Menu>
           </Dropdown.Popover>

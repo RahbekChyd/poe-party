@@ -53,7 +53,14 @@ export const test = base.extend<{ localNetwork: void }>({
           return route.fulfill({ json: [] })
         }
         if (url.pathname === '/functions/v1/poe-public-leagues') {
-          const game = request.postDataJSON()?.game
+          const body = request.postDataJSON()
+          if (body?.purpose === 'party-finder') {
+            return route.fulfill({ json: {
+              leagues: [{ id: 'Covens', is_private: false }, { id: 'Standard', is_private: false }],
+              suggested_league: null,
+            } })
+          }
+          const game = body?.game
           const league = game === 'poe2' ? 'Fixture League 2' : 'Covens'
           return route.fulfill({ json: { leagues: [{ id: league }, { id: 'Standard' }] } })
         }
