@@ -40,6 +40,7 @@ export function JoinGroupModal({ isOpen, onClose }: JoinGroupModalProps) {
   }
 
   const onSubmit = (values: FormValues) => {
+    if (joinGroup.isPending) return
     joinGroup.mutate(values.inviteCode, { onSuccess: setJoinedGroupId })
   }
 
@@ -56,12 +57,12 @@ export function JoinGroupModal({ isOpen, onClose }: JoinGroupModalProps) {
         <Modal.Container>
           <Modal.Dialog className="max-h-[calc(100dvh-2rem)] overflow-hidden">
             {joinedGroupId ? (
-              <CharacterPickerStep groupId={joinedGroupId} onDone={handleClose} />
+              <CharacterPickerStep groupId={joinedGroupId} completion="joined" onDone={handleClose} />
             ) : (
               <form className="flex min-h-0 flex-col" onSubmit={handleSubmit(onSubmit)}>
                 <Modal.Header>
                   <Modal.Heading>Redeem invitation</Modal.Heading>
-                  <p className="text-default-500 text-xs">Step 1 of 2 · Workspace</p>
+                  <p className="text-default-500 text-sm">Enter the code your party shared with you.</p>
                 </Modal.Header>
                 <Modal.Body className="min-h-0 gap-4 overflow-y-auto">
                   <FieldInput
@@ -83,13 +84,10 @@ export function JoinGroupModal({ isOpen, onClose }: JoinGroupModalProps) {
                   <Button variant="tertiary" onPress={handleClose} isDisabled={joinGroup.isPending}>
                     Cancel
                   </Button>
-                  <Button type="submit" isPending={joinGroup.isPending}>
-                    {({ isPending }) => (
-                      <>
-                        {isPending ? <Spinner color="current" size="sm" /> : null}
-                        Redeem invitation
-                      </>
-                    )}
+                  <p role="status" className="sr-only">{joinGroup.isPending ? 'Redeeming invitation…' : ''}</p>
+                  <Button type="submit" isDisabled={joinGroup.isPending}>
+                    {joinGroup.isPending && <Spinner color="current" size="sm" aria-hidden="true" />}
+                    Redeem invitation
                   </Button>
                 </Modal.Footer>
               </form>

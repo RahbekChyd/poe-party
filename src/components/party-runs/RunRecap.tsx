@@ -1,109 +1,131 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
+import { ArrowUpRight, Clock3, MapPin, RotateCcw } from 'lucide-react'
 import { getPartyRunInsights } from '../../lib/party-run-comparison'
 import type { PartyRunLogWindow } from '../../lib/party-run-log'
+import { RunTime, RunTimelineAxis, RunTimelineTrack } from './RunTimeline'
+import { formatRunDuration } from './run-display'
 import type { PartyRunReview } from './usePartyRuns'
 
-const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit' })
-const minutes = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
-const pageSize = 12
-
-function duration(milliseconds: number) {
-  return milliseconds > 0 && milliseconds < 60_000
-    ? `${Math.max(1, Math.round(milliseconds / 1_000))} sec`
-    : `${minutes.format(milliseconds / 60_000)} min`
-}
+const pageSize = 6
 
 function areaName(area: string) {
   return area.replace(/^MapWorlds/, '').replace(/_/g, ' ').replace(/([a-z0-9])([A-Z])/g, '$1 $2').trim() || area
 }
 
-export function RunRecap({ summary, window }: {
+export function RunRecap({ summary, window, preview = false }: {
   summary: PartyRunReview
   window?: PartyRunLogWindow
+  preview?: boolean
 }) {
-  const [visibleMaps, setVisibleMaps] = useState(pageSize)
+  const [visibleMaps, setVisibleMaps] = useState(preview ? 4 : pageSize)
+  const [selectedMap, setSelectedMap] = useState<number>()
+  const inspectorId = useId()
   if (summary.source === 'manual') {
-    return <p className="text-sm tabular-nums">{summary.reported_map_count} maps · {summary.reported_minutes} minutes in maps · Manual recap</p>
+    return (
+      <div className="runs-manual">
+        <Clock3 size={22} aria-hidden="true" />
+        <p><strong>{summary.reported_map_count} maps · {summary.reported_minutes} minutes in maps</strong> · Manual recap</p>
+        <p>The recorder entered these totals.</p>
+      </div>
+    )
   }
 
-  const insights = getPartyRunInsights(summary, window)
-  const count = insights.maps.length
+  const activity = getPartyRunInsights(summary, window)
+  const count = activity.maps.length
   if (!count) return null
-  const shortSummary = `${count} ${count === 1 ? 'map' : 'maps'} · ${duration(insights.inMaps)} in maps`
-  const stats = [
-    { label: 'Maps detected', value: count },
-    { label: 'Time in maps', value: duration(insights.inMaps) },
-    { label: 'Outside tracked visits', value: duration(insights.betweenVisits) },
-    { label: 'Median per map', value: duration(insights.median) },
-  ]
+
+  const indices = new Map(summary.maps.map((map, index) => [map.visits, index]))
+  const longestMap = Math.max(...activity.maps.map(map => map.milliseconds))
+  const selection = selectedMap === undefined ? undefined : activity.maps.find(map => indices.get(map.visits) === selectedMap)
+  const share = activity.elapsed ? Math.min(100, activity.inMaps / activity.elapsed * 100) : 0
 
   return (
-    <div className="min-w-0 space-y-5">
-      <p className="sr-only">{shortSummary}</p>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-y border-divider py-3 sm:grid-cols-4">
-        {stats.map(({ label, value }) => (
-          <div className="min-w-0" key={label}>
-            <dt className="text-sm text-default-600">{label}</dt>
-            <dd className="text-xl font-semibold tabular-nums">{value}</dd>
+    <div className="runs-recap">
+      <figure className="runs-activity" aria-label="Map activity">
+        <figcaption className="runs-activity-heading">
+          <div>
+            <p className="runs-activity-title">Map activity</p>
+            <p className="runs-activity-stat"><strong>{count}</strong> {count === 1 ? 'map' : 'maps'} <span>in {formatRunDuration(activity.elapsed)}</span></p>
           </div>
-        ))}
-      </dl>
-      {insights.elapsed > 0 && (
-        <figure className="space-y-2">
-          <figcaption className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <span className="font-medium">Map activity</span>
-            <span className="text-sm text-default-600 tabular-nums">{duration(insights.elapsed)} elapsed</span>
-          </figcaption>
-          <div aria-hidden className="relative h-3 overflow-hidden rounded-sm border border-divider bg-default-100">
-            {insights.visits.map(({ start, end }, index) => (
-              <span key={index} className="absolute inset-y-0 min-w-px bg-accent"
-                style={{ left: `${(start - insights.startedAt) * 100 / insights.elapsed}%`, width: `${(end - start) * 100 / insights.elapsed}%` }} />
-            ))}
+          <div className="runs-pace">
+            <Clock3 size={17} aria-hidden="true" />
+            <span><strong>{formatRunDuration(activity.median)}</strong> median per map</span>
           </div>
-          <div className="flex flex-wrap justify-between gap-x-3 text-xs text-default-600 tabular-nums">
-            <time dateTime={new Date(insights.startedAt).toISOString()}>{clock.format(insights.startedAt)}</time>
-            <time dateTime={new Date(insights.finishedAt).toISOString()}>{clock.format(insights.finishedAt)}</time>
+        </figcaption>
+        {activity.elapsed > 0 && (
+          <div className="runs-chart">
+            <RunTimelineTrack start={activity.startedAt} end={activity.finishedAt} visits={activity.visits} activeMap={selectedMap} profile />
+            <RunTimelineAxis start={activity.startedAt} end={activity.finishedAt} />
           </div>
-          <p className="text-xs text-default-600">Filled segments run from map entry to the next recorded area.</p>
-        </figure>
-      )}
-      <section className="space-y-2" aria-label="Map breakdown">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <h3 className="font-medium">Map breakdown</h3>
-          {insights.returns > 0 && (
-            <span className="text-sm text-default-600 tabular-nums">{insights.returns} {insights.returns === 1 ? 'return visit' : 'return visits'}</span>
+        )}
+        <div className="runs-allocation">
+          <div className="runs-allocation-bar" aria-hidden="true"><span style={{ width: `${share}%` }} /></div>
+          <dl>
+            <div className="runs-observed"><dt>Time in maps</dt><dd>{formatRunDuration(activity.inMaps)}</dd></div>
+            <div><dt>Outside tracked visits</dt><dd>{formatRunDuration(activity.betweenVisits)}</dd></div>
+          </dl>
+        </div>
+      </figure>
+
+      <section className="runs-breakdown" aria-label="Map breakdown">
+        <div className="runs-breakdown-heading">
+          <h4>Map breakdown</h4>
+          {activity.returns > 0 && (
+            <span><RotateCcw size={14} aria-hidden="true" /> {activity.returns} {activity.returns === 1 ? 'return visit' : 'return visits'}</span>
           )}
         </div>
-        <ul className="divide-y divide-divider border-y border-divider">
-          {insights.maps.slice(0, visibleMaps).map(map => (
-            <li key={`${map.area}:${map.start}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2.5 text-sm">
-              <div className="min-w-0">
-                <p className="font-medium wrap-anywhere">{areaName(map.area)}</p>
-                <p className="flex flex-wrap gap-x-2 text-xs text-default-600 tabular-nums">
-                  <time dateTime={new Date(map.start).toISOString()}>{clock.format(map.start)}</time>
-                  {map.area_level !== undefined && <span>Area level {map.area_level}</span>}
-                </p>
-                {map.visits.length > 1 && (
-                  <details className="mt-1 text-xs text-default-600">
-                    <summary className="w-fit cursor-pointer text-brand-readable">{map.visits.length} visits</summary>
-                    <ul className="mt-1 space-y-0.5 tabular-nums">
-                      {[...map.visits].sort((a, b) => a.started_at.localeCompare(b.started_at)).map(visit => (
-                        <li key={visit.started_at}>
-                          <time dateTime={visit.started_at}>{clock.format(Date.parse(visit.started_at))}</time>
-                          {'–'}
-                          <time dateTime={visit.ended_at}>{clock.format(Date.parse(visit.ended_at))}</time>
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
-                )}
+        <div className="runs-inspection">
+          <div className="min-w-0">
+            <ul className="runs-map-list">
+              {activity.maps.slice(0, visibleMaps).map(map => {
+                const index = indices.get(map.visits)!
+                return (
+                  <li key={index}>
+                    <button type="button" className="runs-map-row" aria-pressed={selectedMap === index} aria-controls={inspectorId}
+                      onClick={() => setSelectedMap(index)}>
+                      <MapPin className="runs-map-icon" size={17} aria-hidden="true" />
+                      <span className="min-w-0">
+                        <strong className="block wrap-anywhere">{areaName(map.area)}</strong>
+                        <span className="runs-map-meta">
+                          <RunTime value={map.start} />
+                          {map.area_level !== undefined && <span>Area level {map.area_level}</span>}
+                          {map.visits.length > 1 && <span>{map.visits.length} visits</span>}
+                        </span>
+                      </span>
+                      <span className="runs-map-duration">
+                        {formatRunDuration(map.milliseconds)}
+                        <span aria-hidden="true"><i style={{ width: `${longestMap ? map.milliseconds / longestMap * 100 : 0}%` }} /></span>
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+            {visibleMaps < count && <button type="button" className="button button--ghost min-h-11"
+              onClick={() => setVisibleMaps(current => current + pageSize)}>Show more maps</button>}
+          </div>
+          <div className="runs-inspector" id={inspectorId} role="region" aria-label="Map visits">
+            {selection ? (
+              <div key={selectedMap} className="runs-inspector-content">
+                <h5>{areaName(selection.area)} visits</h5>
+                <ol>
+                  {[...selection.visits].sort((a, b) => a.started_at.localeCompare(b.started_at)).map((visit, index) => {
+                    const start = Date.parse(visit.started_at)
+                    const end = Date.parse(visit.ended_at)
+                    return (
+                      <li key={visit.started_at}>
+                        <span>{index === 0 ? 'Entry' : `Return ${index}`}</span>
+                        <span><RunTime value={start} /> – <RunTime value={end} /></span>
+                        <strong>{formatRunDuration(end - start)}</strong>
+                      </li>
+                    )
+                  })}
+                </ol>
               </div>
-              <span className="tabular-nums">{duration(map.milliseconds)}</span>
-            </li>
-          ))}
-        </ul>
-        {visibleMaps < count && <button type="button" className="button button--ghost min-h-11"
-          onClick={() => setVisibleMaps(current => current + pageSize)}>Show more maps</button>}
+            ) : <p className="runs-inspector-hint"><ArrowUpRight size={17} aria-hidden="true" /> Select a map to inspect its visits.</p>}
+            <span className="sr-only" aria-live="polite">{selection ? `${areaName(selection.area)}: ${selection.visits.length} visits shown.` : ''}</span>
+          </div>
+        </div>
       </section>
     </div>
   )

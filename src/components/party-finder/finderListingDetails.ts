@@ -67,7 +67,7 @@ export const finderLanguages = [
   { id: 'other', label: 'Other language' },
 ]
 
-const listingRoles = [...finderRoles, ...retiredFinderRoles]
+export const listingRoles = [...finderRoles, ...retiredFinderRoles]
 
 const legacyRegionNames = new Map(Object.entries({
   na: 'north_america',

@@ -1,16 +1,20 @@
-import { useRef, useState } from 'react'
-import { Link } from '@tanstack/react-router'
-import { ChevronDown, ChevronRight, Clock3, History } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useNavigate } from '@tanstack/react-router'
+import { ArrowLeft, ArrowUpRight, Clock3, FileUp, Map as MapIcon, Route } from 'lucide-react'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
 import { useActiveGroupContext, useGroupMembers, type GroupMember } from '../../hooks/useGroups'
 import type { PartyRunLogReview } from '../../lib/party-run-log'
+import { cn } from '../../lib/utils'
 import { DashboardNotice, DashboardPage, DashboardPageHeader } from '../ui/dashboard'
 import { RunComparison } from './RunComparison'
 import { RunLogReview } from './RunLogReview'
 import { RunRecap } from './RunRecap'
 import { usePartyRunAction, usePartyRuns, type PartyRunSession } from './usePartyRuns'
+import './party-runs.css'
 
 const runListDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+const runClock = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' })
+const viewLinkClass = 'runs-view-link'
 
 function runTitle(run: PartyRunSession) {
   return run.strategy_context?.name ?? (run.review_summary?.source === 'manual' ? 'Manual mapping recap' : 'Party mapping')
@@ -84,247 +88,368 @@ function StartPartyRun({
   )
 }
 
-function RunHistory({ history, selected, members, userId, onSelect }: {
+type RunSelection = { run?: string; view?: 'compare' }
+
+function RunPeriod({ run }: { run: PartyRunSession }) {
+  const started = new Date(run.started_at)
+  const finished = run.finished_at ? new Date(run.finished_at) : undefined
+  const endsSameDay = finished?.toDateString() === started.toDateString()
+  return (
+    <span className="tabular-nums">
+      <time dateTime={run.started_at}>{runListDate.format(started)}</time>
+      {finished && <> – <time dateTime={run.finished_at ?? undefined}>{(endsSameDay ? runClock : runListDate).format(finished)}</time></>}
+    </span>
+  )
+}
+
+function RunHistory({ history, selectedId, compare, savedId, members, userId }: {
   history: PartyRunSession[]
-  selected: PartyRunSession | undefined
-  members: GroupMember[] | undefined
-  userId: string | undefined
-  onSelect: (id: string) => void
+  selectedId?: string
+  compare: boolean
+  savedId?: string
+  members?: GroupMember[]
+  userId?: string
 }) {
-  const [comparisonId, setComparisonId] = useState<string>()
+  const selected = selectedId ? history.find(run => run.id === selectedId) : history[0]
   const favoriteSetup = mostPlayedSetup(history)
-  const comparing = selected?.id === comparisonId
-  const canCompare = selected?.review_summary?.source === 'client_log' && userId
+  const showCompare = compare && !!selectedId && !!userId && selected?.review_summary?.source === 'client_log'
+  const heading = useRef<HTMLHeadingElement>(null)
+  const listHeading = useRef<HTMLHeadingElement>(null)
+  const historyList = useRef<HTMLUListElement>(null)
+  const previousSelection = useRef<string>(undefined)
+  const historyPosition = useRef<{ id: string; top: number }>(undefined)
+  const hasSelection = !!selectedId && !!selected
+  const displayedResult = hasSelection ? selectedId : undefined
+
+  useEffect(() => {
+    if (displayedResult) {
+      heading.current?.focus()
+    } else if (previousSelection.current) {
+      const row = Array.from(historyList.current?.querySelectorAll<HTMLAnchorElement>('[data-run-id]') ?? [])
+        .find(link => link.dataset.runId === previousSelection.current)
+      const returnTarget = row ?? listHeading.current
+      const scroller = historyList.current?.closest<HTMLElement>('.workspace-reading')
+      if (scroller && historyPosition.current?.id === previousSelection.current) {
+        scroller.scrollTop = historyPosition.current.top
+        returnTarget?.focus({ preventScroll: true })
+      } else {
+        returnTarget?.focus()
+      }
+      historyPosition.current = undefined
+    }
+    previousSelection.current = displayedResult
+  }, [displayedResult])
 
   return (
     <section className="min-w-0 space-y-3" aria-labelledby="run-history-heading">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="run-history-heading" className="text-xl font-semibold">Run history</h2>
+      <div className={cn('flex flex-wrap items-baseline justify-between gap-2', hasSelection && 'sr-only lg:not-sr-only lg:flex')}>
+        <h2 id="run-history-heading" ref={listHeading} tabIndex={-1} className="text-xl font-semibold">Run history</h2>
         {favoriteSetup && <p className="min-w-0 text-sm text-default-600 wrap-anywhere">
           Most-played setup · {favoriteSetup.name} · {favoriteSetup.maps} {favoriteSetup.maps === 1 ? 'map' : 'maps'}
         </p>}
       </div>
-      {!selected ? (
-        <div className="flex items-center gap-3 rounded-xl border border-divider bg-content1 p-4 text-sm text-default-600 sm:p-5">
-          <History size={18} className="shrink-0" aria-hidden="true" />
-          <p>Saved recaps will appear here.</p>
+      {selectedId && !selected && (
+        <DashboardNotice title="Recap unavailable">
+          This run isn’t in your current workspace’s history.{' '}
+          <Link to="/dashboard/runs" search={{}} className="text-brand-readable underline">Go to run history</Link>
+        </DashboardNotice>
+      )}
+      {!history.length ? (
+        <div className="runs-empty">
+          <div className="runs-empty-art" aria-hidden="true"><Route size={58} strokeWidth={1} /></div>
+          <div>
+            <p className="runs-empty-title">No saved runs yet</p>
+            <p className="mt-2 max-w-xs text-sm text-default-600">Saved recaps will appear here with their map visits and run times.</p>
+          </div>
         </div>
       ) : (
-        <div className="grid min-w-0 overflow-hidden rounded-xl border border-divider bg-content1 lg:grid-cols-[minmax(12rem,16rem)_minmax(0,1fr)]">
-          <div className="min-w-0 border-b border-divider bg-surface lg:border-b-0 lg:border-r">
-            <ul className="max-h-44 divide-y divide-divider overflow-y-auto lg:max-h-[38rem]" aria-label="Saved runs">
-              {history.map((session) => (
-                <li key={session.id}>
-                  <button
-                    type="button"
-                    className="group flex min-h-14 w-full min-w-0 items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-content1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary aria-pressed:bg-selected"
-                    aria-pressed={session.id === selected.id}
-                    aria-controls="selected-party-run"
-                    onClick={() => onSelect(session.id)}
-                  >
-                    <span className="min-w-0 space-y-0.5">
-                      <span className="block text-sm font-medium wrap-anywhere group-aria-pressed:text-highlight">{runTitle(session)}</span>
-                      <time className="block text-xs tabular-nums text-default-600" dateTime={session.started_at}>
-                        {runListDate.format(new Date(session.started_at))}
-                      </time>
+        <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(12rem,14.5rem)_minmax(0,1fr)] xl:gap-7">
+          <ul ref={historyList}
+            className={cn('runs-history-list lg:max-h-[38rem] lg:overflow-auto',
+              hasSelection && 'hidden lg:block')}
+            aria-label="Saved runs">
+            {history.map(run => {
+              const summary = run.review_summary
+              const count = summary?.source === 'client_log' ? summary.maps.length : summary?.reported_map_count
+              return (
+                <li key={run.id}>
+                  <Link to="/dashboard/runs" search={{ run: run.id }} data-run-id={run.id}
+                    activeOptions={{ exact: true }} aria-current={hasSelection && run.id === selected?.id ? 'true' : undefined}
+                    onClick={(event) => {
+                      const scroller = event.currentTarget.closest<HTMLElement>('.workspace-reading')
+                      if (scroller && !hasSelection) historyPosition.current = { id: run.id, top: scroller.scrollTop }
+                    }}
+                    className={cn('runs-history-link',
+                      hasSelection && run.id === selected?.id && 'bg-selected',
+                      !hasSelection && run.id === selected?.id && 'lg:bg-selected')}>
+                    <span className="runs-history-icon" aria-hidden="true">
+                      {summary?.source === 'manual' ? <Clock3 size={16} /> : <MapIcon size={16} />}
                     </span>
-                    <ChevronRight className="hidden shrink-0 text-brand-readable group-aria-pressed:block" size={16} aria-hidden="true" />
-                  </button>
+                    <span className="min-w-0 space-y-1">
+                      <span className={cn('block text-sm font-semibold wrap-anywhere', hasSelection && run.id === selected?.id && 'text-highlight')}>
+                        {runTitle(run)}
+                      </span>
+                      <span className="block text-xs text-default-600"><RunPeriod run={run} /></span>
+                      <span className="block text-xs text-default-600">
+                        {summary?.source === 'manual' ? 'Manual recap' : summary ? 'Client log' : 'Run recap'}
+                        {count === undefined ? '' : ` · ${count} ${count === 1 ? 'map' : 'maps'}`}
+                      </span>
+                    </span>
+                    <ArrowUpRight className="runs-history-arrow" size={15} aria-hidden="true" />
+                  </Link>
                 </li>
-              ))}
-            </ul>
-          </div>
-          <article id="selected-party-run" className="min-w-0 space-y-4 p-4 sm:p-5" aria-label="Selected run recap">
-            <header className="flex min-w-0 flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0 space-y-1">
-                <h3 className="text-lg font-semibold wrap-anywhere">{runTitle(selected)}</h3>
-                <p className="text-sm tabular-nums text-default-600">
-                  <time dateTime={selected.started_at}>{runListDate.format(new Date(selected.started_at))}</time>
-                  {selected.review_summary?.source === 'manual' &&
-                    ` · ${selected.participant_ids.length} ${selected.participant_ids.length === 1 ? 'player' : 'players'}`}
+              )
+            })}
+          </ul>
+          {selected && (
+            <article id="selected-party-run" aria-label="Selected run recap"
+              className={cn('runs-report', !hasSelection && 'hidden lg:block')}>
+              <Link to="/dashboard/runs" search={{}} activeOptions={{ exact: true }}
+                className="button button--ghost -ml-2 min-h-11 lg:hidden">
+                <ArrowLeft size={16} aria-hidden="true" /> Run history
+              </Link>
+              <header className="runs-report-heading">
+                <h3 ref={heading} tabIndex={-1} className="wrap-anywhere">{runTitle(selected)}</h3>
+                <p className="mt-1 text-sm text-default-600">
+                  <RunPeriod run={selected} />
+                  {' · '}{selected.participant_ids.length} {selected.participant_ids.length === 1 ? 'player' : 'players'}
                 </p>
-              </div>
-              {canCompare && (
-                <button
-                  type="button"
-                  className="button button--secondary min-h-11 gap-2"
-                  aria-expanded={comparing}
-                  aria-controls={comparing ? 'selected-run-comparison' : undefined}
-                  onClick={() => setComparisonId(comparing ? undefined : selected.id)}
-                >
-                  Compare teammate logs
-                  <ChevronDown size={16} aria-hidden="true" className={comparing ? 'rotate-180' : undefined} />
-                </button>
+                {savedId === selected.id && hasSelection && <p role="status" className="mt-2 text-sm text-success">Run recap saved.</p>}
+              </header>
+              {selected.review_summary?.source === 'client_log' && userId && (
+                <nav aria-label="Run views" className="runs-view-switch">
+                  <Link to="/dashboard/runs" search={{ run: selected.id }} activeOptions={{ exact: true }}
+                    aria-current={!showCompare ? 'page' : undefined} className={viewLinkClass}>Recap</Link>
+                  <Link to="/dashboard/runs" search={{ run: selected.id, view: 'compare' }} activeOptions={{ exact: true }}
+                    aria-current={showCompare ? 'page' : undefined} className={viewLinkClass}>Compare teammate logs</Link>
+                </nav>
               )}
-            </header>
-            {canCompare && comparing && (
-              <div id="selected-run-comparison">
-                <RunComparison key={`${selected.id}:${userId}`} run={selected} userId={userId} members={members} />
-              </div>
-            )}
-            {selected.review_summary && <RunRecap key={selected.id} summary={selected.review_summary} window={selected.finished_at
-              ? { started_at: selected.started_at, finished_at: selected.finished_at }
-              : undefined} />}
-          </article>
+              {showCompare && userId ? (
+                <RunComparison key={selected.id} run={selected} userId={userId} members={members} />
+              ) : selected.review_summary ? (
+                <RunRecap key={selected.id} summary={selected.review_summary} window={selected.finished_at
+                  ? { started_at: selected.started_at, finished_at: selected.finished_at }
+                  : undefined} />
+              ) : <p className="text-sm text-default-600">This run has no map summary.</p>}
+            </article>
+          )}
         </div>
       )}
     </section>
   )
 }
 
-function PartyRunWorkspace({ groupId }: { groupId: string }) {
+function PartyRunWorkspace({ groupId, selectedId, compare }: { groupId: string; selectedId?: string; compare: boolean }) {
   const { data: user } = useCurrentUser()
-  const { group, role, league } = useActiveGroupContext(groupId)
+  const { group, role } = useActiveGroupContext(groupId)
   const roster = useGroupMembers(groupId)
   const members = roster.data
   const sessions = usePartyRuns(groupId)
   const action = usePartyRunAction(groupId)
-  const [startId, setStartId] = useState<string>()
-  const [importRevision, setImportRevision] = useState(0)
+  const navigate = useNavigate({ from: '/dashboard/runs' })
+  const [composer, setComposer] = useState<'import' | 'timed'>()
+  const [savedId, setSavedId] = useState<string>()
+  const startId = useRef<string>(undefined)
   const importAttempt = useRef<{ id: string; summary: PartyRunLogReview }>(undefined)
-  const [confirmDiscard, setConfirmDiscard] = useState(false)
-  const [selectedRecap, setSelectedRecap] = useState<string>()
+  const [discardRunId, setDiscardRunId] = useState<string>()
+  const composerHeading = useRef<HTMLHeadingElement>(null)
+  const composerTrigger = useRef<HTMLButtonElement>(null)
+  const timedTrigger = useRef<HTMLButtonElement>(null)
+  const currentHeading = useRef<HTMLHeadingElement>(null)
   const canOrganize = role === 'admin' || role === 'editor'
-  const current = sessions.data?.find((session) => session.status === 'active' || session.status === 'review')
-  const recorder = current?.recorder_id === user?.id
-  const recorderMember = members?.find((member) => member.user.id === current?.recorder_id)?.user
-  const history = sessions.data?.filter((session) => session.status === 'completed') ?? []
-  const firstRun = !current && !history.length
-  const selected = history.find(session => session.id === selectedRecap) ?? history[0]
-  const startHeading = firstRun ? 'Record your first run' : 'Import a party run'
+  const current = sessions.data?.find(session => session.status === 'active' || session.status === 'review')
+  const history = sessions.data?.filter(session => session.status === 'completed') ?? []
+  const recorder = !!user && current?.recorder_id === user.id
+  const recorderMember = members?.find(member => member.user.id === current?.recorder_id)?.user
+  const canLeadRun = recorder || canOrganize
+  const canCompose = !!user && canOrganize && !current
+  const showComposer = canCompose && !!composer
+  const inRecap = !showComposer && history.some(run => run.id === selectedId)
+  const isMobileDetail = showComposer || inRecap
+  const showCurrent = !!current && !inRecap
+  const composerTitle = composer === 'timed' ? 'Start a timed run' : 'Import a party run'
+  const errorMessage = action.isError ? action.error?.message || 'The run could not be updated. Try again.' : undefined
 
-  return (
-    <>
-      {sessions.isPending && <p role="status">Loading runs…</p>}
-      {sessions.isError && <p role="alert">Runs could not be loaded. <button className="text-brand-readable"
-        onClick={() => void sessions.refetch()}>Try again</button></p>}
-      {action.isError && <p role="alert" className="text-danger">
-        {action.error?.message || 'The run could not be updated. Try again.'}
-      </p>}
-      {sessions.isSuccess && (
-        <section className="min-w-0 space-y-5 rounded-xl border border-divider bg-content1 p-4 sm:p-5" aria-labelledby="run-heading">
-          <header className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-            <h2 id="run-heading" className="text-xl font-semibold">
-              {current?.status === 'active' ? 'Run in progress' : current ? 'Review run' : startHeading}
-            </h2>
-            {league && <p className="min-w-0 rounded-md border border-divider px-2.5 py-1 text-sm text-default-600 wrap-anywhere">
-              {league}{current?.strategy_context?.name ? ` · ${current.strategy_context.name}` : ''}
-            </p>}
-          </header>
-          {current ? (
-            <>
-              <p className="text-sm">
-                Started {new Date(current.started_at).toLocaleString()} · {current.participant_ids.length}
-                {' '}{current.participant_ids.length === 1 ? 'player' : 'players'}
-                {recorderMember ? ` · Recorder: ${recorderMember.display_name ?? recorderMember.poe_account_name}` : ''}
-              </p>
-              {current.status === 'active' && (recorder || canOrganize) && (
-                <p className="text-sm text-default-600">Have the recorder leave the last map before finishing the run.</p>
-              )}
-              {current.status === 'review' && (
-                recorder && current.finished_at ? (
-                  <RunLogReview key={current.id} mode="timed" ownerId={current.recorder_id} run={current} busy={action.isPending}
-                    onSave={(summary) => action.mutate({ kind: 'save', id: current.id, summary }, {
-                      onSuccess: () => setSelectedRecap(current.id),
-                    })} />
-                ) : <p className="text-sm text-default-600">Waiting for the recorder to save the run recap.</p>
-              )}
-              {(recorder || canOrganize) && (
-                <div className="flex flex-wrap gap-2">
-                  {current.status === 'active' && (
-                    <button className="button button--primary" disabled={action.isPending}
-                      onClick={() => action.mutate({ kind: 'finish', id: current.id })}>Finish run</button>
-                  )}
-                  {confirmDiscard ? (
-                    <>
-                      <button className="button button--danger" disabled={action.isPending}
-                        onClick={() => action.mutate({ kind: 'discard', id: current.id }, {
-                          onSuccess: () => setConfirmDiscard(false),
-                        })}>Confirm discard</button>
-                      <button className="button button--ghost" disabled={action.isPending}
-                        onClick={() => setConfirmDiscard(false)}>Keep run</button>
-                    </>
-                  ) : <button className="button button--ghost" onClick={() => setConfirmDiscard(true)}>Discard run</button>}
-                </div>
-              )}
-            </>
-          ) : canOrganize && user ? (
-            <>
-              <RunLogReview
-                key={`${user.id}:${importRevision}`}
-                mode="import"
-                ownerId={user.id}
-                busy={action.isPending}
-                onSave={(summary, window) => {
-                  if (summary.source !== 'client_log' || !window) return
-                  const attempt = importAttempt.current
-                  const id = attempt?.summary === summary ? attempt.id : crypto.randomUUID()
-                  importAttempt.current = { id, summary }
-                  action.mutate({ kind: 'import', id, window, summary }, {
-                    onSuccess: (saved) => {
-                      importAttempt.current = undefined
-                      setSelectedRecap(saved?.id ?? id)
-                      setImportRevision((revision) => revision + 1)
-                    },
-                  })
-                }}
-              />
-              {importRevision > 0 && action.isSuccess && action.variables?.kind === 'import' && (
-                <p role="status" className="text-sm">Run recap saved. <a className="text-brand-readable underline-offset-4 hover:underline"
-                  href="#run-history-heading">View run history</a></p>
-              )}
-              <details className="group border-t border-divider pt-2">
-                <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-sm py-2 text-sm font-medium text-brand-readable focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
-                  <Clock3 size={16} className="shrink-0" aria-hidden="true" />
-                  <span className="min-w-0 flex-1">Record a timed run or enter a manual recap</span>
-                  <ChevronDown size={16} className="shrink-0 group-open:rotate-180" aria-hidden="true" />
-                </summary>
-                <div className="space-y-4 pb-1">
-                  <p className="text-sm text-default-600">
-                    Start before entering the first map. {group?.current_strategy_id ? 'The timed run uses your active strategy.' : ''}
-                    {' '}Afterward, finish the run and review <code>Client.txt</code> or enter a recap manually.
-                  </p>
-                  {members ? (
-                    <StartPartyRun userId={user.id} members={members} busy={action.isPending}
-                      onStart={(recorderId, participants) => {
-                        const id = startId ?? crypto.randomUUID()
-                        setStartId(id)
-                        action.mutate({ kind: 'start', id, recorderId, participants }, {
-                          onSuccess: () => setStartId(undefined),
-                        })
-                      }} />
-                  ) : roster.isError ? (
-                    <p role="alert" className="text-sm">Couldn’t load party members. <button className="text-brand-readable"
-                      onClick={() => void roster.refetch()}>Try again</button></p>
-                  ) : <p role="status" className="text-sm text-default-600">Loading party members…</p>}
-                </div>
-              </details>
-            </>
-          ) : !canOrganize ? (
-            <p className="text-sm text-default-600">
-              An admin or editor can start a run. You can add your log to a saved recap in Run history.
-            </p>
-          ) : <p role="status" className="text-sm text-default-600">Loading your workspace…</p>}
-        </section>
-      )}
-      {sessions.isSuccess && <RunHistory history={history} selected={selected} members={members} userId={user?.id}
-        onSelect={setSelectedRecap} />}
-    </>
-  )
-}
+  useEffect(() => {
+    if (showComposer) composerHeading.current?.focus()
+  }, [showComposer, composer])
 
-export function PartyRunsPage() {
-  const { groupId, capabilities } = useActiveGroupContext()
+  function navigateToRun(search: RunSelection) {
+    void navigate({ search })
+  }
+
+  function showSavedRun(id: string) {
+    setComposer(undefined)
+    setSavedId(id)
+    navigateToRun({ run: id })
+  }
+
+  function openComposer(mode: 'import' | 'timed') {
+    action.reset()
+    setComposer(mode)
+  }
+
+  function closeComposer() {
+    const trigger = composer === 'timed' ? timedTrigger : composerTrigger
+    setComposer(undefined)
+    requestAnimationFrame(() => trigger.current?.focus())
+  }
+
+  function focusCurrentRun() {
+    requestAnimationFrame(() => currentHeading.current?.focus())
+  }
 
   return (
     <DashboardPage>
-      <DashboardPageHeader title="Party runs" actions={<Link to="/dashboard" className="button button--ghost">Back to Today</Link>} />
+      {isMobileDetail && <h1 className="sr-only lg:hidden">Party runs</h1>}
+      <DashboardPageHeader title="Party runs" className={isMobileDetail ? 'hidden lg:flex' : undefined}
+        description="Review mapping sessions and compare teammate logs."
+        actions={canCompose && !showComposer && sessions.isSuccess && (
+          <>
+            <button type="button" ref={composerTrigger} className="button button--primary min-h-11"
+              onClick={() => openComposer('import')}><FileUp size={16} aria-hidden="true" /> Import log</button>
+            <button type="button" ref={timedTrigger} className="button button--secondary min-h-11"
+              onClick={() => openComposer('timed')}><Clock3 size={16} aria-hidden="true" /> Start timed run</button>
+          </>
+        )} />
+      {sessions.isPending && <div role="status" aria-busy="true" className="space-y-3">
+        <p className="sr-only">Loading runs…</p>
+        <div className="h-20 rounded-xl border border-divider bg-content1 motion-safe:animate-pulse" aria-hidden="true" />
+        <div className="h-20 rounded-xl border border-divider bg-content1 motion-safe:animate-pulse" aria-hidden="true" />
+      </div>}
+      {sessions.isError && <div role="alert">
+        <DashboardNotice title="Runs could not be loaded">
+          <button type="button" className="button button--ghost min-h-11" onClick={() => void sessions.refetch()}>Try again</button>
+        </DashboardNotice>
+      </div>}
+      {sessions.isSuccess && showComposer && user && (
+        <section className="min-w-0 max-w-5xl space-y-5" aria-labelledby="run-composer-heading">
+          <header className="flex flex-wrap items-start justify-between gap-2">
+            <h2 id="run-composer-heading" ref={composerHeading} tabIndex={-1} className="text-xl font-semibold">{composerTitle}</h2>
+            <button type="button" className="button button--ghost min-h-11" disabled={action.isPending}
+              onClick={closeComposer}>Cancel {composer === 'timed' ? 'setup' : 'import'}</button>
+          </header>
+          {composer === 'import' ? <RunLogReview mode="import" ownerId={user.id} busy={action.isPending} saveError={errorMessage}
+            onSave={(summary, window) => {
+              if (summary.source !== 'client_log' || !window) return
+              const attempt = importAttempt.current
+              const id = attempt?.summary === summary ? attempt.id : crypto.randomUUID()
+              importAttempt.current = { id, summary }
+              action.mutate({ kind: 'import', id, window, summary }, {
+                onSuccess: saved => {
+                  importAttempt.current = undefined
+                  showSavedRun(saved?.id ?? id)
+                },
+              })
+            }} /> : (
+            <>
+              <p className="max-w-prose text-sm text-default-600">
+                Start before entering the first map. {group?.current_strategy_id ? 'The timed run uses your active strategy. ' : ''}
+                Afterward, review the recorder’s log or enter a manual recap.
+              </p>
+              {members ? <StartPartyRun userId={user.id} members={members} busy={action.isPending}
+                onStart={(recorderId, participants) => {
+                  const id = startId.current ?? crypto.randomUUID()
+                  startId.current = id
+                  action.mutate({ kind: 'start', id, recorderId, participants }, {
+                    onSuccess: () => {
+                      startId.current = undefined
+                      setComposer(undefined)
+                      navigateToRun({})
+                      focusCurrentRun()
+                    },
+                  })
+                }} /> : roster.isError ? (
+                <div role="alert" className="text-sm">Couldn’t load party members.{' '}
+                  <button type="button" className="text-brand-readable underline" onClick={() => void roster.refetch()}>Try again</button>
+                </div>
+              ) : <p role="status" className="text-sm text-default-600">Loading party members…</p>}
+              {errorMessage && <p role="alert" className="text-sm text-danger">{errorMessage}</p>}
+            </>
+          )}
+        </section>
+      )}
+      {sessions.isSuccess && current && showCurrent && (
+        <section className="min-w-0 space-y-4 rounded-xl border border-control bg-content1 p-4 sm:p-5" aria-labelledby="current-run-heading">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 id="current-run-heading" ref={currentHeading} tabIndex={-1} className="text-xl font-semibold">
+                {current.status === 'active' ? 'Run in progress' : 'Run ready to review'}
+              </h2>
+              <p className="mt-1 text-sm text-default-600">
+                <RunPeriod run={current} />{' · '}{current.participant_ids.length}
+                {' '}{current.participant_ids.length === 1 ? 'player' : 'players'}
+                {recorderMember ? ` · Recorder: ${recorderMember.display_name ?? recorderMember.poe_account_name}` : ''}
+              </p>
+              {current.strategy_context?.name && <p className="mt-1 text-sm text-default-600 wrap-anywhere">{current.strategy_context.name}</p>}
+            </div>
+            {canLeadRun && current.status === 'active' && <button type="button" className="button button--primary min-h-11"
+              disabled={action.isPending}
+              onClick={() => action.mutate({ kind: 'finish', id: current.id }, { onSuccess: focusCurrentRun })}>
+              {action.isPending && action.variables?.kind === 'finish' ? 'Finishing…' : 'Finish run'}
+            </button>}
+          </div>
+          {current.status === 'active' && canLeadRun && (
+            <p className="text-sm text-default-600">Have the recorder leave the last map before finishing the run.</p>
+          )}
+          {current.status === 'review' && (
+            recorder && current.finished_at ? (
+              <RunLogReview key={current.id} mode="timed" ownerId={current.recorder_id} run={current} busy={action.isPending}
+                saveError={action.variables?.kind === 'save' ? errorMessage : undefined}
+                onSave={summary => action.mutate({ kind: 'save', id: current.id, summary }, {
+                  onSuccess: () => showSavedRun(current.id),
+                })} />
+            ) : <p className="text-sm text-default-600">Waiting for the recorder to save the run recap.</p>
+          )}
+          {canLeadRun && (
+            <div className="flex flex-wrap items-center gap-2">
+              {discardRunId === current.id ? (
+                <>
+                  <span className="text-sm text-default-600">Discard this run and its unsaved recap?</span>
+                  <button type="button" className="button button--danger min-h-11" disabled={action.isPending}
+                    onClick={() => action.mutate({ kind: 'discard', id: current.id }, {
+                      onSuccess: () => {
+                        setDiscardRunId(undefined)
+                        requestAnimationFrame(() => composerTrigger.current?.focus())
+                      },
+                    })}>Confirm discard</button>
+                  <button type="button" className="button button--ghost min-h-11" disabled={action.isPending}
+                    onClick={() => setDiscardRunId(undefined)}>Keep run</button>
+                </>
+              ) : <button type="button" className="button button--ghost min-h-11" disabled={action.isPending}
+                onClick={() => setDiscardRunId(current.id)}>Discard run</button>}
+            </div>
+          )}
+          {errorMessage && action.variables?.kind !== 'save' && <p role="alert" className="text-sm text-danger">{errorMessage}</p>}
+        </section>
+      )}
+      {sessions.isSuccess && !showComposer && (
+        <>
+          {!current && !history.length && !canOrganize && <p className="text-sm text-default-600">
+            An admin or editor can record a run. You can add your log to a saved recap.
+          </p>}
+          <RunHistory history={history} selectedId={selectedId} compare={compare} savedId={savedId} members={members} userId={user?.id} />
+        </>
+      )}
+    </DashboardPage>
+  )
+}
+
+export function PartyRunsPage({ selectedId, compare }: { selectedId?: string; compare: boolean }) {
+  const { groupId, capabilities } = useActiveGroupContext()
+
+  if (capabilities?.supportsPartyRuns && groupId) {
+    return <PartyRunWorkspace key={groupId} groupId={groupId} selectedId={selectedId} compare={compare} />
+  }
+
+  return (
+    <DashboardPage>
+      <DashboardPageHeader title="Party runs" />
       {capabilities?.supportsPartyRuns === false && (
         <DashboardNotice title="Run recording currently supports PoE1">
           Use the workspace switcher to choose a PoE1 workspace.
         </DashboardNotice>
       )}
-      {capabilities?.supportsPartyRuns && groupId && <PartyRunWorkspace key={groupId} groupId={groupId} />}
     </DashboardPage>
   )
 }

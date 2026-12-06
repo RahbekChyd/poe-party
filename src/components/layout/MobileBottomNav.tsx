@@ -2,6 +2,7 @@ import { Dropdown } from '@heroui/react/dropdown'
 import { createLink, Link, useRouterState } from '@tanstack/react-router'
 import { Check } from 'lucide-react'
 import { useActiveGroupContext } from '../../hooks/useGroups'
+import { partyRunsEnabled } from '../../lib/party-runs-availability'
 import { cn } from '../../lib/utils'
 import {
   dashboardNavigation,
@@ -15,7 +16,7 @@ const MenuLink = createLink(Dropdown.Item)
 export function MobileBottomNav() {
   const { location } = useRouterState()
   const { capabilities } = useActiveGroupContext()
-  const navigation = capabilities?.supportsPartyRuns ? dashboardNavigationWithHistory : dashboardNavigation
+  const navigation = partyRunsEnabled && capabilities?.supportsPartyRuns ? dashboardNavigationWithHistory : dashboardNavigation
 
   return (
     <nav
@@ -53,6 +54,7 @@ export function MobileBottomNav() {
                         key={item.to}
                         id={item.to}
                         to={item.to}
+                        state={item.to === '/party-finder' ? { finderFromWorkspace: true } : undefined}
                         activeOptions={{ exact: true }}
                         className={isCurrent ? 'bg-selected text-highlight font-semibold' : undefined}
                         textValue={item.label}

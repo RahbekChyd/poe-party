@@ -55,7 +55,13 @@ test('member roles and PoB codes save on blur, with each code written independen
   await expect(role).toHaveValue('Support')
   await role.focus()
   await role.press('Tab')
+  const retry = page.getByRole('button', { name: 'Retry saving Gameplay role' })
+  await expect(retry).toBeFocused()
+  expect(roleWrites).toHaveLength(2)
+  await retry.press('Enter')
   await expect(page.getByText('Support', { exact: true })).toBeVisible()
+  await expect(role).toHaveValue('Support')
+  await expect(role).toBeFocused()
   expect(roleWrites).toHaveLength(3)
 
   const codes = page.getByText('Path of Building codes', { exact: true })

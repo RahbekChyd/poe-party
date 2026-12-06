@@ -56,6 +56,7 @@ Important frontend variables:
 - `VITE_POE_CLIENT_ID`
 - `VITE_POE_REDIRECT_URI`
 - `VITE_POE2_ALLOWED_ACCOUNT_NAMES`: optional comma-separated PoE2 early-access account gate, or `*`.
+- `VITE_PARTY_RUNS_ENABLED`: set to `true` to show Party Runs in a review build. Defaults to on in Vite development and off in built deployments.
 - `VITE_BILLING_ALLOWED_POE_ACCOUNTS`: optional temporary billing rollout gate.
 
 Important Edge Function secrets:

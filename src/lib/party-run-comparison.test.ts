@@ -25,6 +25,11 @@ describe('comparePartyRunLogs', () => {
     const teammate = report(map(strand, [13, 20], [31, 37]), map(strand, [105, 110]))
     expect(comparePartyRunLogs(recorder, teammate)).toEqual({
       recorderMapIndices: [0, 1], overlappingMilliseconds: 18_000,
+      overlapIntervals: [
+        { start: 13_000, end: 20_000 },
+        { start: 31_000, end: 37_000 },
+        { start: 105_000, end: 110_000 },
+      ],
     })
   })
 
@@ -32,15 +37,19 @@ describe('comparePartyRunLogs', () => {
     const recorder = report(map(strand, [10, 20]), map(dunes, [20, 40]))
     const teammate = report(map(dunes, [13, 17]), map(strand, [20, 25]))
     expect(comparePartyRunLogs(recorder, teammate)).toEqual({
-      recorderMapIndices: [], overlappingMilliseconds: 0,
+      recorderMapIndices: [], overlappingMilliseconds: 0, overlapIntervals: [],
     })
   })
 
   it('skips ambiguous matches in either direction', () => {
     const single = report(map(strand, [10, 50]))
     const split = report(map(strand, [16, 23]), map(strand, [30, 48]))
-    expect(comparePartyRunLogs(single, split)).toEqual({ recorderMapIndices: [], overlappingMilliseconds: 0 })
-    expect(comparePartyRunLogs(split, single)).toEqual({ recorderMapIndices: [], overlappingMilliseconds: 0 })
+    expect(comparePartyRunLogs(single, split)).toEqual({
+      recorderMapIndices: [], overlappingMilliseconds: 0, overlapIntervals: [],
+    })
+    expect(comparePartyRunLogs(split, single)).toEqual({
+      recorderMapIndices: [], overlappingMilliseconds: 0, overlapIntervals: [],
+    })
   })
 
   it('distinguishes known area levels and can compare a legacy log without a level', () => {

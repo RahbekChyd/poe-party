@@ -1,17 +1,12 @@
-import { useId, useState } from 'react'
-import { Plus, Users } from 'lucide-react'
+import { useId, useRef, useState } from 'react'
+import { Plus, RefreshCw } from 'lucide-react'
 import type { GroupMember } from '../../hooks/useGroups'
-import { comparePartyRunLogs, summarizePartyRunLog } from '../../lib/party-run-comparison'
+import { comparePartyRunLogs, getPartyRunInsights } from '../../lib/party-run-comparison'
 import { RunLogReview } from './RunLogReview'
+import { RunTime, RunTimelineAxis, RunTimelineTrack } from './RunTimeline'
+import { formatRunDuration } from './run-display'
 import { usePartyRunAction, usePartyRunContributions, type PartyRunSession } from './usePartyRuns'
-
-function minutes(milliseconds: number) {
-  return `${(milliseconds / 60_000).toLocaleString(undefined, { maximumFractionDigits: 1 })} min`
-}
-
-function clock(timestamp: number) {
-  return new Date(timestamp).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
-}
+import './run-comparison.css'
 
 export function RunComparison({ run, userId, members }: {
   run: PartyRunSession
@@ -21,10 +16,13 @@ export function RunComparison({ run, userId, members }: {
   const contributions = usePartyRunContributions(run.group_id, run.id)
   const action = usePartyRunAction(run.group_id)
   const [addingLog, setAddingLog] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const importHeading = useRef<HTMLHeadingElement>(null)
   const headingId = useId()
   const recorderSummary = run.review_summary
   if (recorderSummary?.source !== 'client_log') return null
 
+  const window = run.finished_at ? { started_at: run.started_at, finished_at: run.finished_at } : undefined
   const reports = contributions.data ?? []
   const ownReport = reports.some(report => report.user_id === userId)
   const participants = new Set([...run.participant_ids, ...reports.map(report => report.user_id)])
@@ -39,27 +37,35 @@ export function RunComparison({ run, userId, members }: {
       id: report.user_id,
       name: user?.display_name || user?.poe_account_name || (report.user_id === userId ? 'You' : 'Party member'),
       recorder,
-      totals: summarizePartyRunLog(report.summary),
+      insights: getPartyRunInsights(report.summary, window),
       comparison: recorder ? undefined : comparePartyRunLogs(recorderSummary, report.summary),
     }
   })
+  const { startedAt, finishedAt } = rows[0].insights
   const overlappingMaps = new Set(rows.flatMap(row => row.comparison?.recorderMapIndices ?? []))
+  const referenceOverlap = rows.flatMap(row => row.comparison?.overlapIntervals ?? [])
+
+  function closeImport() {
+    setAddingLog(false)
+    requestAnimationFrame(() => {
+      trigger.current?.focus({ preventScroll: true })
+      trigger.current?.scrollIntoView({ block: 'nearest' })
+    })
+  }
 
   return (
-    <section className="min-w-0 space-y-4 border-t border-divider pt-4" aria-labelledby={headingId}>
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h4 id={headingId} className="flex items-center gap-2 text-base font-semibold">
-          <Users size={16} aria-hidden="true" />
-          Member activity
-        </h4>
-        {contributions.isSuccess && canContribute && (
-          <button type="button" className="button button--secondary min-h-11 gap-2" aria-expanded={addingLog} disabled={action.isPending}
+    <section className="min-w-0 space-y-4" aria-labelledby={headingId}>
+      <header className="flex min-h-11 flex-wrap items-center justify-between gap-3">
+        <h4 id={headingId} className="text-lg font-semibold">Member activity</h4>
+        {!addingLog && contributions.isSuccess && canContribute && (
+          <button type="button" ref={trigger} className="button button--primary min-h-11 scroll-mt-3 gap-2"
             onClick={() => {
               action.reset()
-              setAddingLog(!addingLog)
+              setAddingLog(true)
+              requestAnimationFrame(() => importHeading.current?.focus())
             }}>
-            {!addingLog && <Plus size={16} aria-hidden="true" />}
-            {addingLog ? 'Cancel import' : ownReport ? 'Replace my log' : 'Add my log'}
+            {ownReport ? <RefreshCw size={16} aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}
+            {ownReport ? 'Replace my log' : 'Add my log'}
           </button>
         )}
       </header>
@@ -68,62 +74,87 @@ export function RunComparison({ run, userId, members }: {
         Teammate logs could not be loaded.{' '}
         <button type="button" className="text-brand-readable underline" onClick={() => void contributions.refetch()}>Try again</button>
       </p>}
-      {contributions.isSuccess && (
-        <>
-          <dl className="grid grid-cols-2 gap-3 border-y border-divider py-3 sm:flex sm:gap-8">
-            <div>
-              <dt className="text-sm text-default-600">Member logs</dt>
-              <dd className="text-base font-semibold tabular-nums">{rows.length}</dd>
+      {contributions.isSuccess && addingLog && canContribute && (
+        <div className="run-compare-stage space-y-4 border-t border-divider pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h5 ref={importHeading} tabIndex={-1} className="font-semibold">{ownReport ? 'Replace your log' : 'Add your log'}</h5>
+            <button type="button" className="button button--ghost min-h-11" disabled={action.isPending}
+              onClick={closeImport}>Cancel import</button>
+          </div>
+          <RunLogReview mode="contribution" ownerId={userId} run={run} busy={action.isPending}
+            saveError={action.error?.message} onSave={summary => {
+              if (summary.source !== 'client_log') return
+              action.mutate({ kind: 'contribute', id: run.id, summary }, { onSuccess: closeImport })
+            }} />
+        </div>
+      )}
+      {contributions.isSuccess && !addingLog && (
+        <div className="run-compare-stage space-y-4">
+          {action.isSuccess && <p role="status" className="text-sm text-success">Your log is included in this comparison.</p>}
+          <figure className="run-compare-clock space-y-3">
+            <figcaption className="space-y-1">
+              {reports.length ? (
+                <p className="text-xl font-medium leading-tight tracking-tight">
+                  <strong className="font-semibold tabular-nums text-highlight">{overlappingMaps.size} of {recorderSummary.maps.length}</strong>{' '}
+                  recorder maps have candidate matches
+                </p>
+              ) : <p className="text-xl font-medium leading-tight tracking-tight">Waiting for a teammate log</p>}
+              <p className="text-sm text-default-600">
+                {rows.length} {rows.length === 1 ? 'log' : 'logs'} · Map visits on the same clock
+              </p>
+            </figcaption>
+            <div className="run-compare-canvas">
+              {finishedAt > startedAt && <div className="run-compare-ruler">
+                <RunTimelineAxis start={startedAt} end={finishedAt} />
+              </div>}
+              <ul className="min-w-0 divide-y divide-divider" aria-label="Member log comparison">
+                {rows.map(({ id, name, recorder, insights, comparison }) => {
+                  const matchedMaps = comparison?.recorderMapIndices.length ?? 0
+                  const first = insights.visits[0]
+                  const last = insights.visits[insights.visits.length - 1]
+                  const count = insights.maps.length
+                  return (
+                    <li key={id} className="run-compare-row">
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="text-sm font-semibold wrap-anywhere">{name}</p>
+                        <p className="text-xs tabular-nums text-default-600">
+                          {recorder && 'Reference · '}{count} {count === 1 ? 'map' : 'maps'} · {formatRunDuration(insights.inMaps)} in maps
+                        </p>
+                      </div>
+                      <div className="min-w-0 space-y-1.5">
+                        <RunTimelineTrack start={startedAt} end={finishedAt} visits={insights.visits}
+                          overlaps={recorder ? referenceOverlap : comparison?.overlapIntervals ?? []} />
+                        <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs tabular-nums text-default-600">
+                          {first && last && <p><RunTime value={first.start} /> – <RunTime value={last.end} /></p>}
+                          {comparison && <p className={matchedMaps ? 'font-medium text-highlight' : undefined}>
+                            {matchedMaps} {matchedMaps === 1 ? 'candidate match' : 'candidate matches'}{matchedMaps > 0 && (
+                              <> · {formatRunDuration(comparison.overlappingMilliseconds)} overlap</>
+                            )}
+                          </p>}
+                        </div>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
             </div>
-            <div>
-              <dt className="text-sm text-default-600">Maps with overlap</dt>
-              <dd className="text-base font-semibold tabular-nums">{overlappingMaps.size} of {recorderSummary.maps.length}</dd>
+            <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-default-600" role="group" aria-label="Timeline legend">
+              <span className="inline-flex items-center gap-1.5">
+                <i className="run-compare-legend-key" data-key="observed" aria-hidden="true" /> Observed in map
+              </span>
+              {!!reports.length && <span className="inline-flex items-center gap-1.5">
+                <i className="run-compare-legend-key" data-key="overlap" aria-hidden="true" /> Candidate overlap
+              </span>}
+              <span className="inline-flex items-center gap-1.5">
+                <i className="run-compare-legend-key" data-key="gap" aria-hidden="true" /> Outside tracked visits
+              </span>
             </div>
-          </dl>
-          <ul className="min-w-0 divide-y divide-divider rounded-lg border border-divider" aria-label="Member log comparison">
-            {rows.map(({ id, name, recorder, totals, comparison }) => {
-              const matchedMaps = comparison?.recorderMapIndices.length ?? 0
-              return (
-                <li key={id} className="grid min-w-0 gap-3 px-3 py-3 sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] sm:items-center">
-                  <div className="min-w-0 space-y-0.5">
-                    <p className="text-sm font-medium wrap-anywhere">{name}</p>
-                    {totals.firstVisit !== undefined && totals.lastVisit !== undefined && (
-                      <p className="text-sm text-default-600 tabular-nums">
-                        {recorder && 'Recorder · '}
-                        <time dateTime={new Date(totals.firstVisit).toISOString()}>{clock(totals.firstVisit)}</time>
-                        {'–'}
-                        <time dateTime={new Date(totals.lastVisit).toISOString()}>{clock(totals.lastVisit)}</time>
-                      </p>
-                    )}
-                  </div>
-                  <dl className="grid min-w-0 grid-cols-[auto_auto_minmax(0,1fr)] gap-x-4 text-sm tabular-nums">
-                    <div><dt className="text-default-600">Maps</dt><dd className="font-medium">{totals.maps}</dd></div>
-                    <div><dt className="text-default-600">In maps</dt><dd className="font-medium">{minutes(totals.milliseconds)}</dd></div>
-                    {comparison && <div>
-                      <dt className="text-default-600">Overlap</dt>
-                      <dd className="font-medium">{matchedMaps} {matchedMaps === 1 ? 'map' : 'maps'} · {minutes(comparison.overlappingMilliseconds)}</dd>
-                    </div>}
-                  </dl>
-                </li>
-              )
-            })}
-          </ul>
+          </figure>
           <p className="text-sm leading-5 text-default-600">
             {reports.length
-              ? 'Overlap counts visits to the same map area at the same time. Ambiguous matches are excluded.'
+              ? 'Candidate matches are simultaneous visits to the same map area, with the same area level when both logs have it. Ambiguous matches are excluded.'
               : 'Teammates can add their own logs to compare map visits.'}
           </p>
-        </>
-      )}
-      {contributions.isSuccess && canContribute && addingLog && (
-        <div className="space-y-3 border-t border-divider pt-4">
-          <RunLogReview mode="contribution" ownerId={userId} run={run} busy={action.isPending} onSave={summary => {
-            if (summary.source !== 'client_log') return
-            action.mutate({ kind: 'contribute', id: run.id, summary }, { onSuccess: () => setAddingLog(false) })
-          }} />
-          {action.isError && <p role="alert" className="text-sm text-danger">
-            {action.error?.message || 'Your log could not be added. Try again.'}
-          </p>}
         </div>
       )}
     </section>

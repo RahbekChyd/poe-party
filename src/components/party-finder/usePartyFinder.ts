@@ -19,9 +19,10 @@ export interface FinderListing extends FinderFields {
   is_private: boolean
   expires_at: string
   details?: FinderListingDetails | null
+  viewer_is_party_member?: boolean
 }
 
-interface FinderGroup {
+export interface FinderGroup {
   id: string
   name: string
   league: string
@@ -31,7 +32,7 @@ interface FinderGroup {
   listing_open: boolean
 }
 
-interface FinderApplication {
+export interface FinderApplication {
   id: string
   listing_id: string
   title: string

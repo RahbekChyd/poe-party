@@ -50,7 +50,8 @@ export function getPartyRunInsights(review: PartyRunLogReview, window?: PartyRun
 export function comparePartyRunLogs(recorder: PartyRunLogReview, teammate: PartyRunLogReview) {
   const recorderVisits = timeline(recorder)
   const teammateVisits = timeline(teammate)
-  const matches = new Map<number, Map<number, number>>()
+  type ClockInterval = { start: number; end: number }
+  const matches = new Map<number, Map<number, ClockInterval[]>>()
   const recorderMapsByTeammateMap = new Map<number, Set<number>>()
   let recorderIndex = 0
   let teammateIndex = 0
@@ -59,11 +60,14 @@ export function comparePartyRunLogs(recorder: PartyRunLogReview, teammate: Party
   while (recorderIndex < recorderVisits.length && teammateIndex < teammateVisits.length) {
     const recorded = recorderVisits[recorderIndex]
     const contributed = teammateVisits[teammateIndex]
-    const overlap = Math.min(recorded.end, contributed.end) - Math.max(recorded.start, contributed.start)
+    const start = Math.max(recorded.start, contributed.start)
+    const end = Math.min(recorded.end, contributed.end)
     const compatibleLevel = recorded.level === undefined || contributed.level === undefined || recorded.level === contributed.level
-    if (overlap > 0 && recorded.area === contributed.area && compatibleLevel) {
-      const byTeammate = matches.get(recorded.mapIndex) ?? new Map<number, number>()
-      byTeammate.set(contributed.mapIndex, (byTeammate.get(contributed.mapIndex) ?? 0) + overlap)
+    if (end > start && recorded.area === contributed.area && compatibleLevel) {
+      const byTeammate = matches.get(recorded.mapIndex) ?? new Map<number, ClockInterval[]>()
+      const intervals = byTeammate.get(contributed.mapIndex) ?? []
+      intervals.push({ start, end })
+      byTeammate.set(contributed.mapIndex, intervals)
       matches.set(recorded.mapIndex, byTeammate)
 
       const recorderMaps = recorderMapsByTeammateMap.get(contributed.mapIndex) ?? new Set<number>()
@@ -75,13 +79,15 @@ export function comparePartyRunLogs(recorder: PartyRunLogReview, teammate: Party
   }
 
   const recorderMapIndices: number[] = []
-  let overlappingMilliseconds = 0
+  const overlapIntervals: ClockInterval[] = []
   for (const [mapIndex, byTeammate] of matches) {
     if (byTeammate.size !== 1) continue
-    const [[teammateMapIndex, overlap]] = byTeammate
+    const [[teammateMapIndex, intervals]] = byTeammate
     if (recorderMapsByTeammateMap.get(teammateMapIndex)?.size !== 1) continue
     recorderMapIndices.push(mapIndex)
-    overlappingMilliseconds += overlap
+    overlapIntervals.push(...intervals)
   }
-  return { recorderMapIndices, overlappingMilliseconds }
+  overlapIntervals.sort((first, second) => first.start - second.start)
+  const overlappingMilliseconds = overlapIntervals.reduce((sum, { start, end }) => sum + end - start, 0)
+  return { recorderMapIndices, overlappingMilliseconds, overlapIntervals }
 }

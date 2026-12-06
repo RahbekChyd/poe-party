@@ -71,6 +71,7 @@ export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
   }
 
   const onSubmit = (values: FormValues) => {
+    if (createGroup.isPending) return
     createGroup.mutate(values, { onSuccess: (group) => setCreatedGroupId(group.id) })
   }
 
@@ -95,12 +96,17 @@ export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
         <Modal.Container>
           <Modal.Dialog className="max-h-[calc(100dvh-2rem)] overflow-hidden">
             {createdGroupId ? (
-              <CharacterPickerStep groupId={createdGroupId} onDone={handleClose} />
+              <CharacterPickerStep
+                groupId={createdGroupId}
+                completion="created"
+                partyName={createGroup.data?.name}
+                onDone={handleClose}
+              />
             ) : (
               <form className="flex min-h-0 flex-col" onSubmit={handleSubmit(onSubmit)}>
                 <Modal.Header>
                   <Modal.Heading>Create a party</Modal.Heading>
-                  <p className="text-default-500 text-xs">Step 1 of 2 · Workspace</p>
+                  <p className="text-default-500 text-sm">Start on your own and invite teammates whenever you’re ready.</p>
                 </Modal.Header>
                 <Modal.Body className="min-h-0 gap-4 overflow-y-auto">
                   <FieldInput
@@ -214,13 +220,10 @@ export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
                   <Button variant="tertiary" onPress={handleClose} isDisabled={createGroup.isPending}>
                     Cancel
                   </Button>
-                  <Button type="submit" isPending={createGroup.isPending}>
-                    {({ isPending }) => (
-                      <>
-                        {isPending ? <Spinner color="current" size="sm" /> : null}
-                        Create a party
-                      </>
-                    )}
+                  <p role="status" className="sr-only">{createGroup.isPending ? 'Creating party…' : ''}</p>
+                  <Button type="submit" isDisabled={createGroup.isPending}>
+                    {createGroup.isPending && <Spinner color="current" size="sm" aria-hidden="true" />}
+                    Create a party
                   </Button>
                 </Modal.Footer>
               </form>

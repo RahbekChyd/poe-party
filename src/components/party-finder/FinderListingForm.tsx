@@ -218,7 +218,7 @@ export function FinderListingForm({ listing, isPrivate, isPending, submitLabel, 
         />
       </fieldset>
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" isPending={isPending}>{submitLabel}</Button>
+        <Button type="submit" className="min-h-11" isDisabled={isPending}>{isPending ? 'Saving listing…' : submitLabel}</Button>
         {children}
       </div>
     </form>

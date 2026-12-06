@@ -11,6 +11,7 @@ import {
   ArrowDownRight,
   Coins,
   Copy,
+  History,
   Sword,
   Minus,
 } from 'lucide-react'
@@ -26,6 +27,7 @@ import {
 import { Link } from '@tanstack/react-router'
 import { useGroupStore } from '../../store/group-store'
 import { useCopyGroupInvite } from '../../hooks/useCopyGroupInvite'
+import { partyRunsEnabled } from '../../lib/party-runs-availability'
 import {
   useActiveGroupContext,
   useGroupMembers,
@@ -55,31 +57,48 @@ import { DashboardPage, DashboardPageHeader } from '../ui/dashboard'
 import { QueryStatePanel } from '../ui/QueryStatePanel'
 import { RunOverviewData, RunSummary } from './RunSummary'
 
-function CopyInviteAction({ code }: { code: string }) {
+function TeammateActions({ inviteCode, showFinder }: { inviteCode?: string; showFinder?: boolean }) {
   const { copyInvite, inviteFeedback } = useCopyGroupInvite()
 
+  if (!inviteCode && !showFinder) return null
+
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <Button variant="outline" className="min-h-11" onPress={() => void copyInvite(code)}>
-        <Copy size={16} aria-hidden="true" /> Copy party invite code
-      </Button>
-      <p role="status" className="text-default-500 text-xs">{inviteFeedback}</p>
-    </div>
+    <aside aria-labelledby="team-actions-heading" className="grid gap-2 rounded-xl border border-divider bg-content1 px-4 py-3 @2xl:grid-cols-[minmax(0,1fr)_auto] @2xl:items-center">
+      <div className="min-w-0">
+        <h2 id="team-actions-heading" className="text-sm font-semibold">
+          {showFinder ? 'Looking for teammates?' : 'Invite teammates'}
+        </h2>
+        <p className="mt-1 text-sm text-default-600">
+          {inviteCode && showFinder ? 'Invite someone to this workspace or browse parties with open roles.'
+            : inviteCode ? 'Share your invite code with the people you want to play with.'
+              : 'Browse parties recruiting for your next run.'}
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {inviteCode && (
+          <Button variant="outline" className="min-h-11" onPress={() => void copyInvite(inviteCode)}>
+            <Copy size={16} aria-hidden="true" /> Copy party invite code
+          </Button>
+        )}
+        {showFinder && (
+          <Link
+            to="/party-finder"
+            state={{ finderFromWorkspace: true }}
+            className="text-brand-readable inline-flex min-h-11 items-center gap-2 text-sm font-medium underline-offset-4 hover:underline"
+          >
+            Find a party <ArrowRight size={15} aria-hidden="true" />
+          </Link>
+        )}
+      </div>
+      {inviteCode && <p role="status" className="text-xs text-default-600 empty:sr-only">{inviteFeedback}</p>}
+    </aside>
   )
 }
 
-function FinderPrompt() {
+function Poe1TeammateActions({ inviteCode }: { inviteCode?: string }) {
   const eligibility = useSingleMemberWorkspaces()
-  if (!eligibility.isSuccess || !eligibility.isFetchedAfterMount || !eligibility.data) return null
-
-  return (
-    <aside aria-labelledby="finder-prompt" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg border border-divider bg-content1 px-4 py-1">
-      <p id="finder-prompt" className="text-sm font-medium">Looking for teammates?</p>
-      <Link to="/party-finder" className="text-brand-readable inline-flex min-h-11 items-center gap-2 text-sm font-medium underline-offset-4 hover:underline">
-        Find a party <ArrowRight size={15} aria-hidden="true" />
-      </Link>
-    </aside>
-  )
+  const showFinder = eligibility.isSuccess && eligibility.isFetchedAfterMount && eligibility.data
+  return <TeammateActions inviteCode={inviteCode} showFinder={showFinder} />
 }
 
 export function OverviewPage() {
@@ -106,6 +125,7 @@ export function OverviewPage() {
   const display = useCurrencyStore((s) => s.display)
   const isMarketOnly = !capabilities?.supportsGroupEconomy
   const supportsSnapshots = !!capabilities?.supportsStashSnapshots
+  const inviteCode = members?.length === 1 ? group?.invite_code : undefined
 
   const fmt = (chaos: number): string => {
     return formatCurrencyAmount(chaos, display === 'divine' && divinePrice ? 'divine' : 'chaos', divinePrice ?? 1)
@@ -257,15 +277,20 @@ export function OverviewPage() {
 
   return (
     <DashboardPage className="@container">
-      <DashboardPageHeader
-        title="Today"
-        actions={members?.length === 1 && group?.invite_code
-          ? <CopyInviteAction key={group.id} code={group.invite_code} />
-          : undefined}
-      />
-      {game === 'poe1' && <FinderPrompt />}
+      <DashboardPageHeader title="Today" />
+      {game === 'poe1'
+        ? <Poe1TeammateActions key={group?.id} inviteCode={inviteCode} />
+        : <TeammateActions key={group?.id} inviteCode={inviteCode} />}
       {snapshotModal}
       <RunSummary
+        runHistory={partyRunsEnabled && capabilities?.supportsPartyRuns && (
+          <Link
+            to="/dashboard/runs"
+            className="text-brand-readable inline-flex min-h-11 items-center gap-2 text-sm font-medium underline-offset-4 hover:underline"
+          >
+            <History size={16} aria-hidden="true" /> Party runs
+          </Link>
+        )}
         strategy={strategiesLoading ? (
           <p className="text-default-500 text-sm" role="status">Loading strategies…</p>
         ) : activeStrategy ? (

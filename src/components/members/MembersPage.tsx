@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@heroui/react/button'
 import { Card } from '@heroui/react/card'
 import { Chip } from '@heroui/react/chip'
@@ -51,9 +51,11 @@ function AutosaveMemberField({
 }) {
   const [draft, setDraft] = useState<string | null>(null)
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  const saving = useRef(false)
+  const inputRef = useRef<HTMLInputElement>(null)
 
-  async function saveOnBlur(input: string) {
-    if (status === 'saving' || draft === null) return
+  async function saveDraft(input: string) {
+    if (saving.current) return
     const value = input.trim() || null
     if (value === (savedValue || null)) {
       setDraft(null)
@@ -61,6 +63,7 @@ function AutosaveMemberField({
       return
     }
 
+    saving.current = true
     setStatus('saving')
     try {
       await save(value)
@@ -68,12 +71,15 @@ function AutosaveMemberField({
       setStatus('saved')
     } catch {
       setStatus('error')
+    } finally {
+      saving.current = false
     }
   }
 
   return (
     <div className={className}>
       <FieldInput
+        ref={inputRef}
         size="sm"
         label={label}
         placeholder={placeholder}
@@ -84,10 +90,27 @@ function AutosaveMemberField({
           setDraft(value)
           setStatus('idle')
         }}
-        onBlur={(event) => void saveOnBlur(event.currentTarget.value)}
+        onBlur={(event) => {
+          if (status === 'idle' && draft !== null) void saveDraft(event.currentTarget.value)
+        }}
       />
       {status === 'error' ? (
-        <p role="alert" className="mt-1 text-xs text-danger">Couldn’t save {label}. Reopen the field and leave it to retry.</p>
+        <div className="mt-1 flex flex-wrap items-center gap-x-2">
+          <p role="alert" className="text-xs text-danger">Couldn’t save {label}.</p>
+          <Button
+            variant="tertiary"
+            size="sm"
+            className="min-h-11"
+            aria-label={`Retry saving ${label}`}
+            onPress={() => {
+              if (draft === null) return
+              inputRef.current?.focus()
+              void saveDraft(draft)
+            }}
+          >
+            Retry
+          </Button>
+        </div>
       ) : (
         <p role="status" className="mt-1 min-h-4 text-xs text-default-600">
           {status === 'saving' ? 'Saving…' : status === 'saved' ? 'Saved' : ''}

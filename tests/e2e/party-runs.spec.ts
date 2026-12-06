@@ -8,7 +8,7 @@ const teammateId = '10000000-0000-0000-0000-000000000022'
 const timestamp = (clock: string) => `2026-11-28T${clock}.000Z`
 const runStart = timestamp('19:00:00')
 const runFinish = timestamp('19:10:00')
-const timedRun = 'Record a timed run or enter a manual recap'
+const timedRun = 'Start timed run'
 
 test.use({ timezoneId: 'UTC', locale: 'en-US' })
 
@@ -67,6 +67,7 @@ test('an organizer can save and revisit either detected mapping block without ch
   await mockRoster(page)
   const savedRuns: PartyRunSession[] = []
   const runWrites: string[] = []
+  let failedImportId: string | undefined
   page.on('request', request => {
     if (/\/rpc\/(start_party_run_session|import_party_run_session|save_party_run_review)$/.test(request.url())) {
       runWrites.push(request.url().split('/').pop() ?? '')
@@ -83,6 +84,11 @@ test('an organizer can save and revisit either detected mapping block without ch
       p_finished_at: earlier ? earlierFinish : importedFinish,
       p_summary: earlier ? earlierSummary : importedSummary,
     })
+    if (earlier && !failedImportId) {
+      failedImportId = body.p_session_id
+      return route.fulfill({ status: 503, json: { message: 'Save unavailable. Try again.' } })
+    }
+    if (earlier) expect(body.p_session_id).toBe(failedImportId)
     const run: PartyRunSession = {
       id: earlier ? body.p_session_id : '30000000-0000-0000-0000-000000000091',
       group_id: groupId, recorder_id: userId, participant_ids: [userId],
@@ -103,7 +109,9 @@ test('an organizer can save and revisit either detected mapping block without ch
   })
 
   await page.goto('/dashboard/runs')
-  const importer = page.getByRole('region', { name: 'Record your first run' })
+  await expect(page.getByRole('region', { name: 'Run history' })).toContainText('No saved runs yet')
+  await page.getByRole('button', { name: 'Import log' }).click()
+  const importer = page.getByRole('region', { name: 'Import a party run' })
   const input = importer.getByLabel('Select Client.txt')
   await expect(importer.getByRole('checkbox')).toHaveCount(0)
   await input.setInputFiles(clientLog(['19:00:00', '@From FixturePrivateCharacter: discarded chat']))
@@ -133,6 +141,7 @@ test('an organizer can save and revisit either detected mapping block without ch
   await importer.getByText('Drop Client.txt here', { exact: true }).dispatchEvent('drop', { dataTransfer })
   await dataTransfer.dispose()
 
+  await expect(importer.getByRole('heading', { name: 'Review detected maps' })).toBeFocused()
   const detectedTimes = importer.getByRole('group', { name: 'Detected run window' }).locator('time')
   await expect(detectedTimes.first()).toHaveAttribute('datetime', importedStart)
   await expect(detectedTimes.last()).toHaveAttribute('datetime', importedFinish)
@@ -142,7 +151,7 @@ test('an organizer can save and revisit either detected mapping block without ch
   await expect(breakdown.getByRole('listitem')).toHaveText([/Strand.*Area level 83/, /Dunes.*Area level 83/])
   await expect(importer.getByText('Map activity', { exact: true })).toBeVisible()
 
-  await input.setInputFiles({ name: 'wrong.csv', mimeType: 'text/csv', buffer: Buffer.from('not a log') })
+  await importer.getByLabel('Change file').setInputFiles({ name: 'wrong.csv', mimeType: 'text/csv', buffer: Buffer.from('not a log') })
   await expect(importer.getByRole('alert')).toContainText('Choose a .txt file')
   await expect(importer.getByRole('button', { name: 'Save run recap' })).toHaveCount(0)
   await input.setInputFiles(fixture)
@@ -152,27 +161,42 @@ test('an organizer can save and revisit either detected mapping block without ch
   await expect(detectedTimes.last()).toHaveAttribute('datetime', earlierFinish)
   await expect(breakdown).toContainText('Area level 80')
   await expect(breakdown).toContainText('1 return visit')
-  await breakdown.getByText('2 visits', { exact: true }).click()
-  await expect(breakdown.locator('time[datetime="2026-11-28T17:03:03.000Z"]')).toBeVisible()
+  const mapRow = breakdown.getByRole('button', { name: /2 visits/ })
+  await mapRow.click()
+  await expect(mapRow).toHaveAttribute('aria-pressed', 'true')
+  const visits = breakdown.getByRole('region', { name: 'Map visits' })
+  await expect(visits.locator('time[datetime="2026-11-28T17:03:03.000Z"]')).toBeVisible()
+  await expect(importer.locator('.runs-profile-visit[data-active]')).toHaveCount(2)
   expect(runWrites).toEqual([])
+  await importer.getByRole('button', { name: 'Save run recap' }).click()
+  await expect(importer.getByRole('alert')).toContainText('Save unavailable. Try again.')
+  await expect(detectedSession).toHaveValue('1')
+  await expect(breakdown).toContainText('Area level 80')
   await importer.getByRole('button', { name: 'Save run recap' }).click()
 
   const history = page.getByRole('region', { name: 'Run history' })
   const selected = history.getByRole('article', { name: 'Selected run recap' })
   await expect(selected).toContainText('Area level 80')
-  const nextImport = page.getByRole('region', { name: 'Import a party run' })
-  await nextImport.getByLabel('Select Client.txt').setInputFiles(fixture)
-  await expect(nextImport.getByLabel('Detected session')).toHaveValue('0')
-  await nextImport.getByRole('button', { name: 'Save run recap' }).click()
+  await expect(selected.getByRole('heading', { name: 'Party mapping' })).toBeFocused()
+  await expect(selected.getByRole('status')).toHaveText('Run recap saved.')
+  await expect(page).toHaveURL(new RegExp(`run=${failedImportId}$`))
+  await expect(importer).toHaveCount(0)
+  const mobile = (page.viewportSize()?.width ?? 1280) < 1024
+  if (mobile) await selected.getByRole('link', { name: 'Run history', exact: true }).click()
+  await page.getByRole('button', { name: 'Import log' }).click()
+  await input.setInputFiles(fixture)
+  await expect(detectedSession).toHaveValue('0')
+  await importer.getByRole('button', { name: 'Save run recap' }).click()
   await expect(selected.getByRole('region', { name: 'Map breakdown' })).toContainText('Dunes')
-  const saved = history.getByRole('list', { name: 'Saved runs' }).getByRole('button')
+  await expect(page).toHaveURL(/run=30000000-0000-0000-0000-000000000091$/)
+  if (mobile) await selected.getByRole('link', { name: 'Run history', exact: true }).click()
+  const saved = history.getByRole('list', { name: 'Saved runs' }).getByRole('link')
   await expect(saved).toHaveCount(3)
-  await expect(saved.nth(1)).toHaveAttribute('aria-pressed', 'true')
+  if (mobile) await expect(saved.nth(1)).toBeFocused()
   await saved.last().click()
-  await expect(saved.last()).toHaveAttribute('aria-pressed', 'true')
   await expect(selected.getByRole('region', { name: 'Map breakdown' })).toContainText('Beach')
-  expect(runWrites).toEqual(['import_party_run_session', 'import_party_run_session'])
-  await history.getByRole('button', { name: 'Compare teammate logs' }).click()
+  expect(runWrites).toEqual(['import_party_run_session', 'import_party_run_session', 'import_party_run_session'])
+  await history.getByRole('link', { name: 'Compare teammate logs' }).click()
   await expect(history.getByRole('list', { name: 'Member log comparison' })).toContainText('Recorder')
   await expect(history.getByRole('button', { name: 'Add my log' })).toHaveCount(0)
 })
@@ -212,7 +236,10 @@ test('a teammate compares their own overlapping map visits without sending the l
   await page.goto('/dashboard/runs')
   await expect(page.getByRole('button', { name: 'Start run', exact: true })).toHaveCount(0)
   const history = page.getByRole('region', { name: 'Run history' })
-  await history.getByRole('button', { name: 'Compare teammate logs' }).click()
+  await history.getByRole('list', { name: 'Saved runs' }).getByRole('link').first().click()
+  await history.getByRole('link', { name: 'Compare teammate logs' }).click()
+  await expect(history.getByRole('region', { name: 'Map breakdown' })).toHaveCount(0)
+  await expect(page).toHaveURL(/view=compare/)
   const memberLogs = history.getByRole('list', { name: 'Member log comparison' })
   await expect(memberLogs.getByRole('listitem')).toHaveCount(1)
   await history.getByRole('button', { name: 'Add my log' }).click()
@@ -225,11 +252,11 @@ test('a teammate compares their own overlapping map visits without sending the l
     ['19:04:15', ': You have entered Beach.'],
     ['19:04:45', ': You have entered Hideout.'],
   ))
-  await expect(history.getByText('2 maps · 1 min in maps')).toBeVisible()
+  await expect(history.getByRole('figure', { name: 'Map activity' })).toContainText(/Time in maps\s*1 min/)
   expect(contributions).toEqual([])
   await history.getByRole('button', { name: 'Add log to recap' }).click()
   await expect(memberLogs.getByRole('listitem')).toHaveCount(2)
-  await expect(memberLogs.getByRole('listitem').filter({ hasText: 'Teammate' })).toContainText(/1 maps? · 0\.5 min/)
+  await expect(memberLogs.getByRole('listitem').filter({ hasText: 'Teammate' })).toContainText('1 candidate match · 30 sec overlap')
   await expect(history.getByText('1 of 2', { exact: true })).toBeVisible()
   await expect(history.getByRole('button', { name: 'Replace my log' })).toBeVisible()
 })
@@ -278,8 +305,8 @@ test('a party records and reviews a run without sending the client log', async (
   })
 
   await page.goto('/dashboard/runs')
-  await expect(page.getByRole('heading', { name: 'Record your first run' })).toBeVisible()
-  await page.getByText(timedRun, { exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Run history' })).toBeVisible()
+  await page.getByRole('button', { name: timedRun }).click()
   await expect(page.getByRole('checkbox', { name: /Recorder/ })).toBeChecked()
   await expect(page.getByRole('checkbox', { name: /Teammate/ })).not.toBeChecked()
   await page.getByRole('checkbox', { name: /Teammate/ }).check()
@@ -295,9 +322,10 @@ test('a party records and reviews a run without sending the client log', async (
       '2026/11/28 19:01:03 126 0000000b [INFO Client 72] : You have entered Hideout.',
     ].join('\n')),
   })
-  await expect(page.getByText('1 map · 1 min in maps')).toBeVisible()
+  await expect(page.getByRole('figure', { name: 'Map activity' })).toContainText(/Time in maps\s*1 min/)
   await page.getByRole('button', { name: 'Save run recap' }).click()
-  await expect(page.getByRole('region', { name: 'Run history' }).getByText('1 map · 1 min in maps')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Run history' }).getByRole('figure', { name: 'Map activity' }))
+    .toContainText(/Time in maps\s*1 min/)
 })
 
 test('a one-member legacy workspace can start and save a manual recap', async ({ page }) => {
@@ -334,9 +362,8 @@ test('a one-member legacy workspace can start and save a manual recap', async ({
   })
 
   await page.goto('/dashboard/runs')
-  await expect(page.getByRole('heading', { name: 'Record your first run' })).toBeVisible()
-  await expect(page.getByLabel('Select Client.txt')).toBeAttached()
-  await page.getByText(timedRun, { exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Run history' })).toBeVisible()
+  await page.getByRole('button', { name: timedRun }).click()
   await expect(page.getByRole('checkbox', { name: 'Fixture Player' })).toBeChecked()
   await page.getByRole('button', { name: 'Start run', exact: true }).click()
   await page.getByRole('button', { name: 'Finish run' }).click()
@@ -354,4 +381,31 @@ test('viewers see where run recaps appear and who can record', async ({ page }) 
   await expect(page.getByText(/admin or editor can .*run/i)).toBeVisible()
   await expect(page.getByRole('region', { name: 'Run history' }).getByText(/saved recaps will appear/i)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Start run', exact: true })).toHaveCount(0)
+})
+
+test('returning from a recap restores the selected history row', async ({ page }) => {
+  await mockApp(page, 'poe1')
+  const history = Array.from({ length: 20 }, (_, index): PartyRunSession => ({
+    id: `30000000-0000-0000-0000-${String(index + 1).padStart(12, '0')}`,
+    group_id: groupId,
+    recorder_id: userId,
+    participant_ids: [userId],
+    strategy_context: null,
+    started_at: runStart,
+    finished_at: runFinish,
+    status: 'completed',
+    review_summary: { version: 1, source: 'manual', reported_map_count: index + 1, reported_minutes: 8 },
+  }))
+  await page.route('**/rest/v1/rpc/list_party_run_sessions', route => route.fulfill({ json: history }))
+  await page.goto('/dashboard/runs')
+
+  const row = page.getByRole('list', { name: 'Saved runs' }).getByRole('link', { name: /15 maps/ })
+  await row.scrollIntoViewIfNeeded()
+  const position = await row.evaluate(element => element.closest('.workspace-reading')?.scrollTop)
+  await row.click()
+  await expect(page.getByRole('article', { name: 'Selected run recap' })).toContainText('15 maps · 8 minutes')
+  await page.goBack()
+
+  await expect(row).toBeFocused()
+  await expect.poll(() => row.evaluate(element => element.closest('.workspace-reading')?.scrollTop)).toBe(position)
 })

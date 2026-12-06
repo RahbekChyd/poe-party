@@ -1,7 +1,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path = public, extensions;
-SELECT plan(44);
+SELECT plan(49);
 
 INSERT INTO auth.users (id, email) VALUES
   ('17100000-0000-0000-0000-000000000001', 'private-organizer@example.invalid'),
@@ -17,6 +17,7 @@ INSERT INTO public.groups (id, name, invite_code, created_by, league) VALUES
   ('17300000-0000-0000-0000-000000000003', 'Private workspace', 'finder-cc', '17100000-0000-0000-0000-000000000001', 'Private League A (PL12345)');
 INSERT INTO public.group_members (group_id, user_id, role) VALUES
   ('17300000-0000-0000-0000-000000000001', '17100000-0000-0000-0000-000000000001', 'admin'),
+  ('17300000-0000-0000-0000-000000000001', '17100000-0000-0000-0000-000000000002', 'viewer'),
   ('17300000-0000-0000-0000-000000000002', '17100000-0000-0000-0000-000000000003', 'admin'),
   ('17300000-0000-0000-0000-000000000003', '17100000-0000-0000-0000-000000000001', 'admin');
 
@@ -59,6 +60,8 @@ SELECT is(public.list_party_finder_listings('Private League A (PL12345)'), '[]':
   'A private league board is empty for guests');
 SELECT is(public.get_party_finder_listing('17400000-0000-0000-0000-000000000003'), NULL::jsonb,
   'A guest cannot open a direct private listing link');
+SELECT ok(NOT (public.get_party_finder_listing('17400000-0000-0000-0000-000000000001') ? 'viewer_is_party_member'),
+  'Guest public detail omits viewer membership');
 RESET ROLE;
 
 SET LOCAL ROLE authenticated;
@@ -95,6 +98,8 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '17100000-0000-0000-0000-000000000001', true);
 SELECT is(public.my_party_finder_groups('Private League A (PL12345)')->0->>'is_private', 'true',
   'A verified admin can manage recruitment in the private league');
+SELECT is(public.get_party_finder_listing('17400000-0000-0000-0000-000000000003')->'viewer_is_party_member', 'true'::jsonb,
+  'Private detail identifies membership for the authorized viewer');
 SELECT is(jsonb_array_length(public.my_party_finder_groups()), 1, 'The legacy organizer view only shows verified public leagues');
 SELECT is(public.my_party_finder_groups('Public League A')->0->>'league', 'Public League A',
   'The organizer view follows the selected league');
@@ -107,6 +112,12 @@ SELECT is(public.list_party_finder_listings('Private League A (PL12345)')->0->>'
   'A verified player can browse the same private league');
 SELECT is(public.get_party_finder_listing('17400000-0000-0000-0000-000000000003')->>'is_private', 'true',
   'The direct listing is private and visible to players in the league');
+SELECT is(public.get_party_finder_listing('17400000-0000-0000-0000-000000000003')->'viewer_is_party_member', 'false'::jsonb,
+  'Matching league access does not imply party membership');
+SELECT is(public.get_party_finder_listing('17400000-0000-0000-0000-000000000001')->'viewer_is_party_member', 'true'::jsonb,
+  'A non-admin member can tell that a public listing belongs to their party');
+SELECT ok(NOT (public.list_party_finder_listings('Public League A')->0 ? 'viewer_is_party_member'),
+  'The shared board projection omits viewer membership');
 SELECT is(jsonb_array_length(public.list_party_finder_listings()), 2,
   'An authenticated legacy browse still excludes private listings');
 SELECT lives_ok($$ SELECT public.apply_to_party_finder_listing('17400000-0000-0000-0000-000000000003', 'Private league trial') $$,

@@ -77,7 +77,13 @@ export function GroupGate({ children }: GroupGateProps) {
                 <ChevronRight size={17} className="text-default-500 shrink-0" aria-hidden="true" />
               </button>
             ))}
-            <Link to="/party-finder" className={choiceClass} aria-labelledby="finder-label" aria-describedby="finder-choice">
+            <Link
+              to="/party-finder"
+              state={{ finderFromWorkspace: true }}
+              className={choiceClass}
+              aria-labelledby="finder-label"
+              aria-describedby="finder-choice"
+            >
               <Search size={19} className="text-default-500 shrink-0" aria-hidden="true" />
               <span className="min-w-0 flex-1">
                 <span id="finder-label" className="text-foreground block text-sm font-semibold">Find a party</span>

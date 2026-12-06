@@ -1,0 +1,110 @@
+@layer components {
+  .run-compare-clock {
+    --compare-map: color-mix(in oklab, var(--accent) 56%, var(--surface));
+    --compare-track-label: minmax(9rem, 11rem);
+    container: compare-clock / inline-size;
+    min-width: 0;
+  }
+
+  .run-compare-canvas {
+    border-block: 1px solid var(--separator);
+    background: color-mix(in oklab, var(--background) 72%, var(--surface));
+  }
+
+  .run-compare-ruler,
+  .run-compare-row {
+    display: grid;
+    min-width: 0;
+    gap: 0.5rem;
+    padding-inline: clamp(0.625rem, 3cqi, 1.25rem);
+  }
+
+  .run-compare-ruler {
+    padding-block: 0.75rem;
+    border-block-end: 1px solid var(--separator);
+  }
+
+  .run-compare-row {
+    padding-block: 0.875rem;
+  }
+
+  .run-compare-lane {
+    height: 2rem;
+    border-inline: 1px solid var(--separator);
+    background:
+      linear-gradient(var(--control-edge), var(--control-edge)) center / 100% 1px no-repeat,
+      var(--background);
+  }
+
+  .run-compare-visit {
+    inset-block: 0.4375rem;
+    border-radius: 0.1875rem;
+    background: var(--compare-map);
+  }
+
+  .run-compare-overlap {
+    inset-block: 0.4375rem;
+    border-block: 2px solid var(--highlight);
+    background: var(--accent);
+  }
+
+  .run-compare-legend-key {
+    width: 0.875rem;
+    height: 0.625rem;
+    flex-shrink: 0;
+    border-radius: 0.125rem;
+  }
+
+  .run-compare-legend-key[data-key='observed'] {
+    background: var(--compare-map);
+  }
+
+  .run-compare-legend-key[data-key='overlap'] {
+    border-block: 2px solid var(--highlight);
+    background: var(--accent);
+  }
+
+  .run-compare-legend-key[data-key='gap'] {
+    border: 1px solid var(--control-edge);
+    background: var(--background);
+  }
+
+  @container compare-clock (width >= 38rem) {
+    .run-compare-ruler,
+    .run-compare-row {
+      grid-template-columns: var(--compare-track-label) minmax(0, 1fr);
+      align-items: start;
+      gap: 1rem;
+    }
+
+    .run-compare-ruler > :only-child {
+      grid-column: 2;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .run-compare-stage {
+      animation: run-compare-enter 180ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+  }
+
+  @keyframes run-compare-enter {
+    from { opacity: 0.8; transform: translateY(0.25rem); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @media (forced-colors: active) {
+    .run-compare-lane { border-color: GrayText; }
+    .run-compare-visit,
+    .run-compare-legend-key[data-key='observed'] {
+      forced-color-adjust: none;
+      background: GrayText;
+    }
+    .run-compare-overlap,
+    .run-compare-legend-key[data-key='overlap'] {
+      forced-color-adjust: none;
+      border-color: CanvasText;
+      background: Highlight;
+    }
+  }
+}

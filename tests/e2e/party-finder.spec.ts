@@ -103,7 +103,7 @@ test('anonymous players can filter older listings and keep the deep link at sign
   const listingLink = page.getByRole('link', { name: listing.title, exact: true })
   await expect(listingLink).toBeVisible()
   await expect(listingLink).not.toContainText(listing.schedule)
-  await expect(page.getByRole('button', { name: /^(Post a listing|Manage listing)$/ })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /^(Post a listing|Manage listing)$/ })).toHaveCount(0)
   const search = page.getByRole('searchbox', { name: 'Filter listings' })
   await search.fill(listing.schedule)
   await expect(page.getByText('No listings match your search.')).toBeVisible()
@@ -149,9 +149,45 @@ test('anonymous players can switch between public league boards', async ({ page 
   await expect(page.getByText(privateListing.title)).toHaveCount(0)
 })
 
+test('returning from a listing restores the league, facets, scroll and focused result', async ({ page }) => {
+  const manyListings = Array.from({ length: 14 }, (_, index) => ({
+    ...standardListing,
+    title: `Standard map party ${index + 1}`,
+    id: `550e8400-e29b-41d4-a716-${String(index + 11).padStart(12, '0')}`,
+  }))
+  const selected = manyListings.at(-1)!
+  await page.route('**/rest/v1/rpc/list_party_finder_listings', route =>
+    route.fulfill({ json: route.request().postDataJSON().p_league === 'Standard' ? manyListings : [listing] }),
+  )
+  await page.route('**/rest/v1/rpc/get_party_finder_listing', route => route.fulfill({ json: selected }))
+  await page.goto('/party-finder')
+  await leaguePicker(page).click()
+  await page.getByRole('option', { name: 'Standard', exact: true }).click()
+  await page.getByRole('button', { name: /\bRole$/ }).click()
+  await page.getByRole('option', { name: 'Aurabot', exact: true }).click()
+  const search = page.getByRole('searchbox', { name: 'Filter listings' })
+  await search.fill('Amsterdam')
+  const result = page.getByRole('link', { name: selected.title, exact: true })
+  await result.scrollIntoViewIfNeeded()
+  const scroll = await page.evaluate(() => window.scrollY)
+  expect(scroll).toBeGreaterThan(0)
+  for (const useBoardLink of [true, false]) {
+    await result.click()
+    await expect(page.getByRole('heading', { name: selected.title })).toBeVisible()
+    if (useBoardLink) await page.getByRole('link', { name: 'Find a party', exact: true }).click()
+    else await page.goBack()
+    await expect(leaguePicker(page)).toContainText('Standard')
+    await expect(search).toHaveValue('Amsterdam')
+    await expect(page.getByRole('button', { name: /\bRole$/ })).toContainText('Aurabot')
+    await expect(result).toBeFocused()
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scroll)
+  }
+})
+
 test('an eligible founder can open and explicitly publish a public listing', async ({ page }) => {
   await mockApp(page, 'poe1', [], { workspaces: [covensWorkspace] })
   let published: typeof publicDetails | null = null
+  let canPublish = false
   const updatedOther = 'Loot goes to the mapper. Casual T16 rotation.'
   await page.route('**/rest/v1/rpc/my_party_finder_groups', route => {
     expect(route.request().postDataJSON()).toEqual({ p_league: listing.league })
@@ -167,6 +203,7 @@ test('an eligible founder can open and explicitly publish a public listing', asy
   await page.route('**/rest/v1/rpc/publish_party_finder_listing_details', route => {
     const expected = published ? { ...publicDetails, other: updatedOther } : publicDetails
     expect(route.request().postDataJSON()).toEqual({ p_group_id: groupId, p_title: listing.title, p_details: expected })
+    if (!canPublish) return route.fulfill({ status: 503, json: { message: 'Fixture posting unavailable' } })
     published = expected
     return route.fulfill({ json: listing.id })
   })
@@ -174,7 +211,7 @@ test('an eligible founder can open and explicitly publish a public listing', asy
   await page.goto('/party-finder')
   await expect(page.getByText('No parties recruiting yet', { exact: true })).toBeVisible()
   await expect(leaguePicker(page)).toContainText(listing.league)
-  await page.getByRole('button', { name: 'Post a listing', exact: true }).click()
+  await page.getByRole('link', { name: 'Post a listing', exact: true }).click()
   const publicName = page.getByRole('textbox', { name: 'Public listing name' })
   await expect(publicName).toBeVisible()
   await expect(publicName).toBeFocused()
@@ -210,18 +247,28 @@ test('an eligible founder can open and explicitly publish a public listing', asy
   expect(violations.filter(item => item.impact === 'serious' || item.impact === 'critical')).toEqual([])
   await page.keyboard.press('Escape')
   await editor.getByRole('button', { name: 'Publish for seven days' }).click()
+  await expect(page.getByRole('alert')).toHaveText('Fixture posting unavailable')
+  await expect(publicName).toHaveValue(listing.title)
+  await expect(roles).toHaveText(formattedRoles)
+  canPublish = true
+  await editor.getByRole('button', { name: 'Publish for seven days' }).click()
+  await expect(page.getByText('Listing published.', { exact: true })).toBeFocused()
+  await expect(page.getByText(/^Live · Expires/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Copy Discord post' })).toBeVisible()
+  await expect(page.locator('[role="img"][aria-labelledby]')).toHaveCount(0)
+  await page.getByRole('link', { name: 'Browse parties' }).click()
   const card = page.getByRole('article').filter({ has: page.getByRole('link', { name: listing.title }) })
   await expect(card.getByText(formattedRoles, { exact: true })).toBeVisible()
   await expect(card).not.toContainText(/play times|flexible/i)
   expect(published).toEqual(publicDetails)
-  await page.locator('header').getByRole('button', { name: 'Manage listing', exact: true }).click()
+  await page.locator('header').getByRole('link', { name: 'Manage listing', exact: true }).click()
   await expect(publicName).toBeFocused()
   await expect(publicName).toHaveValue(listing.title)
   await expect(editor).not.toContainText(/play times|time zone/i)
   await expect(roles).toHaveText(formattedRoles)
   await editor.getByRole('textbox', { name: /\bother\b/i }).fill(updatedOther)
   await page.getByRole('button', { name: 'Save and renew' }).click()
-  await expect(page.getByRole('region', { name: 'Recruiting parties' }).getByText(updatedOther)).toBeVisible()
+  await expect(page.getByText('Listing renewed.', { exact: true })).toBeFocused()
   expect(published).toEqual({ ...publicDetails, other: updatedOther })
 })
 
@@ -233,7 +280,7 @@ test('managing an older listing carries its free text into Other', async ({ page
   }] }))
 
   await page.goto('/party-finder')
-  await page.locator('header').getByRole('button', { name: 'Manage listing', exact: true }).click()
+  await page.locator('header').getByRole('link', { name: 'Manage listing', exact: true }).click()
   const publicName = page.getByRole('textbox', { name: /^Public listing name\*?$/ })
   await expect(publicName).toHaveValue(listing.title)
   const editor = editorFor(page, publicName)
@@ -287,7 +334,7 @@ test('renewing preserves existing roles and saved schedules without showing sche
   for (const role of retainedRoles) await expect(card).toContainText(role)
   const savedSchedule = /play times|22:30|Europe\/Copenhagen/i
   await expect(card).not.toContainText(savedSchedule)
-  await page.locator('header').getByRole('button', { name: 'Manage listing', exact: true }).click()
+  await page.locator('header').getByRole('link', { name: 'Manage listing', exact: true }).click()
   const name = page.getByRole('textbox', { name: 'Public listing name' })
   await expect(name).toHaveValue(listing.title)
   const editor = editorFor(page, name)
@@ -303,7 +350,7 @@ test('renewing preserves existing roles and saved schedules without showing sche
     p_details: saved,
   })
 
-  await card.getByRole('link', { name: listing.title }).click()
+  await page.getByRole('link', { name: 'View public listing' }).click()
   const details = page.getByRole('region', { name: 'Recruiting details' })
   await expect(details.getByText('Open roles')).toBeVisible()
   await expect(details).not.toContainText(savedSchedule)
@@ -324,7 +371,7 @@ test('eligible organizers can start a listing from the header of a populated Fin
 
   await page.goto('/party-finder')
   await expect(page.getByRole('link', { name: listing.title })).toBeVisible()
-  await page.locator('header').getByRole('button', { name: 'Post a listing', exact: true }).click()
+  await page.locator('header').getByRole('link', { name: 'Post a listing', exact: true }).click()
   const publicName = page.getByRole('textbox', { name: 'Public listing name' })
   await expect(publicName).toBeFocused()
   await expect(publicName).toHaveValue('')
@@ -364,7 +411,7 @@ test('an active private workspace sets the board and supplies the posting party'
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
     await page.evaluate(() => document.documentElement.clientWidth),
   )
-  const post = page.locator('header').getByRole('button', { name: 'Post a listing', exact: true })
+  const post = page.locator('header').getByRole('link', { name: 'Post a listing', exact: true })
   await expect(post).toBeInViewport()
   await post.click()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
@@ -380,10 +427,13 @@ test('an active private workspace sets the board and supplies the posting party'
   )
 
   await editor.getByRole('button', { name: 'Publish for seven days' }).click()
+  await expect(page.getByText('Listing published.', { exact: true })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Copy listing link' })).toBeVisible()
+  await page.getByRole('link', { name: 'Browse parties' }).click()
   const card = page.getByRole('article').filter({ has: page.getByRole('link', { name: privateListing.title }) })
-  await expect(card).toContainText(privateDetails.other)
+  await expect(card).toContainText('Carry, Aurabot')
   await expect(card).not.toContainText(/play times|flexible/i)
-  const manage = page.locator('header').getByRole('button', { name: 'Manage listing', exact: true })
+  const manage = page.locator('header').getByRole('link', { name: 'Manage listing', exact: true })
   await expect(manage).toBeVisible()
   await leaguePicker(page).click()
   await page.getByRole('option', { name: listing.league, exact: true }).click()
@@ -401,7 +451,7 @@ test('a player without a workspace sees their current character’s available le
   await page.goto('/party-finder')
   await expect(leaguePicker(page)).toContainText(privateListing.league)
   await expect(page.getByRole('link', { name: privateListing.title })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Post a listing', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Post a listing', exact: true })).toHaveCount(0)
 })
 
 test('visitors can retry a Finder listings failure', async ({ page }) => {
@@ -486,7 +536,7 @@ test('a listing organizer opens their card by keyboard and sees management detai
   await page.route('**/rest/v1/rpc/get_party_finder_listing', route => {
     expect(route.request().postDataJSON()).toEqual({ p_listing_id: privateListing.id })
     expect(accountVerified()).toBe(true)
-    return route.fulfill({ json: { ...privateListing, details: privateDetails } })
+    return route.fulfill({ json: { ...privateListing, details: privateDetails, viewer_is_party_member: true } })
   })
   await page.route('**/rest/v1/rpc/my_party_finder_groups', async route => {
     expect(route.request().postDataJSON()).toEqual({ p_league: privateListing.league })
@@ -520,7 +570,7 @@ test('a listing organizer opens their card by keyboard and sees management detai
     releaseLookup()
   }
   await expect(page.getByRole('heading', { name: 'You manage this listing' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'View Finder activity' })).toHaveAttribute('href', '/party-finder')
+  await expect(page.getByRole('link', { name: 'View Finder activity' })).toHaveAttribute('href', '/party-finder?view=recruitment')
   await expect(apply).toHaveCount(0)
   await expect(page.getByRole('textbox', { name: 'Your role, availability, and farming experience' })).toHaveCount(0)
 })
@@ -532,7 +582,7 @@ test('a signed-in player with league access can apply from a private link withou
   await page.route('**/rest/v1/rpc/get_party_finder_listing', route => {
     expect(route.request().postDataJSON()).toEqual({ p_listing_id: privateListing.id })
     expect(accountVerified()).toBe(true)
-    return route.fulfill({ json: { ...privateListing, details: privateDetails } })
+    return route.fulfill({ json: { ...privateListing, details: privateDetails, viewer_is_party_member: false } })
   })
   await page.route('**/rest/v1/rpc/my_party_finder_applications', route =>
     route.fulfill({ json: application ? [application] : [] }),
@@ -559,7 +609,63 @@ test('a signed-in player with league access can apply from a private link withou
   await expect(page.getByRole('region', { name: 'Recruiting details' }).getByText(privateDetails.other)).toBeVisible()
   await page.getByLabel('Your role, availability, and farming experience').fill('Aura support on weekends.')
   await page.getByRole('button', { name: 'Send application' }).click()
+  await expect(page.getByText('Application sent.', { exact: true })).toBeFocused()
+  await expect(page.locator('[role="img"][aria-labelledby]')).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'View your application' })).toBeVisible()
   await page.getByRole('link', { name: 'View your application' }).click()
-  await expect(page.getByText('Sent · pending')).toBeVisible()
+  await expect(page.getByRole('heading', { name: privateListing.title })).toBeFocused()
+  await expect(page.getByText('Awaiting response')).toBeVisible()
+})
+
+test('members of a recruiting party see their membership instead of an application form', async ({ page }) => {
+  await seedSignedIn(page)
+  await page.route('**/rest/v1/rpc/get_party_finder_listing', route =>
+    route.fulfill({ json: { ...listing, viewer_is_party_member: true } }),
+  )
+  await page.goto(listingPath)
+  await expect(page.getByText('You’re already a member of this party.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Send application' })).toHaveCount(0)
+})
+
+test('recruitment keeps confirmations and outcomes on the listing and the selected application', async ({ page }) => {
+  await mockApp(page, 'poe1', [], { workspaces: [covensWorkspace] })
+  const applicant = {
+    id: 'fixture-received', listing_id: listing.id, title: listing.title, league: listing.league,
+    is_private: false, note: 'Carry, evenings in Europe.', status: 'pending', is_applicant: false,
+    contact_name: null, trial_played: false, played_again: false,
+  }
+  let closed = false
+  await page.route('**/rest/v1/rpc/my_party_finder_groups', route => route.fulfill({ json: [{
+    id: groupId, name: 'Fixture public party', league: listing.league, is_private: false,
+    listing, listing_id: listing.id, listing_open: !closed,
+  }] }))
+  await page.route('**/rest/v1/rpc/my_party_finder_applications', route => route.fulfill({ json: [applicant] }))
+  await page.route('**/rest/v1/rpc/decide_party_finder_application', route => {
+    expect(route.request().postDataJSON()).toEqual({ p_application_id: applicant.id, p_action: 'declined' })
+    applicant.status = 'declined'
+    return route.fulfill({ status: 204 })
+  })
+  await page.route('**/rest/v1/rpc/close_party_finder_listing', route => {
+    expect(route.request().postDataJSON()).toEqual({ p_listing_id: listing.id })
+    closed = true
+    return route.fulfill({ status: 204 })
+  })
+  await page.goto('/party-finder?view=recruitment')
+  await expect(page.getByText('You haven’t sent any applications.')).toBeVisible()
+  await page.getByRole('link', { name: 'Received', exact: true }).click()
+  const application = page.getByRole('article').filter({ hasText: applicant.note })
+  await application.getByRole('button', { name: 'Decline', exact: true }).click()
+  await expect(application.getByRole('button', { name: 'Confirm decline' })).toBeFocused()
+  expect(applicant.status).toBe('pending')
+  await application.getByRole('button', { name: 'Cancel' }).click()
+  await expect(application.getByRole('button', { name: 'Decline', exact: true })).toBeFocused()
+  await application.getByRole('button', { name: 'Decline', exact: true }).click()
+  await application.getByRole('button', { name: 'Confirm decline' }).click()
+  await expect(application.getByText('Application declined.')).toBeFocused()
+  await page.getByRole('button', { name: 'Close listing', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Confirm close' })).toBeFocused()
+  expect(closed).toBe(false)
+  await page.getByRole('button', { name: 'Confirm close' }).click()
+  await expect(page.getByText('Listing closed.')).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Copy Discord post' })).toHaveCount(0)
 })

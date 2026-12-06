@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from './fixture'
 import { covensWorkspace, mockApp, standardWorkspace } from './ui-data'
 
@@ -27,9 +28,10 @@ for (const workspaces of [[covensWorkspace], [covensWorkspace, standardWorkspace
     await expect(prompt(page)).toHaveCount(0)
     resolveEligibility()
     await expect(prompt(page)).toBeVisible()
-    const main = page.getByRole('main')
-    await expect(main.getByRole('link', { name: 'Find a party', exact: true })).toHaveAttribute('href', '/party-finder')
-    await expect(main.getByRole('link', { name: 'Party runs', exact: true })).toHaveCount(0)
+    const teammateActions = page.getByRole('complementary', { name: 'Looking for teammates?' })
+    await expect(teammateActions.getByRole('link', { name: 'Find a party', exact: true })).toHaveAttribute('href', '/party-finder')
+    const runSummary = page.getByRole('region', { name: 'Run summary' })
+    await expect(runSummary.getByRole('link', { name: 'Party runs', exact: true })).toHaveAttribute('href', '/dashboard/runs')
     expect(eligibilityCalls).toEqual([{ authorization: 'Bearer fixture-access', args: {} }])
   })
 }
@@ -71,7 +73,8 @@ test('Runs and Party navigation remain useful outside the Today prompt', async (
   } else {
     await nav.getByRole('group', { name: 'Runs' }).getByRole('link', { name: 'Party runs', exact: true }).click()
   }
-  await expect(page.getByRole('heading', { name: 'Record your first run' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Party runs', level: 1 })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Import log', exact: true })).toBeVisible()
 
   await switcher(page).click()
   await page.getByRole('menuitemradio', { name: 'PoE2 Fixture Party' }).click()
@@ -81,6 +84,7 @@ test('Runs and Party navigation remain useful outside the Today prompt', async (
   await nav.getByRole('link', { name: 'Today', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible()
   await expect(prompt(page)).toHaveCount(0)
+  await expect(page.getByRole('main').getByRole('link', { name: 'Party runs', exact: true })).toHaveCount(0)
   await expect(nav.getByRole('link', { name: 'Party runs', exact: true })).toHaveCount(0)
 
   if (testInfo.project.name === 'chromium-mobile') {
@@ -108,7 +112,10 @@ test('a founder can create a party and redeem an invitation through the party sw
       ...(accepted ? [{ role: 'viewer', group: joined }] : []),
     ] })
   })
-  await page.route('**/rest/v1/groups?*', route => route.fulfill({ json: { game: 'poe1', league: 'Covens' } }))
+  await page.route('**/rest/v1/groups?*', route => {
+    const party = new URL(route.request().url()).searchParams.get('id') === `eq.${joined.id}` ? joined : founded
+    return route.fulfill({ json: { name: party.name, league: party.league, game: party.game } })
+  })
   await page.route(eligibilityRpc, route => route.fulfill({ json: created && !accepted }))
   await page.route('**/rest/v1/rpc/create_group_with_owner', route => {
     expect(route.request().postDataJSON()).toMatchObject({ p_name: founded.name, p_game: 'poe1', p_league: 'Covens', p_is_solo: false })
@@ -128,10 +135,15 @@ test('a founder can create a party and redeem an invitation through the party sw
   await create.getByRole('button', { name: /league/i }).click()
   await page.getByRole('option', { name: 'Covens', exact: true }).click()
   await create.getByRole('button', { name: 'Create a party', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'First Party is ready' })).toBeFocused()
+  await expect(page.getByText('Choose a character now, or set one later in Members.')).toBeVisible()
   await page.getByRole('button', { name: 'Choose later' }).click()
   await expect(switcher(page)).toHaveAccessibleName(/First Party/)
   await expect(prompt(page)).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Copy party invite code' })).toBeVisible()
+  await expect(page.getByRole('complementary', { name: 'Looking for teammates?' })
+    .getByRole('button', { name: 'Copy party invite code' })).toBeVisible()
+  const { violations } = await new AxeBuilder({ page }).withRules(['role-img-alt']).analyze()
+  expect(violations).toEqual([])
 
   await switcher(page).click()
   const menu = page.getByRole('menu', { name: /switch group/i })
@@ -141,6 +153,7 @@ test('a founder can create a party and redeem an invitation through the party sw
   const redeem = page.getByRole('dialog', { name: 'Redeem invitation' })
   await redeem.getByRole('textbox', { name: 'Invite Code' }).fill(' INVITED ')
   await redeem.getByRole('button', { name: 'Redeem invitation', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'You joined Joined Party' })).toBeFocused()
   await page.getByRole('button', { name: 'Choose later' }).click()
   await expect(switcher(page)).toHaveAccessibleName(/Joined Party/)
   await expect(prompt(page)).toHaveCount(0)

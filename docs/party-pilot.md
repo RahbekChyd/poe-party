@@ -6,28 +6,34 @@ available from the homepage and the Party menu.
 
 ## Import and compare party runs
 
+Party Runs is available in local Vite development. Built deployments hide the
+page by default. Set `VITE_PARTY_RUNS_ENABLED=true` on a staging review build
+when the recap is ready for pilot feedback.
+
 After mapping in a PoE1 workspace, an admin or editor can open **Runs → Party
-runs** and select `logs/Client.txt` on the computer that recorded it. The browser
-uses English area messages and map-generation records to find complete map
-visits. A gap of more than 30 minutes starts another block. Review the first
-and last visit times before saving, or choose from the eight most recent usable
-blocks in the file. To set a specific time window or enter a manual
+runs**, choose **Import log**, and select `logs/Client.txt` on the computer that
+recorded it. The browser uses English area messages and map-generation records
+to find complete map visits. A gap of more than 30 minutes starts another block.
+Review the first and last visit times before saving, or choose from the eight
+most recent usable blocks in the file. To set a specific time window or enter a manual
 recap, start a timed run before mapping and select the one to six party
-members who are playing.
+members who are playing. Saving opens the recap directly. Use run history
+to return to earlier recaps.
 
 Open **Compare teammate logs** on a saved log recap. A current workspace
 member can add their own log to the recap. GGG's Account Characters API lists
 characters for the authorized account. Party runs use the log for timings
 and the signed-in member for attribution. [Account Characters API](https://www.pathofexile.com/developer/docs/reference#account-characters)
 
-The recap shows a timeline of observed map visits, time outside those visits,
-and a map breakdown with entry times, area levels, and returns. Time outside
+The recap graphs observed map visits and shows how the run time breaks down.
+Select a map to inspect its individual visits, area level, and returns. Time outside
 tracked visits can include hideouts, loading, side areas, or missing evidence.
 Area level comes from the generation event. The recap measures time in an
 area, and map counts represent detected instances with at least one complete
 visit. Loot, boss kills, and map completion need separate evidence. [Mapwatch log notes](https://github.com/mapwatch/mapwatch/blob/master/README-archived.md#the-map-i-just-finished-isnt-included-in-todays-statistics-yet) · [TraXile](https://github.com/dermow/Traxile#-features)
 
-Teammate comparisons pair same-area visits that overlap in time, checking
+The comparison aligns the recorder and teammate timelines to the same run
+window. It pairs same-area visits that overlap in time, checking
 area levels when both logs have them. Ambiguous pairs are excluded. Treat
 matches as candidate shared visits until real logs establish how reliably
 they identify the same instance.
@@ -39,8 +45,9 @@ Apply migrations through `0102` before testing import-first recaps and teammate 
 
 ## Recruit by league
 
-Apply migrations through 0100 using the [reviewed staging workflow](manual-release-runbook.md)
-before releasing the updated form. Environments adopting league-scoped Finder
+Apply migrations through `0103` using the [reviewed staging workflow](manual-release-runbook.md)
+before releasing the redesigned Finder. The listing detail uses the viewer's membership
+to choose the right application action. Environments adopting league-scoped Finder
 also need the updated `poe-public-leagues` Edge Function from the 0099 rollout.
 Finder gets public PoE1 leagues from GGG and reuses the existing `account:leagues`
 scope to verify each signed-in player's private league access. It opens on the
@@ -51,9 +58,11 @@ listings and their detail links require verified access to that league. Verified
 admins post in the party's saved league, including when they are the only member.
 Listings expire after seven days unless renewed. Applications are private and
 players still redeem a workspace invitation to join after a trial.
-Open a listing by clicking anywhere on its card. Current party members cannot
-apply to their own party. Organizers see a link to their Finder activity from
-their listing.
+Open a listing from the results to see the full farming notes and apply for a
+trial. Back returns you to the same league and filters. Use **Recruitment** to
+manage listings and review sent or received applications. Current party members
+see their membership on the listing. Organizers can share a listing after
+publishing or renewing it.
 
 ### Listing details
 
