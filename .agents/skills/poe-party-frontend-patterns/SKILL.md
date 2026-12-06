@@ -49,6 +49,12 @@ For public preview/legal changes, read `references/frontend-seo.md` and repo `do
 
 Public routes with real anonymous functionality, such as Analysis, Directory, Services, and Strategies, should feel usable-first rather than gated. Avoid intro-level login/unlock cards, repeated "guest" or "signed-in features" copy, and primary connect-account CTAs on those pages. Keep sign-in as a quiet secondary path, and reserve stronger gated/private-workspace framing for sample or locked panels that truly require account data.
 
+## Early Visual Review
+
+- For a new screen or a substantial redesign, identify what the user should notice first and the main action they should be able to take. Render that slice early with realistic, sanitized fixture data. Show the user the populated desktop and mobile views while the hierarchy and interaction are still easy to change.
+- Include the result of the main action in the preview. If the design changes how a selection, reveal, or transition feels, show that interaction in a short recording or a clickable preview when practical.
+- Assess the rendered hierarchy, readability, density, and interaction directly against the brief. Report that visual assessment separately from passing browser, accessibility, and build checks. Use feedback from the early preview to guide the remaining implementation.
+
 ## Verification
 
 Run the smallest useful checks, then broaden when shared behavior changed:
