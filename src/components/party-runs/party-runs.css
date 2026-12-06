@@ -211,24 +211,27 @@
 }
 
 .runs-profile-track {
-  height: 5rem;
-  border: 1px solid var(--separator);
-  border-radius: 0.65rem;
-  background-color: var(--background);
+  height: 8.5rem;
 }
 
-.runs-profile-visit {
-  bottom: 0;
-  border: 1px solid var(--accent);
-  border-bottom: 0;
-  border-radius: 0.25rem 0.25rem 0 0;
-  background-color: color-mix(in oklab, var(--accent) 25%, var(--background));
-  background-image: linear-gradient(0deg, transparent, color-mix(in oklab, var(--accent) 34%, transparent));
-  transition: opacity 240ms var(--runs-ease), background-color 240ms var(--runs-ease);
+.runs-chart-tick {
+  fill: var(--color-default-600);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
 }
 
-.runs-profile-visit[data-active] {
-  background-color: var(--accent);
+.runs-profile-visit path {
+  fill: color-mix(in oklab, var(--accent) 34%, var(--background));
+  stroke: var(--accent);
+  transition: opacity 240ms var(--runs-ease), fill 240ms var(--runs-ease);
+}
+
+.runs-profile-visit--active path {
+  fill: var(--accent);
+}
+
+.runs-profile-visit--muted path {
+  opacity: 0.4;
 }
 
 .runs-allocation {
@@ -456,7 +459,7 @@
   .runs-history-link,
   .runs-view-link,
   .runs-map-row,
-  .runs-profile-visit { transition: none; }
+  .runs-profile-visit path { transition: none; }
   .runs-inspector-content { animation: none; }
 }
 
@@ -464,7 +467,7 @@
   .runs-history-link[aria-current="true"],
   .runs-view-link[aria-current="page"],
   .runs-map-row[aria-pressed="true"] { border-color: Highlight; }
-  .runs-profile-visit,
   .runs-allocation-bar span,
   .runs-map-duration i { forced-color-adjust: none; background: Highlight; border-color: Highlight; }
+  .runs-profile-visit path { fill: Highlight; stroke: CanvasText; }
 }

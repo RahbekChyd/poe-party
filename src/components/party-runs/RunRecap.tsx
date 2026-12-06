@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import { ArrowUpRight, Clock3, MapPin, RotateCcw } from 'lucide-react'
 import { getPartyRunInsights } from '../../lib/party-run-comparison'
 import type { PartyRunLogWindow } from '../../lib/party-run-log'
-import { RunTime, RunTimelineAxis, RunTimelineTrack } from './RunTimeline'
+import { RunTime, RunTimelineTrack } from './RunTimeline'
 import { formatRunDuration } from './run-display'
 import type { PartyRunReview } from './usePartyRuns'
 
@@ -54,8 +54,8 @@ export function RunRecap({ summary, window, preview = false }: {
         </figcaption>
         {activity.elapsed > 0 && (
           <div className="runs-chart">
+            <p className="text-xs text-default-600">Visit duration</p>
             <RunTimelineTrack start={activity.startedAt} end={activity.finishedAt} visits={activity.visits} activeMap={selectedMap} profile />
-            <RunTimelineAxis start={activity.startedAt} end={activity.finishedAt} />
           </div>
         )}
         <div className="runs-allocation">

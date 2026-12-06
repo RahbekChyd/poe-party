@@ -166,7 +166,7 @@ test('an organizer can save and revisit either detected mapping block without ch
   await expect(mapRow).toHaveAttribute('aria-pressed', 'true')
   const visits = breakdown.getByRole('region', { name: 'Map visits' })
   await expect(visits.locator('time[datetime="2026-11-28T17:03:03.000Z"]')).toBeVisible()
-  await expect(importer.locator('.runs-profile-visit[data-active]')).toHaveCount(2)
+  await expect(importer.locator('.runs-profile-visit--active path')).toHaveCount(2)
   expect(runWrites).toEqual([])
   await importer.getByRole('button', { name: 'Save run recap' }).click()
   await expect(importer.getByRole('alert')).toContainText('Save unavailable. Try again.')
@@ -257,6 +257,13 @@ test('a teammate compares their own overlapping map visits without sending the l
   await history.getByRole('button', { name: 'Add log to recap' }).click()
   await expect(memberLogs.getByRole('listitem')).toHaveCount(2)
   await expect(memberLogs.getByRole('listitem').filter({ hasText: 'Teammate' })).toContainText('1 candidate match · 30 sec overlap')
+  const overlapMarks = memberLogs.locator('.run-compare-overlap path')
+  await expect(overlapMarks).toHaveCount(2)
+  const overlapShares = await overlapMarks.evaluateAll(marks => marks.map(mark => {
+    const path = mark as SVGGraphicsElement
+    return path.getBBox().width / path.ownerSVGElement!.viewBox.baseVal.width
+  }))
+  for (const share of overlapShares) expect(share).toBeCloseTo(0.1, 2)
   await expect(history.getByText('1 of 2', { exact: true })).toBeVisible()
   await expect(history.getByRole('button', { name: 'Replace my log' })).toBeVisible()
 })

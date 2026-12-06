@@ -31,21 +31,16 @@
   .run-compare-lane {
     height: 2rem;
     border-inline: 1px solid var(--separator);
-    background:
-      linear-gradient(var(--control-edge), var(--control-edge)) center / 100% 1px no-repeat,
-      var(--background);
+    background: var(--background);
   }
 
-  .run-compare-visit {
-    inset-block: 0.4375rem;
-    border-radius: 0.1875rem;
-    background: var(--compare-map);
+  .run-compare-visit path {
+    fill: var(--compare-map);
   }
 
-  .run-compare-overlap {
-    inset-block: 0.4375rem;
-    border-block: 2px solid var(--highlight);
-    background: var(--accent);
+  .run-compare-overlap path {
+    fill: var(--accent);
+    stroke: var(--highlight);
   }
 
   .run-compare-legend-key {
@@ -95,16 +90,16 @@
 
   @media (forced-colors: active) {
     .run-compare-lane { border-color: GrayText; }
-    .run-compare-visit,
     .run-compare-legend-key[data-key='observed'] {
       forced-color-adjust: none;
       background: GrayText;
     }
-    .run-compare-overlap,
     .run-compare-legend-key[data-key='overlap'] {
       forced-color-adjust: none;
       border-color: CanvasText;
       background: Highlight;
     }
+    .run-compare-visit path { fill: GrayText; }
+    .run-compare-overlap path { fill: Highlight; stroke: CanvasText; }
   }
 }
