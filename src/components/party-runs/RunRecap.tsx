@@ -35,7 +35,7 @@ export function RunRecap({ summary, window, preview = false }: {
   const indices = new Map(summary.maps.map((map, index) => [map.visits, index]))
   const longestMap = Math.max(...activity.maps.map(map => map.milliseconds))
   const selection = selectedMap === undefined ? undefined : activity.maps.find(map => indices.get(map.visits) === selectedMap)
-  const share = activity.elapsed ? Math.min(100, activity.inMaps / activity.elapsed * 100) : 0
+  const inMapsPercent = activity.elapsed ? Math.round(Math.min(100, activity.inMaps / activity.elapsed * 100)) : undefined
   const focusedVisit = visitAtTime(activity.visits, cursor.time)
 
   return (
@@ -75,13 +75,22 @@ export function RunRecap({ summary, window, preview = false }: {
             </div>
           </div>
         )}
-        <div className="runs-allocation">
-          <div className="runs-allocation-bar" aria-hidden="true"><span style={{ width: `${share}%` }} /></div>
-          <dl>
-            <div className="runs-observed"><dt>Time in maps</dt><dd>{formatRunDuration(activity.inMaps)}</dd></div>
-            <div><dt>Outside tracked visits</dt><dd>{formatRunDuration(activity.betweenVisits)}</dd></div>
-          </dl>
-        </div>
+        <dl className="runs-allocation">
+          <div className="runs-observed">
+            <dt>Time in maps</dt>
+            <dd>
+              <strong>{formatRunDuration(activity.inMaps)}</strong>
+              {inMapsPercent !== undefined && <span>{inMapsPercent}% of run</span>}
+            </dd>
+          </div>
+          <div>
+            <dt>Outside tracked visits</dt>
+            <dd>
+              <strong>{formatRunDuration(activity.betweenVisits)}</strong>
+              {inMapsPercent !== undefined && <span>{100 - inMapsPercent}% of run</span>}
+            </dd>
+          </div>
+        </dl>
       </figure>
 
       <section className="runs-breakdown" aria-label="Map breakdown">

@@ -214,6 +214,15 @@
   height: 8.5rem;
 }
 
+:is(.runs-profile-track, .run-compare-lane) .recharts-surface {
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:is(.runs-profile-track, .run-compare-lane) .recharts-surface g[tabindex="-1"]:focus {
+  outline: none;
+}
+
 .runs-chart-tick {
   fill: var(--color-default-600);
   font-size: 0.6875rem;
@@ -229,11 +238,11 @@
 
 .run-chart-scrubber {
   cursor: crosshair;
+  outline: none;
   touch-action: pan-y;
 }
 
 .run-chart-scrubber:focus-visible {
-  outline: none;
   stroke: var(--accent-readable);
   stroke-dasharray: 4 3;
 }
@@ -282,45 +291,29 @@
 
 .runs-allocation {
   display: grid;
-  gap: 0.5rem;
-}
-
-.runs-allocation-bar {
-  height: 0.42rem;
-  overflow: hidden;
-  border-radius: 1rem;
-  background: var(--surface-secondary);
-}
-
-.runs-allocation-bar span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--accent);
-}
-
-.runs-allocation dl,
-.runs-allocation dl div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.15rem 0.5rem;
-}
-
-.runs-allocation dl {
-  justify-content: space-between;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.5rem 1rem;
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid var(--separator);
   color: var(--color-default-600);
   font-size: 0.75rem;
 }
 
 .runs-allocation dd {
-  color: var(--foreground);
-  font-weight: 650;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.5rem;
+  margin-block-start: 0.15rem;
   font-variant-numeric: tabular-nums;
 }
 
-.runs-allocation .runs-observed dd {
+.runs-allocation dd strong {
+  color: var(--foreground);
+  font-size: 1rem;
+}
+
+.runs-allocation .runs-observed strong {
   color: var(--accent-readable);
 }
 
@@ -515,7 +508,6 @@
   .runs-history-link[aria-current="true"],
   .runs-view-link[aria-current="page"],
   .runs-map-row[aria-pressed="true"] { border-color: Highlight; }
-  .runs-allocation-bar span,
   .runs-map-duration i { forced-color-adjust: none; background: Highlight; border-color: Highlight; }
   .runs-profile-visit path { fill: Highlight; stroke: CanvasText; }
 }

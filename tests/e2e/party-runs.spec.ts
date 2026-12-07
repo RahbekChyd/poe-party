@@ -62,7 +62,7 @@ const earlierSummary: PartyRunLogReview = {
   }],
 }
 
-test('an organizer can save and revisit either detected mapping block without choosing party members', async ({ page }) => {
+test('an organizer can save and revisit either detected mapping block without choosing party members', async ({ page, hasTouch }) => {
   await mockApp(page, 'poe1')
   await mockRoster(page)
   const savedRuns: PartyRunSession[] = []
@@ -170,8 +170,12 @@ test('an organizer can save and revisit either detected mapping block without ch
     await timeline.hover({ position: { x: plot!.width / 2, y: plot!.height / 2 } })
     await expect(details).toContainText('Outside tracked visits')
   }
-  await timeline.focus()
+  if (hasTouch) await timeline.tap()
+  else await timeline.click()
+  await expect(timeline).toHaveCSS('outline-style', 'none')
+  await expect(timeline).toHaveCSS('stroke', 'none')
   await timeline.press('Home')
+  await expect(timeline).toHaveCSS('stroke-dasharray', '4px, 3px')
   await expect(timeline).toHaveAttribute('aria-valuetext', /Beach/)
   await timeline.press('ArrowRight')
   await expect(details).toContainText('Area level 80')
