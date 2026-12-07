@@ -9,12 +9,14 @@ export const Route = createFileRoute('/dashboard/runs')({
   },
   validateSearch: z.object({
     run: z.guid().optional().catch(undefined),
-    view: z.literal('compare').optional().catch(undefined),
+    view: z.enum(['compare', 'compare-runs']).optional().catch(undefined),
+    against: z.guid().optional().catch(undefined),
   }),
   component: PartyRunsRoute,
 })
 
 function PartyRunsRoute() {
-  const { run, view } = Route.useSearch()
-  return <PartyRunsPage selectedId={run} compare={view === 'compare'} />
+  const { run, view, against } = Route.useSearch()
+  return <PartyRunsPage selectedId={run} compare={view === 'compare'}
+    compareRuns={view === 'compare-runs'} comparisonId={against} />
 }

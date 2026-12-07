@@ -8,8 +8,11 @@ import { cn } from '../../lib/utils'
 import { DashboardNotice, DashboardPage, DashboardPageHeader } from '../ui/dashboard'
 import { RunComparison } from './RunComparison'
 import { RunLogReview } from './RunLogReview'
+import { RunLootEstimate } from './RunLootEstimate'
+import { RunDetailsPanel, RunPerformanceComparison } from './RunPerformanceComparison'
+import { WeeklyMapsPanel } from './RunPilotPanels'
 import { RunRecap } from './RunRecap'
-import { usePartyRunAction, usePartyRuns, type PartyRunSession } from './usePartyRuns'
+import { usePartyRunAction, usePartyRuns, usePartyRunSession, type PartyRunSession } from './usePartyRuns'
 import './party-runs.css'
 
 const runListDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -88,7 +91,8 @@ function StartPartyRun({
   )
 }
 
-type RunSelection = { run?: string; view?: 'compare' }
+type RunSelection = { run?: string; view?: 'compare' | 'compare-runs'; against?: string }
+type RunView = { selectedId?: string; compare: boolean; compareRuns?: boolean; comparisonId?: string }
 
 function RunPeriod({ run }: { run: PartyRunSession }) {
   const started = new Date(run.started_at)
@@ -102,17 +106,20 @@ function RunPeriod({ run }: { run: PartyRunSession }) {
   )
 }
 
-function RunHistory({ history, selectedId, compare, savedId, members, userId }: {
+function RunHistory({ history, selectedId, compare, compareRuns, comparisonId, savedId, members, userId, canOrganize, lookup }: RunView & {
   history: PartyRunSession[]
-  selectedId?: string
-  compare: boolean
   savedId?: string
   members?: GroupMember[]
   userId?: string
+  canOrganize: boolean
+  lookup?: ReturnType<typeof usePartyRunSession>
 }) {
-  const selected = selectedId ? history.find(run => run.id === selectedId) : history[0]
+  const selected = selectedId ? history.find(run => run.id === selectedId) ?? lookup?.data : history[0]
   const favoriteSetup = mostPlayedSetup(history)
-  const showCompare = compare && !!selectedId && !!userId && selected?.review_summary?.source === 'client_log'
+  const canCompare = !!userId && selected?.review_summary?.source === 'client_log'
+  const showCompare = compare && !!selectedId && canCompare
+  const showCompareRuns = !!compareRuns && !!selectedId && canCompare
+  const navigate = useNavigate({ from: '/dashboard/runs' })
   const heading = useRef<HTMLHeadingElement>(null)
   const listHeading = useRef<HTMLHeadingElement>(null)
   const historyList = useRef<HTMLUListElement>(null)
@@ -149,12 +156,15 @@ function RunHistory({ history, selectedId, compare, savedId, members, userId }: 
         </p>}
       </div>
       {selectedId && !selected && (
-        <DashboardNotice title="Recap unavailable">
+        lookup?.isPending ? <p role="status" className="text-sm text-default-600">Loading selected recap…</p> :
+        lookup?.isError ? <DashboardNotice title="Recap could not be loaded">
+          <button type="button" className="button button--ghost min-h-11" onClick={() => void lookup.refetch()}>Try again</button>
+        </DashboardNotice> : <DashboardNotice title="Recap unavailable">
           This run isn’t in your current workspace’s history.{' '}
           <Link to="/dashboard/runs" search={{}} className="text-brand-readable underline">Go to run history</Link>
         </DashboardNotice>
       )}
-      {!history.length ? (
+      {!history.length && !selected ? (
         <div className="runs-empty">
           <div className="runs-empty-art" aria-hidden="true"><Route size={58} strokeWidth={1} /></div>
           <div>
@@ -212,24 +222,35 @@ function RunHistory({ history, selectedId, compare, savedId, members, userId }: 
                 <h3 ref={heading} tabIndex={-1} className="wrap-anywhere">{runTitle(selected)}</h3>
                 <p className="mt-1 text-sm text-default-600">
                   <RunPeriod run={selected} />
-                  {' · '}{selected.participant_ids.length} {selected.participant_ids.length === 1 ? 'player' : 'players'}
+                  {' · '}{selected.participant_ids.length} recorded {selected.participant_ids.length === 1 ? 'participant' : 'participants'}
                 </p>
                 {savedId === selected.id && hasSelection && <p role="status" className="mt-2 text-sm text-success">Run recap saved.</p>}
               </header>
-              {selected.review_summary?.source === 'client_log' && userId && (
+              {canCompare && (
                 <nav aria-label="Run views" className="runs-view-switch">
                   <Link to="/dashboard/runs" search={{ run: selected.id }} activeOptions={{ exact: true }}
-                    aria-current={!showCompare ? 'page' : undefined} className={viewLinkClass}>Recap</Link>
+                    aria-current={!showCompare && !showCompareRuns ? 'page' : undefined} className={viewLinkClass}>Recap</Link>
                   <Link to="/dashboard/runs" search={{ run: selected.id, view: 'compare' }} activeOptions={{ exact: true }}
                     aria-current={showCompare ? 'page' : undefined} className={viewLinkClass}>Compare teammate logs</Link>
+                  <Link to="/dashboard/runs" search={{ run: selected.id, view: 'compare-runs', against: comparisonId }} activeOptions={{ exact: true }}
+                    aria-current={showCompareRuns ? 'page' : undefined} className={viewLinkClass}>Compare runs</Link>
                 </nav>
               )}
               {showCompare && userId ? (
                 <RunComparison key={selected.id} run={selected} userId={userId} members={members} />
+              ) : showCompareRuns ? (
+                <RunPerformanceComparison key={selected.id} run={selected} history={history} comparisonId={comparisonId}
+                  onSelect={against => void navigate({ search: { run: selected.id, view: 'compare-runs', against }, replace: true })} />
               ) : selected.review_summary ? (
-                <RunRecap key={selected.id} summary={selected.review_summary} window={selected.finished_at
-                  ? { started_at: selected.started_at, finished_at: selected.finished_at }
-                  : undefined} />
+                <div className="space-y-4" key={selected.id}>
+                  <RunRecap summary={selected.review_summary} window={selected.finished_at
+                    ? { started_at: selected.started_at, finished_at: selected.finished_at }
+                    : undefined} />
+                  {hasSelection && canCompare && <>
+                    <RunDetailsPanel run={selected} />
+                    <RunLootEstimate run={selected} canOrganize={canOrganize} userId={userId} />
+                  </>}
+                </div>
               ) : <p className="text-sm text-default-600">This run has no map summary.</p>}
             </article>
           )}
@@ -239,7 +260,7 @@ function RunHistory({ history, selectedId, compare, savedId, members, userId }: 
   )
 }
 
-function PartyRunWorkspace({ groupId, selectedId, compare }: { groupId: string; selectedId?: string; compare: boolean }) {
+function PartyRunWorkspace({ groupId, selectedId, compare, compareRuns, comparisonId }: RunView & { groupId: string }) {
   const { data: user } = useCurrentUser()
   const { group, role } = useActiveGroupContext(groupId)
   const roster = useGroupMembers(groupId)
@@ -259,12 +280,16 @@ function PartyRunWorkspace({ groupId, selectedId, compare }: { groupId: string; 
   const canOrganize = role === 'admin' || role === 'editor'
   const current = sessions.data?.find(session => session.status === 'active' || session.status === 'review')
   const history = sessions.data?.filter(session => session.status === 'completed') ?? []
+  const selectedInHistory = !!selectedId && history.some(run => run.id === selectedId)
+  const lookupId = sessions.isSuccess && !selectedInHistory ? selectedId : undefined
+  const lookup = usePartyRunSession(groupId, lookupId)
+  const selectedLookup = lookupId ? lookup : undefined
   const recorder = !!user && current?.recorder_id === user.id
   const recorderMember = members?.find(member => member.user.id === current?.recorder_id)?.user
   const canLeadRun = recorder || canOrganize
   const canCompose = !!user && canOrganize && !current
   const showComposer = canCompose && !!composer
-  const inRecap = !showComposer && history.some(run => run.id === selectedId)
+  const inRecap = !showComposer && (selectedInHistory || !!selectedLookup?.data)
   const isMobileDetail = showComposer || inRecap
   const showCurrent = !!current && !inRecap
   const composerTitle = composer === 'timed' ? 'Start a timed run' : 'Import a party run'
@@ -428,18 +453,23 @@ function PartyRunWorkspace({ groupId, selectedId, compare }: { groupId: string; 
           {!current && !history.length && !canOrganize && <p className="text-sm text-default-600">
             An admin or editor can record a run. You can add your log to a saved recap.
           </p>}
-          <RunHistory history={history} selectedId={selectedId} compare={compare} savedId={savedId} members={members} userId={user?.id} />
+          {!!user && <div hidden={inRecap}>
+            <WeeklyMapsPanel groupId={groupId} isAdmin={role === 'admin'}
+              runNames={new Map(history.map(run => [run.id, runTitle(run)]))} />
+          </div>}
+          <RunHistory history={history} selectedId={selectedId} compare={compare} compareRuns={compareRuns} comparisonId={comparisonId}
+            savedId={savedId} members={members} userId={user?.id} canOrganize={canOrganize} lookup={selectedLookup} />
         </>
       )}
     </DashboardPage>
   )
 }
 
-export function PartyRunsPage({ selectedId, compare }: { selectedId?: string; compare: boolean }) {
+export function PartyRunsPage(view: RunView) {
   const { groupId, capabilities } = useActiveGroupContext()
 
   if (capabilities?.supportsPartyRuns && groupId) {
-    return <PartyRunWorkspace key={groupId} groupId={groupId} selectedId={selectedId} compare={compare} />
+    return <PartyRunWorkspace key={groupId} groupId={groupId} {...view} />
   }
 
   return (

@@ -1,16 +1,29 @@
 import type { Page } from '@playwright/test'
 import { expect, groupId, test, userId } from './fixture'
-import { covensWorkspace, mockApp } from './ui-data'
+import { covensWorkspace, mockApp as mockWorkspaceApp } from './ui-data'
 import type { PartyRunContribution, PartyRunSession } from '../../src/components/party-runs/usePartyRuns'
 import type { PartyRunLogReview } from '../../src/lib/party-run-log'
 
 const teammateId = '10000000-0000-0000-0000-000000000022'
+const runWorkspace = { group_id: groupId, game: 'poe1', league: covensWorkspace.league } as const
 const timestamp = (clock: string) => `2026-11-28T${clock}.000Z`
 const runStart = timestamp('19:00:00')
 const runFinish = timestamp('19:10:00')
 const timedRun = 'Start timed run'
 
 test.use({ timezoneId: 'UTC', locale: 'en-US' })
+
+async function mockApp(...args: Parameters<typeof mockWorkspaceApp>) {
+  await mockWorkspaceApp(...args)
+  const [page] = args
+  await page.route('**/rest/v1/rpc/get_party_run_weekly', route => route.fulfill({ json: {
+    opted_in: false, maps: 0, sessions: 0, pending_session_ids: [],
+  } }))
+  await page.route('**/rest/v1/rpc/get_party_run_pilot', route => route.fulfill({ json: {
+    map_tier: null, activity: null, party_size: null, opted_in: false, can_classify: true,
+  } }))
+  await page.route('**/rest/v1/rpc/get_party_run_valuation', route => route.fulfill({ json: null }))
+}
 
 function clientLog(...messages: [clock: string, message: string, level?: string][]) {
   return {
@@ -91,7 +104,7 @@ test('an organizer can save and revisit either detected mapping block without ch
     if (earlier) expect(body.p_session_id).toBe(failedImportId)
     const run: PartyRunSession = {
       id: earlier ? body.p_session_id : '30000000-0000-0000-0000-000000000091',
-      group_id: groupId, recorder_id: userId, participant_ids: [userId],
+      ...runWorkspace, recorder_id: userId, participant_ids: [userId],
       strategy_context: null, started_at: body.p_started_at, finished_at: body.p_finished_at,
       status: 'completed', review_summary: body.p_summary,
     }
@@ -222,7 +235,7 @@ test('a teammate compares their own overlapping map visits without sending the l
   await mockApp(page, 'poe1', [], { membershipRole: 'viewer' })
   await mockRoster(page, teammateId)
   let run: PartyRunSession = {
-    id: '30000000-0000-0000-0000-000000000001', group_id: groupId, recorder_id: teammateId,
+    id: '30000000-0000-0000-0000-000000000001', ...runWorkspace, recorder_id: teammateId,
     participant_ids: [teammateId], strategy_context: null, started_at: importedStart, finished_at: importedFinish,
     status: 'completed', review_summary: importedSummary,
   }
@@ -305,7 +318,7 @@ test('a party records and reviews a run without sending the client log', async (
     expect(body.p_participant_ids).toEqual([userId, teammateId])
     expect(body.p_group_id).toBe(groupId)
     run = {
-      id: body.p_session_id, group_id: groupId, recorder_id: userId,
+      id: body.p_session_id, ...runWorkspace, recorder_id: userId,
       participant_ids: body.p_participant_ids, strategy_context: null,
       started_at: runStart, finished_at: null, status: 'active', review_summary: null,
     }
@@ -376,7 +389,7 @@ test('a one-member legacy workspace can start and save a manual recap', async ({
     expect(body.p_recorder_id).toBe(userId)
     expect(body.p_group_id).toBe(groupId)
     run = {
-      id: body.p_session_id, group_id: groupId, recorder_id: userId,
+      id: body.p_session_id, ...runWorkspace, recorder_id: userId,
       participant_ids: [userId], strategy_context: null,
       started_at: runStart, finished_at: null, status: 'active', review_summary: null,
     }
@@ -421,7 +434,7 @@ test('returning from a recap restores the selected history row', async ({ page }
   await mockApp(page, 'poe1')
   const history = Array.from({ length: 20 }, (_, index): PartyRunSession => ({
     id: `30000000-0000-0000-0000-${String(index + 1).padStart(12, '0')}`,
-    group_id: groupId,
+    ...runWorkspace,
     recorder_id: userId,
     participant_ids: [userId],
     strategy_context: null,
