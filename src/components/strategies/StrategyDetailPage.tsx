@@ -49,6 +49,7 @@ import { formatCurrencyAmount } from '../../lib/utils'
 import { getPoeGameShortLabel } from '../../lib/poe-game'
 import { StrategyLinkedSnapshotsModal } from './StrategyLinkedSnapshotsModal'
 import { StrategyInfoSection } from './StrategyInfoSection'
+import { SharedStrategyPublisher } from './SharedStrategyVersions'
 import { StrategyAtlasField, StrategyBasicsFields, StrategyMapFields } from './StrategyFormFields'
 import { StrategyThreadFields } from './StrategyThreadFields'
 import {
@@ -691,6 +692,10 @@ export function StrategyDetailPage() {
               </span>
               {clearFailed && <p className="text-danger w-full text-sm" role="alert">Could not clear linked snapshots. Try again.</p>}
             </section>
+          )}
+
+          {!isEditing && isAdmin && game === 'poe1' && activeLeague && strategy.visibility === 'public' && !strategy.source_strategy_id && (
+            <SharedStrategyPublisher strategyId={strategy.id} groupId={strategy.group_id} league={activeLeague} />
           )}
 
           {!isEditing ? (

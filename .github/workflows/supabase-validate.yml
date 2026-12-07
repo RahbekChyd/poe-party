@@ -86,6 +86,9 @@ jobs:
       - name: Test Finder league eligibility
         run: deno test --node-modules-dir=none supabase/functions/_shared/party-finder-leagues.test.ts
 
+      - name: Test Finder Discord relay
+        run: deno test --node-modules-dir=none supabase/functions/_shared/party-finder-discord.test.ts
+
       - name: Test guest PoB imports and layout selection
         run: deno test --node-modules-dir=none supabase/functions/_shared/guest-pob-import.test.ts
 

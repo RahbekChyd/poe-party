@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as PartyRankingsRouteImport } from './routes/party-rankings'
 import { Route as ToolsRouteRouteImport } from './routes/tools/route'
 import { Route as PreviewRouteRouteImport } from './routes/preview/route'
 import { Route as PoeStrategiesRouteRouteImport } from './routes/poe-strategies/route'
@@ -58,6 +59,11 @@ import { Route as DashboardSearchGroupsGroupIdRouteImport } from './routes/dashb
 import { Route as DashboardSearchCharactersProfileIdRouteImport } from './routes/dashboard/search/characters/$profileId'
 import { Route as DashboardAnalysisRunsRunIdRouteImport } from './routes/dashboard/analysis/runs/$runId'
 
+const PartyRankingsRoute = PartyRankingsRouteImport.update({
+  id: '/party-rankings',
+  path: '/party-rankings',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ToolsRouteRoute = ToolsRouteRouteImport.update({
   id: '/tools',
   path: '/tools',
@@ -317,6 +323,7 @@ export interface FileRoutesByFullPath {
   '/poe-strategies': typeof PoeStrategiesRouteRouteWithChildren
   '/preview': typeof PreviewRouteRouteWithChildren
   '/tools': typeof ToolsRouteRouteWithChildren
+  '/party-rankings': typeof PartyRankingsRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/login': typeof AuthLoginRoute
   '/dashboard/runs': typeof DashboardRunsRoute
@@ -365,6 +372,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/poe-strategies': typeof PoeStrategiesRouteRouteWithChildren
   '/tools': typeof ToolsRouteRouteWithChildren
+  '/party-rankings': typeof PartyRankingsRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/login': typeof AuthLoginRoute
   '/dashboard/runs': typeof DashboardRunsRoute
@@ -416,6 +424,7 @@ export interface FileRoutesById {
   '/poe-strategies': typeof PoeStrategiesRouteRouteWithChildren
   '/preview': typeof PreviewRouteRouteWithChildren
   '/tools': typeof ToolsRouteRouteWithChildren
+  '/party-rankings': typeof PartyRankingsRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/login': typeof AuthLoginRoute
   '/dashboard/runs': typeof DashboardRunsRoute
@@ -468,6 +477,7 @@ export interface FileRouteTypes {
     | '/poe-strategies'
     | '/preview'
     | '/tools'
+    | '/party-rankings'
     | '/auth/callback'
     | '/auth/login'
     | '/dashboard/runs'
@@ -516,6 +526,7 @@ export interface FileRouteTypes {
     | '/'
     | '/poe-strategies'
     | '/tools'
+    | '/party-rankings'
     | '/auth/callback'
     | '/auth/login'
     | '/dashboard/runs'
@@ -566,6 +577,7 @@ export interface FileRouteTypes {
     | '/poe-strategies'
     | '/preview'
     | '/tools'
+    | '/party-rankings'
     | '/auth/callback'
     | '/auth/login'
     | '/dashboard/runs'
@@ -617,6 +629,7 @@ export interface RootRouteChildren {
   PoeStrategiesRouteRoute: typeof PoeStrategiesRouteRouteWithChildren
   PreviewRouteRoute: typeof PreviewRouteRouteWithChildren
   ToolsRouteRoute: typeof ToolsRouteRouteWithChildren
+  PartyRankingsRoute: typeof PartyRankingsRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   AuthLoginRoute: typeof AuthLoginRoute
   LegalCookiesRoute: typeof LegalCookiesRoute
@@ -630,6 +643,13 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/party-rankings': {
+      id: '/party-rankings'
+      path: '/party-rankings'
+      fullPath: '/party-rankings'
+      preLoaderRoute: typeof PartyRankingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tools': {
       id: '/tools'
       path: '/tools'
@@ -1084,6 +1104,7 @@ const rootRouteChildren: RootRouteChildren = {
   PoeStrategiesRouteRoute: PoeStrategiesRouteRouteWithChildren,
   PreviewRouteRoute: PreviewRouteRouteWithChildren,
   ToolsRouteRoute: ToolsRouteRouteWithChildren,
+  PartyRankingsRoute: PartyRankingsRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   AuthLoginRoute: AuthLoginRoute,
   LegalCookiesRoute: LegalCookiesRoute,

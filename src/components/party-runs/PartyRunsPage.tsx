@@ -9,6 +9,7 @@ import { DashboardNotice, DashboardPage, DashboardPageHeader } from '../ui/dashb
 import { RunComparison } from './RunComparison'
 import { RunLogReview } from './RunLogReview'
 import { RunLootEstimate } from './RunLootEstimate'
+import { RunSharedSetupPanel } from './RunSharedSetupPanel'
 import { RunDetailsPanel, RunPerformanceComparison } from './RunPerformanceComparison'
 import { WeeklyMapsPanel } from './RunPilotPanels'
 import { RunRecap } from './RunRecap'
@@ -248,6 +249,7 @@ function RunHistory({ history, selectedId, compare, compareRuns, comparisonId, s
                     : undefined} />
                   {hasSelection && canCompare && <>
                     <RunDetailsPanel run={selected} />
+                    <RunSharedSetupPanel run={selected} />
                     <RunLootEstimate run={selected} canOrganize={canOrganize} userId={userId} />
                   </>}
                 </div>

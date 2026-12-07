@@ -1,18 +1,25 @@
 import { useId, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
+import { usePartyFinderLeagueDirectory } from '../party-finder/usePartyFinder'
+import { RunRankingEntry } from './RunRankingEntry'
 import { usePartyRunPilot, usePartyRunPilotAction, usePartyRunWeekly } from './usePartyRunPilot'
+import { usePartyRunRankingEntry } from './usePartyRunRankings'
 
 export const runPilotControl = 'min-h-11 w-full min-w-0 rounded-lg border border-control bg-surface px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
 export const runPilotPanel = 'min-w-0 space-y-3 rounded-xl border border-divider bg-content1 p-4 sm:p-5'
 
-const weekDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })
+const weekDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+const weekDay = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })
 
 function offsetDay(day: string, days: number) {
   return new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
 }
 
 function weekRange(day: string) {
-  return `${weekDate.format(new Date(day))} – ${weekDate.format(new Date(offsetDay(day, 6)))}`
+  const start = new Date(day)
+  const end = new Date(offsetDay(day, 6))
+  const startFormat = start.getUTCFullYear() === end.getUTCFullYear() ? weekDay : weekDate
+  return `${startFormat.format(start)} – ${weekDate.format(end)}`
 }
 
 function currentWeek() {
@@ -37,6 +44,12 @@ export function WeeklyMapsPanel({ groupId, isAdmin, runNames }: {
   const heading = useId()
   const optInTrigger = useRef<HTMLButtonElement>(null)
   const { data, isPending, isError, refetch } = usePartyRunWeekly(groupId, selectedWeek)
+  const rankingAdmin = isAdmin && !!data?.opted_in
+  const directory = usePartyFinderLeagueDirectory(null, { enabled: rankingAdmin })
+  const ranking = usePartyRunRankingEntry(groupId, selectedWeek, rankingAdmin && !directory.isPending)
+  const weekChoices = Array.from(new Set([
+    thisWeek, offsetDay(thisWeek, -7), selectedWeek, ...(ranking.data?.available_weeks ?? []),
+  ])).sort().reverse()
   const action = usePartyRunPilotAction(groupId)
 
   function closeLeave() {
@@ -48,7 +61,7 @@ export function WeeklyMapsPanel({ groupId, isAdmin, runNames }: {
     <header className="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h2 id={heading} className="text-xl font-semibold">Weekly maps</h2>
-        <p className="mt-1 text-sm text-default-600">Private to your workspace.</p>
+        <p className="mt-1 text-sm text-default-600">Workspace totals and session confirmations.</p>
       </div>
       {data && isAdmin && !confirmLeave && (
         <button type="button" ref={optInTrigger} className="button button--secondary min-h-11" disabled={action.isPending} onClick={() => {
@@ -78,8 +91,7 @@ export function WeeklyMapsPanel({ groupId, isAdmin, runNames }: {
         <label className="grid w-full max-w-56 gap-1 text-sm font-medium">
           Week
           <select className={runPilotControl} value={selectedWeek} onChange={(event) => setSelectedWeek(event.target.value)}>
-            <option value={thisWeek}>{weekRange(thisWeek)} (UTC)</option>
-            <option value={offsetDay(thisWeek, -7)}>{weekRange(offsetDay(thisWeek, -7))} (UTC)</option>
+            {weekChoices.map(week => <option value={week} key={week}>{weekRange(week)} (UTC)</option>)}
           </select>
         </label>
       </div>
@@ -101,6 +113,7 @@ export function WeeklyMapsPanel({ groupId, isAdmin, runNames }: {
           </li>)}
         </ul>
       ) : <p className="text-sm text-default-600">{data.sessions ? 'All submitted sessions are confirmed.' : 'No sessions have been submitted this week.'}</p>}
+      {rankingAdmin && ranking.data && <RunRankingEntry key={selectedWeek} groupId={groupId} weekStart={selectedWeek} entry={ranking.data} />}
     </>}
     {confirmLeave && <div className="space-y-2 border-t border-divider pt-3">
       <p className="text-sm">Leaving withdraws your workspace’s pilot results.</p>

@@ -30,6 +30,7 @@ export const Route = createRootRoute({
       location.pathname.startsWith('/preview') ||
       location.pathname === '/party-finder' ||
       location.pathname.startsWith('/party-finder/') ||
+      location.pathname === '/party-rankings' ||
       location.pathname.startsWith('/tools') ||
       location.pathname.startsWith('/poe-strategies')
 
