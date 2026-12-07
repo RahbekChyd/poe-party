@@ -12,7 +12,7 @@ const faqJsonLd = {
       name: 'What is PoE Party?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'PoE Party is an independent Path of Exile tool for solo or party economy tracking, stash snapshots, strategy coordination, service listings, gear planning, and upgrade analysis.',
+        text: "PoE Party is an independent Path of Exile tool for coordinating strategies, planning gear, and tracking your party's economy. You can start a party with just you and add teammates later.",
       },
     },
     {
@@ -28,7 +28,7 @@ const faqJsonLd = {
       name: 'Does PoE Party support PoE 1 and Path of Exile 2?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'PoE Party currently supports Path of Exile 1. Path of Exile 2 support is under development and is not available in the public app yet.',
+        text: 'PoE Party supports Path of Exile 1 and has a capability-limited Path of Exile 2 beta for accounts included in the current rollout. PoE2 workspaces support character sync, market overview, public discovery, strategy basics, and shared planning.',
       },
     },
     {
@@ -36,7 +36,7 @@ const faqJsonLd = {
       name: 'Can I use PoE Party as a solo player?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'Yes. PoE Party works for solo players as well as groups. You can create a solo workspace, track your own stash snapshots and wealth history, organize strategies, plan upgrades, and keep character progress in one place.',
+        text: "Yes. Choose Create a party to start with just you. You can organize strategies, plan upgrades, and record private runs in a PoE1 workspace. You can invite teammates to the same party whenever you're ready.",
       },
     },
     {
@@ -60,7 +60,7 @@ const faqJsonLd = {
       name: 'Can I be in more than one workspace or group?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'Yes. You can create a solo workspace, create shared Path of Exile groups, join other groups by invite code, and switch between them in the app.',
+        text: 'Yes. Use Create a party or Redeem invitation, then switch between your workspaces in the app. Use Find a party to browse recruitment listings. Joining a workspace after a trial requires a separate invitation.',
       },
     },
     {

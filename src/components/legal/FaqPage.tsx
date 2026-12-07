@@ -21,9 +21,9 @@ const FAQ_ITEMS: FaqItem[] = [
     answer: (
       <>
         <p>
-          PoE Party is an independent Path of Exile tool for players who want one workspace for solo
-          or party economy tracking, stash snapshots, strategy coordination, service listings, gear
-          planning, and upgrade analysis.
+          PoE Party is an independent Path of Exile tool for coordinating strategies, planning gear,
+          and tracking your party&apos;s economy. You can start a party with just you and add
+          teammates later.
         </p>
         <p>
           Public preview pages let guests browse parts of the product, including community
@@ -82,13 +82,9 @@ const FAQ_ITEMS: FaqItem[] = [
     answer: (
       <>
         <p>
-          Yes. PoE Party works for solo players as well as groups. You can create a solo workspace,
-          track your own stash snapshots and wealth history, organize strategies, plan upgrades, and
-          keep your character progress in one place.
-        </p>
-        <p>
-          If you later want to play with friends, you can also create or join shared groups and
-          switch between workspaces in the app.
+          Yes. Choose <strong>Create a party</strong> to start with just you. You can organize
+          strategies, plan upgrades, and record private runs in a PoE1 workspace. You can invite
+          teammates to the same party whenever you&apos;re ready.
         </p>
       </>
     ),
@@ -169,8 +165,9 @@ const FAQ_ITEMS: FaqItem[] = [
     answer: (
       <>
         <p>
-          Yes. You can create a solo workspace, create shared groups, join other groups by invite
-          code, and switch between them in the app.
+          Yes. Use <strong>Create a party</strong> or <strong>Redeem invitation</strong>, then switch
+          between your workspaces in the app. Use <strong>Find a party</strong> to browse
+          recruitment listings. Joining a workspace after a trial requires a separate invitation.
         </p>
         <p>
           Snapshot retention is still counted at the account level across all of your groups

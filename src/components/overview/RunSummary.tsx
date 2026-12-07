@@ -6,17 +6,20 @@ export function RunSummary({
   result,
   resultTitle,
   action,
+  runHistory,
 }: {
   strategy: ReactNode
   result: ReactNode
   resultTitle: string
   action: ReactNode
+  runHistory?: ReactNode
 }) {
   return (
     <section className="run-summary" aria-label="Run summary">
       <div className="run-summary__strategy run-summary__content">
         <h2>Active strategy</h2>
         {strategy}
+        {runHistory}
       </div>
       <div className="run-summary__result">
         <div className="run-summary__content">

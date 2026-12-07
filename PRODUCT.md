@@ -8,13 +8,11 @@ web
 
 ## Users
 
-PoE Party serves Path of Exile players who plan and track their own progress or coordinate with a party. Solo players can run a workspace of their own. Party members can join a shared workspace, see the active strategy, and review shared progress. Visitors can explore public listings and try public analysis before connecting a PoE account.
-
-Audience priority is open. The current home page gives solo and party play a shared framing around planning a run, reviewing its outcome, and choosing the next upgrade. Which audience or job should lead future product decisions remains unconfirmed.
+PoE Party serves Path of Exile players who run together. Party organizers can bring teammates into a shared workspace, and party members can see the roster, active strategy, and shared progress. Players can keep a solo workspace while they look for teammates, and visitors can explore a sample party before connecting a PoE account.
 
 ## Product Purpose
 
-Keep run planning, character context, economy, and gear decisions in one workspace for the selected game and league. A player can see what the party is running, review what changed after play, and decide what to run or upgrade next. Available steps depend on the game.
+Help Path of Exile groups get together, decide what to run, and improve together. A party can see who is playing, what to run, what changed after play, and which upgrades to plan next. Available steps depend on the game and league.
 
 ## Positioning
 
@@ -40,12 +38,13 @@ The name is **PoE Party**. It is an independent, Apache-2.0 open-source project 
 ## Evidence on Hand
 
 - [Home page](src/components/home/ProductHomePage.tsx) and [player FAQ](src/components/legal/FaqPage.tsx) describe the workflow, game support, and how group wealth and currency per hour are calculated.
-- [Guest analysis](src/routes/preview/analysis.tsx) is an interactive entry point. [Workspace preview fixtures](src/lib/preview-fixtures.ts) provide sample data for public demonstrations.
+- [Workspace preview fixtures](src/lib/preview-fixtures.ts) show an example roster, strategy, and group wealth history. [Guest analysis](src/routes/preview/analysis.tsx) remains available as a public utility.
 - [PoE Party logo](src/assets/poe-party-logo.png) is the existing in-app brand asset.
 
 ## Product Principles
 
-- Keep the strategy, workspace, and result connected so players can act on what they learn from a run.
+- Prioritize features that help a party fill a role, choose a run together, understand the results, or fix a team bottleneck.
+- Keep the strategy, workspace, and result connected so teammates can act on what they learn from a run.
 - Make the active game and league clear and describe supported capabilities accurately for each game.
 - Explain what economy and upgrade estimates measure and which inputs can shift the result.
 - Preserve useful Community workflows and let players deliberately choose what they share publicly.

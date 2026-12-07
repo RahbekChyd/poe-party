@@ -1,13 +1,13 @@
 # PoE Party
 
-> PoE Party is an independent Path of Exile web app for group economy tracking, stash snapshots, public strategies, service listings, gear planning, and upgrade analysis for PoE 1 and Path of Exile 2.
+> PoE Party is an independent workspace for Path of Exile parties to coordinate characters, plan strategies, and track shared progress.
 
-PoE Party is built for Path of Exile players who coordinate groups, track shared wealth, plan farming strategies, publish service listings, compare character progress, and organize upgrades. It is not affiliated with or endorsed by Grinding Gear Games.
+Party members can share a league roster, choose an active strategy, and plan upgrades together. PoE1 parties can track group wealth from strategy-linked stash snapshots. PoE Party is not affiliated with or endorsed by Grinding Gear Games.
 
 ## Core Pages
 
-- [Plan runs, track outcomes, choose upgrades](https://poe-party.com/): Plan Path of Exile strategies, keep party and character context aligned, track PoE1 stash outcomes, and turn build analysis into the next upgrade.
-- [Path of Exile group economy and planning tool](https://poe-party.com/preview): Preview PoE Party, a Path of Exile group tool for shared stash snapshots, party wealth tracking, strategy coordination, gear planning, and upgrade analysis.
+- [Path of Exile party planner](https://poe-party.com/): Create a Path of Exile party on your own or with teammates. Find a party, coordinate builds and strategies, and record private PoE1 runs.
+- [Sample Path of Exile party workspace](https://poe-party.com/preview): Explore a sample PoE1 party roster, active farming strategy, group wealth history, and shared gear plans in PoE Party.
 - [PoE economy tracker for groups](https://poe-party.com/preview/economy): See how PoE Party tracks Path of Exile group wealth, stash snapshots, member contributions, priced items, and strategy-linked economy history.
 - [PoE gear optimizer and upgrade analysis](https://poe-party.com/preview/analysis): Preview Path of Exile upgrade analysis for gear, gems, passive tree alignment, and Path of Building informed recommendations.
 - [PoE gear planning workspace](https://poe-party.com/preview/gear): Preview Path of Exile gear suggestions, target items, upgrade notes, and group planning workflows in PoE Party.
@@ -21,7 +21,7 @@ PoE Party is built for Path of Exile players who coordinate groups, track shared
 
 ## Policies and Trust
 
-- [PoE Party FAQ](https://poe-party.com/legal/faq): Answers about PoE Party open-source status, Supporter billing, snapshot limits, upgrade-analysis queues, group wealth, and PoE support.
+- [PoE Party FAQ](https://poe-party.com/legal/faq): Learn how to create a party, redeem an invitation, find teammates, and record private PoE1 runs. Get answers about snapshot limits and Supporter capacity.
 - [Security and trust](https://poe-party.com/legal/security): Security and trust details for PoE Party, including open-source code, Path of Exile OAuth access, tokens, group visibility, stored app data, and disclosure.
 - [Privacy policy](https://poe-party.com/legal/privacy): PoE Party privacy policy for account, character, stash, group, public listing, and analytics data.
 - [Terms of service](https://poe-party.com/legal/terms): Terms for using PoE Party, an independent Path of Exile web app for group economy, strategy, service, and gear planning workflows.
@@ -29,7 +29,7 @@ PoE Party is built for Path of Exile players who coordinate groups, track shared
 
 ## SEO Tool Pages
 
-- [PoE wealth tracker for stash and party progress](https://poe-party.com/tools/poe-wealth-tracker): Track Path of Exile wealth with stash snapshots, member totals, value history, and strategy context for solo players and parties.
+- [PoE wealth tracker for stash and party progress](https://poe-party.com/tools/poe-wealth-tracker): Track your PoE1 party's wealth with stash snapshots, member totals, value history, and strategy context.
 - [PoE stash tracker for snapshots and priced items](https://poe-party.com/tools/poe-stash-tracker): Use PoE Party as a Path of Exile stash tracker for selected stash tabs, priced item snapshots, exclusions, and wealth movement over time.
 - [PoE group economy tracker for parties](https://poe-party.com/tools/poe-group-economy-tracker): Coordinate a Path of Exile group economy with shared workspaces, member wealth, stash snapshot history, public discovery, and strategy-linked results.
 - [PoE farming strategy tracker](https://poe-party.com/tools/poe-farming-strategy-tracker): Plan Path of Exile farming strategies with map cost, difficulty, public sharing, subscriptions, and strategy-linked snapshot results.

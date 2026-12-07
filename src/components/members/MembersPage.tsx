@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@heroui/react/button'
 import { Card } from '@heroui/react/card'
 import { Chip } from '@heroui/react/chip'
@@ -11,8 +11,8 @@ import { Check, ChevronDown, Copy } from 'lucide-react'
 import {
   useActiveGroupContext,
   useGroupMembers,
-  useIsSoloGroup,
   useMyGroupRole,
+  useSetPartyGameplayRole,
   useUpdateAvatarColor,
   useUpdateMemberRole,
   useUpdatePobCodes,
@@ -38,6 +38,107 @@ import { AscendancyArt } from '../shared/AscendancyArt'
 import { DropdownCaret, FieldInput, ListBox, SelectField, UserAvatar } from '../ui/heroui-native'
 import { DashboardPage, DashboardPageHeader } from '../ui/dashboard'
 import { QueryStatePanel } from '../ui/QueryStatePanel'
+
+function AutosaveMemberField({
+  label, placeholder, savedValue, save, maxLength, className,
+}: {
+  label: string
+  placeholder: string
+  savedValue: string | null
+  save: (value: string | null) => Promise<unknown>
+  maxLength?: number
+  className?: string
+}) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  const saving = useRef(false)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  async function saveDraft(input: string) {
+    if (saving.current) return
+    const value = input.trim() || null
+    if (value === (savedValue || null)) {
+      setDraft(null)
+      setStatus('idle')
+      return
+    }
+
+    saving.current = true
+    setStatus('saving')
+    try {
+      await save(value)
+      setDraft(null)
+      setStatus('saved')
+    } catch {
+      setStatus('error')
+    } finally {
+      saving.current = false
+    }
+  }
+
+  return (
+    <div className={className}>
+      <FieldInput
+        ref={inputRef}
+        size="sm"
+        label={label}
+        placeholder={placeholder}
+        value={draft ?? savedValue ?? ''}
+        maxLength={maxLength}
+        isReadOnly={status === 'saving'}
+        onValueChange={(value) => {
+          setDraft(value)
+          setStatus('idle')
+        }}
+        onBlur={(event) => {
+          if (status === 'idle' && draft !== null) void saveDraft(event.currentTarget.value)
+        }}
+      />
+      {status === 'error' ? (
+        <div className="mt-1 flex flex-wrap items-center gap-x-2">
+          <p role="alert" className="text-xs text-danger">Couldn’t save {label}.</p>
+          <Button
+            variant="tertiary"
+            size="sm"
+            className="min-h-11"
+            aria-label={`Retry saving ${label}`}
+            onPress={() => {
+              if (draft === null) return
+              inputRef.current?.focus()
+              void saveDraft(draft)
+            }}
+          >
+            Retry
+          </Button>
+        </div>
+      ) : (
+        <p role="status" className="mt-1 min-h-4 text-xs text-default-600">
+          {status === 'saving' ? 'Saving…' : status === 'saved' ? 'Saved' : ''}
+        </p>
+      )}
+    </div>
+  )
+}
+
+function GameplayRoleField({
+  groupId, memberId, savedRole,
+}: {
+  groupId: string
+  memberId: string
+  savedRole: string | null
+}) {
+  const { mutateAsync } = useSetPartyGameplayRole(groupId)
+  return (
+    <AutosaveMemberField
+      label="Gameplay role"
+      placeholder="e.g. Aurabot"
+      savedValue={savedRole}
+      maxLength={40}
+      className="max-w-60"
+      save={(value) => mutateAsync({ memberId, gameplayRole: value ?? '' })}
+    />
+  )
+}
 
 function OtherPobSection({
   pob_code,
@@ -110,58 +211,30 @@ function OtherPobSection({
 function MyPobSection({
   pob_code,
   pob_support_code,
-  isSolo,
 }: {
   pob_code: string | null
   pob_support_code: string | null
-  isSolo: boolean
 }) {
-  const [draft, setDraft] = useState<{ code: string; support: string } | null>(null)
-  const { mutate: savePob, isPending, isError, isSuccess } = useUpdatePobCodes()
-  const { code, support } = draft ?? { code: pob_code ?? '', support: pob_support_code ?? '' }
-
-  const isDirty = code !== (pob_code ?? '') || support !== (pob_support_code ?? '')
-
-  const handleSave = () => {
-    if (!isDirty || isPending) return
-    savePob({ pob_code: code || null, pob_support_code: support || null }, {
-      onSuccess: () => setDraft(null),
-    })
-  }
+  const { mutateAsync: savePob } = useUpdatePobCodes()
 
   return (
     <div className="flex flex-col gap-1">
-      {!isSolo && (
-        <p className="text-default-500 text-xs">Party members can use your support build as a buff source in Analysis.</p>
-      )}
+      <p className="text-default-500 text-xs">Party members can use your support build as a buff source in Analysis.</p>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <FieldInput
-          size="sm"
+        <AutosaveMemberField
           label="PoB"
           placeholder="Import code"
-          value={code}
-          onValueChange={(value) => setDraft({ code: value, support })}
-          isReadOnly={isPending}
+          savedValue={pob_code}
+          save={(pob_code) => savePob({ pob_code })}
           className="min-w-0"
         />
-        {!isSolo && (
-          <FieldInput
-            size="sm"
-            label="Party support PoB"
-            placeholder="Support character"
-            value={support}
-            onValueChange={(value) => setDraft({ code, support: value })}
-            isReadOnly={isPending}
-            className="min-w-0"
-          />
-        )}
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" variant="secondary" onPress={handleSave} isDisabled={!isDirty} isPending={isPending}>
-          {isPending ? 'Saving…' : 'Save PoB codes'}
-        </Button>
-        {isError && isDirty && <p role="alert" className="text-danger text-xs">Couldn’t save the codes. Try again.</p>}
-        {isSuccess && !isDirty && <p role="status" className="text-success text-xs">PoB codes saved.</p>}
+        <AutosaveMemberField
+          label="Party support PoB"
+          placeholder="Support character"
+          savedValue={pob_support_code}
+          save={(pob_support_code) => savePob({ pob_support_code })}
+          className="min-w-0"
+        />
       </div>
     </div>
   )
@@ -169,7 +242,6 @@ function MyPobSection({
 
 export function MembersPage() {
   const activeGroupId = useGroupStore((s) => s.activeGroupId)
-  const isSolo = useIsSoloGroup(activeGroupId)
   const { game, league: activeLeague } = useActiveGroupContext()
   const { data: members, isLoading, isError, refetch } = useGroupMembers(activeGroupId)
   const { data: snapshots } = useLatestSnapshots(activeGroupId)
@@ -286,10 +358,8 @@ export function MembersPage() {
   return (
     <DashboardPage>
       <DashboardPageHeader
-        title={isSolo ? 'Characters' : 'Members'}
-        description={
-          isSolo ? 'Synced characters, build history, and profile visibility.' : 'Party members, active characters, and build history.'
-        }
+        title="Members"
+        description="Party members, active characters, and build history."
       />
 
       {isLoading ? (
@@ -441,6 +511,9 @@ export function MembersPage() {
                           <Chip size="sm" variant="soft">
                             {roleChip.label}
                           </Chip>
+                          {member.gameplay_role && (
+                            <Chip size="sm" variant="soft" className="max-w-full">{member.gameplay_role}</Chip>
+                          )}
                           {ascendancy && (
                             <Chip size="sm" variant="soft">
                               {ascendancy}
@@ -580,7 +653,7 @@ export function MembersPage() {
                         <Dropdown>
                           <Dropdown.Trigger className="select__trigger h-9 min-h-9 min-w-0 items-center" isDisabled={rolePending}>
                             <span className="select__value min-w-0 truncate">
-                              Role: {selectedRoleChip?.label ?? 'Permissions'}
+                              Permissions: {selectedRoleChip?.label ?? 'Permissions'}
                             </span>
                             <DropdownCaret className="select__indicator" />
                           </Dropdown.Trigger>
@@ -616,6 +689,14 @@ export function MembersPage() {
                   </div>
                 </div>
 
+                {activeGroupId && (isSelectedMe || myRole === 'admin') && (
+                  <GameplayRoleField
+                    key={`${activeGroupId}:${selectedMember.user.id}`}
+                    groupId={activeGroupId}
+                    memberId={selectedMember.user.id}
+                    savedRole={selectedMember.gameplay_role}
+                  />
+                )}
                 {(characterError || roleError || colorError || visibilityError) && (
                   <p role="alert" className="text-danger text-sm">
                     {characterError ? 'Couldn’t change the character.' : roleError ? 'Couldn’t change the role.' : colorError ? 'Couldn’t update the avatar color.' : 'Couldn’t change profile visibility.'} Try again.
@@ -640,7 +721,6 @@ export function MembersPage() {
                           key={activeGroupId}
                           pob_code={selectedMember.user.pob_code}
                           pob_support_code={selectedMember.user.pob_support_code}
-                          isSolo={isSolo}
                         />
                       ) : (
                         <OtherPobSection

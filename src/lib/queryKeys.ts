@@ -6,6 +6,7 @@ export const queryKeys = {
   groups: {
     mine: ['groups', 'mine'] as const,
     members: (groupId: string | null) => ['groups', groupId, 'members'] as const,
+    singleMemberWorkspaces: ['groups', 'single-member-workspaces'] as const,
   },
 
   snapshots: {

@@ -222,6 +222,7 @@ interface SelectFieldProps extends Omit<ComponentProps<typeof Select>, 'children
   label?: ReactNode
   popoverClassName?: string
   popoverProps?: Omit<ComponentProps<typeof Select.Popover>, 'children' | 'className'>
+  valueContent?: ReactNode
 }
 
 export function SelectField({
@@ -233,6 +234,7 @@ export function SelectField({
   label,
   popoverClassName,
   popoverProps,
+  valueContent,
   ...props
 }: SelectFieldProps) {
   const revealFocusedOption = (event: FocusEvent<HTMLElement>) => {
@@ -252,7 +254,7 @@ export function SelectField({
       <Select isInvalid={isInvalid} className={cn('w-full', className)} {...props}>
         {label ? <Label>{label}</Label> : null}
         <Select.Trigger className="h-10 min-h-10 w-full items-center">
-          <Select.Value />
+          <Select.Value>{valueContent}</Select.Value>
           <Select.Indicator>
             <ChevronDown size={16} aria-hidden="true" />
           </Select.Indicator>

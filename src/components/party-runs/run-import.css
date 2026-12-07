@@ -1,0 +1,306 @@
+@layer components {
+  .run-import {
+    display: grid;
+    gap: 1rem;
+    container-type: inline-size;
+  }
+
+  .run-import__steps {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.625rem;
+    color: var(--muted-text);
+    font-size: 0.875rem;
+  }
+
+  .run-import__steps li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+  }
+
+  .run-import__steps [aria-current='step'] {
+    color: var(--highlight);
+    font-weight: 650;
+  }
+
+  .run-import__drop {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 1rem;
+    align-items: center;
+    padding: 1rem;
+    border: 1px solid var(--control-edge);
+    border-radius: 1rem;
+    background: var(--surface-secondary);
+    transition: background-color 160ms ease-out, border-color 160ms ease-out;
+  }
+
+  .run-import__drop[data-dragging],
+  .run-import__receipt[data-dragging] {
+    border-color: var(--accent);
+    background: var(--selected);
+  }
+
+  .run-import__art {
+    display: grid;
+    inline-size: 3.75rem;
+    block-size: 4.5rem;
+    place-items: center;
+    color: var(--accent-readable);
+  }
+
+  .run-import__sheet {
+    position: relative;
+    display: grid;
+    align-content: end;
+    gap: 0.375rem;
+    inline-size: 2.75rem;
+    block-size: 3.625rem;
+    padding: 0.625rem 0.5rem;
+    border: 1px solid currentColor;
+    border-radius: 0.375rem;
+    background: var(--surface);
+    box-shadow: 0.25rem 0.375rem 0.625rem var(--accent-soft);
+    transform: rotate(-7deg);
+  }
+
+  .run-import__sheet span {
+    inline-size: 100%;
+    block-size: 2px;
+    border-radius: 2px;
+    background: currentColor;
+    opacity: 0.55;
+  }
+
+  .run-import__sheet span:first-child { inline-size: 40%; }
+  .run-import__sheet span:nth-child(3) { inline-size: 75%; }
+  .run-import__sheet span:last-child { inline-size: 55%; }
+
+  .run-import__sheet::after {
+    position: absolute;
+    inset: 0.625rem -0.5rem auto;
+    block-size: 2px;
+    border-radius: 2px;
+    content: '';
+    background: currentColor;
+    opacity: 0;
+  }
+
+  .run-import__drop[data-reading] .run-import__sheet::after {
+    opacity: 1;
+    animation: run-import-scan 540ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .run-import__picker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+    grid-column: 1 / -1;
+  }
+
+  .run-import__picker .button {
+    max-inline-size: 100%;
+    white-space: normal;
+  }
+
+  .run-import__drop .run-import__picker > .button {
+    flex: 1 1 max-content;
+  }
+
+  .run-import__receipt {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    padding: 0.25rem 0.75rem;
+    border: 1px solid var(--separator);
+    border-radius: 0.75rem;
+    background: var(--surface-secondary);
+  }
+
+  .run-import__review {
+    display: grid;
+    gap: 1rem;
+    animation: run-import-reveal 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .run-import__review-heading {
+    display: grid;
+    gap: 0.25rem;
+    align-content: start;
+  }
+
+  .run-import__session {
+    max-inline-size: 25rem;
+  }
+
+  .run-import__save {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    padding-block-start: 1rem;
+    border-block-start: 1px solid var(--separator);
+  }
+
+  .run-import__help {
+    display: grid;
+    align-items: start;
+    justify-items: start;
+    gap: 0.625rem 1rem;
+  }
+
+  .run-import__privacy {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .run-import__methods {
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(0, auto);
+    justify-self: start;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    border: 1px solid var(--separator);
+    border-radius: 0.75rem;
+    background: var(--background);
+  }
+
+  .run-import__method {
+    display: flex;
+    min-block-size: 2.75rem;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.5rem;
+    color: var(--muted-text);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-align: start;
+    transition: color 140ms ease-out, background-color 140ms ease-out;
+  }
+
+  .run-import__method:enabled:hover {
+    color: var(--foreground);
+    background: var(--surface-secondary);
+  }
+
+  .run-import__method svg {
+    flex-shrink: 0;
+  }
+
+  .run-import__method[aria-pressed='true'] {
+    color: var(--highlight);
+    background: var(--selected);
+  }
+
+  .run-import__method:focus-visible {
+    outline: 2px solid var(--focus-outline);
+    outline-offset: -2px;
+  }
+
+  .run-import__method:disabled {
+    opacity: 0.65;
+  }
+
+  .run-import__manual {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    align-items: end;
+    padding: 1rem;
+    border: 1px solid var(--separator);
+    border-radius: 1rem;
+    background: var(--surface-secondary);
+    animation: run-import-reveal 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .run-import__manual-head,
+  .run-import__manual-save {
+    grid-column: 1 / -1;
+  }
+
+  .run-import__manual-save {
+    justify-self: start;
+  }
+
+  @container (min-width: 32rem) {
+    .run-import__drop {
+      padding: 1.125rem 1.375rem;
+    }
+
+    .run-import__art {
+      inline-size: 5rem;
+      block-size: 5.25rem;
+    }
+
+    .run-import__sheet {
+      inline-size: 3.25rem;
+      block-size: 4.25rem;
+    }
+
+    .run-import__drop .run-import__picker {
+      grid-column: 2;
+    }
+
+    .run-import__drop .run-import__picker > .button {
+      flex: 0 1 auto;
+    }
+
+    .run-import__help {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .run-import__privacy {
+      grid-column: 1;
+    }
+  }
+
+  @container (min-width: 40rem) {
+    .run-import__drop {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+
+    .run-import__drop .run-import__picker {
+      grid-column: 3;
+      justify-content: flex-end;
+    }
+
+    .run-import__manual {
+      grid-template-columns: minmax(0, 9.5rem) minmax(0, 9.5rem) auto;
+    }
+
+    .run-import__manual-save {
+      grid-column: auto;
+    }
+  }
+
+  @keyframes run-import-scan {
+    from { transform: translateY(0); }
+    to { transform: translateY(2.375rem); }
+  }
+
+  @keyframes run-import-reveal {
+    from { clip-path: inset(0 0 0.75rem 0); opacity: 0.78; }
+    to { clip-path: inset(0); opacity: 1; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .run-import__drop,
+    .run-import__method {
+      transition: none;
+    }
+
+    .run-import__review,
+    .run-import__manual,
+    .run-import__drop[data-reading] .run-import__sheet::after {
+      animation: none;
+    }
+  }
+}

@@ -9,20 +9,27 @@ import { useMyCharacters, useSetActiveCharacter } from '../../hooks/useCharacter
 import { useCharacterSyncFlow } from '../../hooks/useCharacterSyncFlow'
 interface Props {
   groupId: string
+  completion: 'created' | 'joined'
+  partyName?: string
   onDone: () => void
 }
 
-export function CharacterPickerStep({ groupId, onDone }: Props) {
+export function CharacterPickerStep({ groupId, completion, partyName, onDone }: Props) {
   const { triggerSync, canSync } = useCharacterSyncFlow(groupId)
   const [syncing, setSyncing] = useState(false)
   const syncAttempted = useRef(false)
+  const headingRef = useRef<HTMLHeadingElement>(null)
+
+  useEffect(() => {
+    headingRef.current?.focus()
+  }, [])
 
   const { data: groupMeta, isError: groupError, isLoading: groupLoading, refetch: retryGroup } = useQuery({
     queryKey: ['group-meta', groupId],
     queryFn: async () => {
       const { data, error } = await supabase
         .from('groups')
-        .select('league, game')
+        .select('name, league, game')
         .eq('id', groupId)
         .single()
       if (error) throw error
@@ -60,6 +67,10 @@ export function CharacterPickerStep({ groupId, onDone }: Props) {
   }, [canSync, groupId, groupMeta, refetch, triggerSync])
 
   const selectedCharacterId = selected ?? characters?.find((char) => char.is_active)?.id ?? null
+  const name = partyName ?? groupMeta?.name
+  const heading = completion === 'created'
+    ? name ? `${name} is ready` : 'Party created'
+    : name ? `You joined ${name}` : 'You joined the party'
 
   function handleConfirm() {
     if (!selectedCharacterId) return
@@ -69,18 +80,13 @@ export function CharacterPickerStep({ groupId, onDone }: Props) {
   return (
     <>
       <Modal.Header>
-        <Modal.Heading>Choose Your Character</Modal.Heading>
-        <p className="text-default-500 text-xs">Step 2 of 2 · Character</p>
+        <Modal.Heading ref={headingRef} tabIndex={-1} className="wrap-anywhere">{heading}</Modal.Heading>
+        <p className="text-default-500 text-sm">Choose a character now, or set one later in Members.</p>
       </Modal.Header>
       <Modal.Body className="min-h-0 gap-3 overflow-y-auto">
-        <p className="text-default-500 text-sm">
-          Select the character you'll be playing in this group.
-          {groupLeague && (
-            <span className="text-default-400">
-              {' '}Showing {groupLeague} {groupGame === 'poe2' ? 'PoE2' : 'PoE1'} characters.
-            </span>
-          )}
-        </p>
+        {groupLeague && (
+          <p className="text-default-500 text-sm">Characters in {groupLeague} · {groupGame === 'poe2' ? 'PoE2' : 'PoE1'}</p>
+        )}
         {groupError || isError ? (
           <div className="flex flex-wrap items-center gap-2" role="alert">
             <p className="text-danger text-sm">Couldn’t load characters.</p>
@@ -136,17 +142,13 @@ export function CharacterPickerStep({ groupId, onDone }: Props) {
         <Button variant="tertiary" isDisabled={isPending} onPress={onDone}>
           Choose later
         </Button>
+        <p role="status" className="sr-only">{isPending ? 'Saving active character…' : ''}</p>
         <Button
-          isPending={isPending}
-          isDisabled={!selectedCharacterId || groupLoading || groupError || syncing}
+          isDisabled={isPending || !selectedCharacterId || groupLoading || groupError || syncing}
           onPress={handleConfirm}
         >
-          {({ isPending }) => (
-            <>
-              {isPending ? <Spinner color="current" size="sm" /> : null}
-              Confirm
-            </>
-          )}
+          {isPending && <Spinner color="current" size="sm" aria-hidden="true" />}
+          Use this character
         </Button>
       </Modal.Footer>
     </>

@@ -1,0 +1,160 @@
+import type { Page } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test } from './fixture'
+import { covensWorkspace, mockApp, standardWorkspace } from './ui-data'
+
+const eligibilityRpc = '**/rest/v1/rpc/my_workspaces_are_single_member'
+const prompt = (page: Page) => page.getByText('Looking for teammates?', { exact: true })
+const switcher = (page: Page) => page.getByRole('button', { name: /switch group/i })
+
+for (const workspaces of [[covensWorkspace], [covensWorkspace, standardWorkspace]]) {
+  test(`Today invites a player with ${workspaces.length} one-member workspace(s) to find teammates`, async ({ page }) => {
+    await mockApp(page, 'poe1', [], { workspaces })
+    let resolveEligibility!: () => void
+    const eligibility = new Promise<void>(resolve => { resolveEligibility = resolve })
+    const eligibilityCalls: Array<{ authorization?: string; args: unknown }> = []
+    await page.route(eligibilityRpc, async route => {
+      eligibilityCalls.push({
+        authorization: route.request().headers().authorization,
+        args: route.request().postDataJSON(),
+      })
+      await eligibility
+      return route.fulfill({ json: true })
+    })
+
+    await page.goto('/dashboard')
+    await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible()
+    await expect.poll(() => eligibilityCalls.length).toBe(1)
+    await expect(prompt(page)).toHaveCount(0)
+    resolveEligibility()
+    await expect(prompt(page)).toBeVisible()
+    const teammateActions = page.getByRole('complementary', { name: 'Looking for teammates?' })
+    await expect(teammateActions.getByRole('link', { name: 'Find a party', exact: true })).toHaveAttribute('href', '/party-finder')
+    const runSummary = page.getByRole('region', { name: 'Run summary' })
+    await expect(runSummary.getByRole('link', { name: 'Party runs', exact: true })).toHaveAttribute('href', '/dashboard/runs')
+    expect(eligibilityCalls).toEqual([{ authorization: 'Bearer fixture-access', args: {} }])
+  })
+}
+
+test('a teammate in another workspace hides the Today prompt on return', async ({ page }, testInfo) => {
+  await mockApp(page, 'poe1', [], { workspaces: [covensWorkspace, standardWorkspace] })
+  const memberCounts = { [covensWorkspace.id]: 1, [standardWorkspace.id]: 1 }
+  await page.route(eligibilityRpc, route => route.fulfill({
+    json: Object.values(memberCounts).every(count => count === 1),
+  }))
+
+  await page.goto('/dashboard')
+  await expect(prompt(page)).toBeVisible()
+  const nav = page.getByRole('navigation', { name: 'Primary dashboard' })
+  if (testInfo.project.name === 'chromium-mobile') {
+    await nav.getByRole('button', { name: 'Party', exact: true }).tap()
+    await page.getByRole('menu', { name: 'Party' }).getByRole('menuitem', { name: 'Members' }).tap()
+  } else {
+    await nav.getByRole('group', { name: 'Party' }).getByRole('link', { name: 'Members' }).click()
+  }
+  await expect(page.getByRole('heading', { name: 'Members', level: 1 })).toBeVisible()
+  memberCounts[standardWorkspace.id] = 2
+  const refreshed = page.waitForResponse(response => response.url().endsWith('/my_workspaces_are_single_member'))
+  await nav.getByRole('link', { name: 'Today', exact: true }).click()
+  expect(await (await refreshed).json()).toBe(false)
+  await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible()
+  await expect(prompt(page)).toHaveCount(0)
+  await expect(page.getByRole('main').getByRole('link', { name: 'Find a party', exact: true })).toHaveCount(0)
+})
+
+test('Runs and Party navigation remain useful outside the Today prompt', async ({ page }, testInfo) => {
+  await mockApp(page, 'poe1')
+  await page.goto('/dashboard')
+  await expect(prompt(page)).toBeVisible()
+  const nav = page.getByRole('navigation', { name: 'Primary dashboard' })
+  if (testInfo.project.name === 'chromium-mobile') {
+    await nav.getByRole('button', { name: 'Runs', exact: true }).tap()
+    await page.getByRole('menu', { name: 'Runs' }).getByRole('menuitem', { name: 'Party runs', exact: true }).tap()
+  } else {
+    await nav.getByRole('group', { name: 'Runs' }).getByRole('link', { name: 'Party runs', exact: true }).click()
+  }
+  await expect(page.getByRole('heading', { name: 'Party runs', level: 1 })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Import log', exact: true })).toBeVisible()
+
+  await switcher(page).click()
+  await page.getByRole('menuitemradio', { name: 'PoE2 Fixture Party' }).click()
+  await expect(page.getByText('Run recording currently supports PoE1', { exact: true })).toBeVisible()
+  await expect(page.getByText('Use the workspace switcher to choose a PoE1 workspace.')).toBeVisible()
+  await expect(page.getByRole('main').getByRole('button', { name: 'Start run', exact: true })).toHaveCount(0)
+  await nav.getByRole('link', { name: 'Today', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible()
+  await expect(prompt(page)).toHaveCount(0)
+  await expect(page.getByRole('main').getByRole('link', { name: 'Party runs', exact: true })).toHaveCount(0)
+  await expect(nav.getByRole('link', { name: 'Party runs', exact: true })).toHaveCount(0)
+
+  if (testInfo.project.name === 'chromium-mobile') {
+    await nav.getByRole('button', { name: 'Runs', exact: true }).tap()
+    await expect(page.getByRole('menu', { name: 'Runs' }).getByRole('menuitem', { name: 'Party runs', exact: true })).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await nav.getByRole('button', { name: 'Party', exact: true }).tap()
+    await page.getByRole('menu', { name: 'Party' }).getByRole('menuitem', { name: 'Find a party', exact: true }).tap()
+  } else {
+    await nav.getByRole('group', { name: 'Party' }).getByRole('link', { name: 'Find a party', exact: true }).click()
+  }
+  await expect(page.getByRole('heading', { name: 'Find a party', level: 1 })).toBeVisible()
+})
+
+test('a founder can create a party and redeem an invitation through the party switcher', async ({ page }) => {
+  await mockApp(page, 'none')
+  const founded = { ...covensWorkspace, name: 'First Party' }
+  const joined = { ...standardWorkspace, name: 'Joined Party' }
+  let created = false
+  let accepted = false
+  await page.route('**/rest/v1/group_members?*', route => {
+    if (!new URL(route.request().url()).searchParams.get('select')?.includes('group:groups')) return route.fallback()
+    return route.fulfill({ json: [
+      ...(created ? [{ role: 'admin', group: founded }] : []),
+      ...(accepted ? [{ role: 'viewer', group: joined }] : []),
+    ] })
+  })
+  await page.route('**/rest/v1/groups?*', route => {
+    const party = new URL(route.request().url()).searchParams.get('id') === `eq.${joined.id}` ? joined : founded
+    return route.fulfill({ json: { name: party.name, league: party.league, game: party.game } })
+  })
+  await page.route(eligibilityRpc, route => route.fulfill({ json: created && !accepted }))
+  await page.route('**/rest/v1/rpc/create_group_with_owner', route => {
+    expect(route.request().postDataJSON()).toMatchObject({ p_name: founded.name, p_game: 'poe1', p_league: 'Covens', p_is_solo: false })
+    created = true
+    return route.fulfill({ json: founded })
+  })
+  await page.route('**/rest/v1/rpc/join_group_by_invite', route => {
+    expect(route.request().postDataJSON()).toEqual({ p_invite_code: 'INVITED' })
+    accepted = true
+    return route.fulfill({ json: joined.id })
+  })
+
+  await page.goto('/dashboard')
+  await page.getByRole('button', { name: 'Create a party', exact: true }).click()
+  const create = page.getByRole('dialog', { name: 'Create a party' })
+  await create.getByRole('textbox', { name: /party name/i }).fill(founded.name)
+  await create.getByRole('button', { name: /league/i }).click()
+  await page.getByRole('option', { name: 'Covens', exact: true }).click()
+  await create.getByRole('button', { name: 'Create a party', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'First Party is ready' })).toBeFocused()
+  await expect(page.getByText('Choose a character now, or set one later in Members.')).toBeVisible()
+  await page.getByRole('button', { name: 'Choose later' }).click()
+  await expect(switcher(page)).toHaveAccessibleName(/First Party/)
+  await expect(prompt(page)).toBeVisible()
+  await expect(page.getByRole('complementary', { name: 'Looking for teammates?' })
+    .getByRole('button', { name: 'Copy party invite code' })).toBeVisible()
+  const { violations } = await new AxeBuilder({ page }).withRules(['role-img-alt']).analyze()
+  expect(violations).toEqual([])
+
+  await switcher(page).click()
+  const menu = page.getByRole('menu', { name: /switch group/i })
+  await expect(menu.getByRole('menuitemradio', { name: 'Create a party', exact: true })).toBeVisible()
+  await expect(menu.getByRole('menuitemradio', { name: 'Find a party', exact: true })).toBeVisible()
+  await menu.getByRole('menuitemradio', { name: 'Redeem invitation', exact: true }).click()
+  const redeem = page.getByRole('dialog', { name: 'Redeem invitation' })
+  await redeem.getByRole('textbox', { name: 'Invite Code' }).fill(' INVITED ')
+  await redeem.getByRole('button', { name: 'Redeem invitation', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'You joined Joined Party' })).toBeFocused()
+  await page.getByRole('button', { name: 'Choose later' }).click()
+  await expect(switcher(page)).toHaveAccessibleName(/Joined Party/)
+  await expect(prompt(page)).toHaveCount(0)
+})

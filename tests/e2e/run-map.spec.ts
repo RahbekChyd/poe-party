@@ -36,7 +36,7 @@ for (const mode of ['signed-in', 'sample'] as const) {
           await expect(nav).toBeInViewport({ ratio: 0.99 })
           if (viewport.width >= 1024) {
             await expect(nav.getByRole('link', { name: heading, exact: true })).toHaveAttribute('aria-current', 'page')
-            await expect(nav.getByRole('link')).toHaveCount(8)
+            await expect(nav.getByRole('link')).toHaveCount(mode === 'signed-in' ? 10 : 8)
           }
           if (heading === overview) {
             const run = page.getByRole('region', { name: 'Run summary', exact: true })
@@ -172,12 +172,17 @@ test('sidebar links keep their keyboard feedback in forced colors with reduced m
   await expect(nav.getByRole('link', { name: 'Today', exact: true })).toHaveCSS('border-style', 'none')
 
   await page.setViewportSize({ width: 1024, height: 415 })
-  await nav.getByRole('link', { name: 'Gear Planning', exact: true }).focus()
+  await nav.getByRole('link', { name: 'Today', exact: true }).focus()
   await page.keyboard.press('Tab')
   const members = nav.getByRole('link', { name: 'Members', exact: true })
   await expect(members).toBeFocused()
   await expect(members).toBeInViewport({ ratio: 0.99 })
   await expect(members).toHaveCSS('outline-offset', '-2px')
+  await nav.getByRole('link', { name: 'Gear Planning', exact: true }).focus()
+  await page.keyboard.press('Tab')
+  const directory = nav.getByRole('link', { name: 'Directory', exact: true })
+  await expect(directory).toBeFocused()
+  await expect(directory).toBeInViewport({ ratio: 0.99 })
   await expect.poll(() => nav.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
   await expectContained(page)
 })

@@ -44,7 +44,7 @@ export function TeaserOverviewPage() {
     <DashboardPage className="@container">
       <PreviewPageIntro
         title="Overview"
-        description="See a sample workspace with stash history, members, strategies, and gear suggestions."
+        description="See how a party shares a strategy, tracks group wealth, and plans upgrades."
       />
 
       <RunSummary
@@ -233,12 +233,12 @@ export function TeaserOverviewPage() {
       </div>
 
       <UnlockCard
-        title="Set up your workspace"
-        description="Sign in to bring your characters and group into PoE Party."
+        title="Set up your party"
+        description="Sign in to create a league workspace or join your teammates."
         points={[
-          'Track your PoE1 stash value over time.',
-          'See your sync status and which strategy is active.',
-          'Plan runs and share gear suggestions.',
+          'Bring your characters into a shared roster.',
+          'Pick an active strategy for your group.',
+          'Track group stash value over time in PoE1.',
         ]}
       />
     </DashboardPage>

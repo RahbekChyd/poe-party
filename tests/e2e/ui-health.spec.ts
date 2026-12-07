@@ -6,6 +6,7 @@ import {
   activeLayoutsPobXml,
   analysisWorkerTrace,
   characterName,
+  finderListing,
   gearId,
   groupName,
   mockApp,
@@ -68,6 +69,7 @@ for (const [path, title] of publicPages) {
 const privatePages: Array<[string, string | RegExp, number?]> = [
   ['/dashboard', /overview|today/i],
   ['/dashboard/members', 'Members'],
+  ['/dashboard/runs', 'Party runs'],
   ['/dashboard/economy', 'Economy'],
   ['/dashboard/analysis', 'Analysis'],
   ['/dashboard/gear', 'Gear Planning'],
@@ -125,19 +127,19 @@ test('PoE2 dashboard surfaces respect workspace capabilities', async ({ page }) 
   await expectContained(page)
 })
 
-test('workspace onboarding offers usable create, join, and solo dialogs', async ({ page }, testInfo) => {
+test('workspace onboarding offers usable party creation and invitation dialogs', async ({ page }, testInfo) => {
   if (testInfo.project.name === 'chromium-mobile') {
     await page.setViewportSize({ width: 320, height: 568 })
   }
   await mockApp(page, 'none')
   await page.goto('/dashboard')
-  await expect(page.getByRole('heading', { name: 'Welcome to PoE Party' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Set up your party' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Find a party' })).toHaveAttribute('href', '/party-finder')
   await expectContained(page)
 
   for (const [action, title] of [
-    [/create group/i, 'Create a Group'],
-    [/join group/i, 'Join a Group'],
-    [/play solo/i, 'Play Solo'],
+    [/create a party/i, 'Create a party'],
+    [/redeem invitation/i, 'Redeem invitation'],
   ] as const) {
     const trigger = page.getByRole('button', { name: action }).first()
     await trigger.click()
@@ -148,6 +150,37 @@ test('workspace onboarding offers usable create, join, and solo dialogs', async 
     await expect(dialog).toHaveCount(0)
     await expect(trigger).toBeFocused()
   }
+  await expect(page.getByRole('button', { name: /play solo/i })).toHaveCount(0)
+})
+
+test('a player without a workspace can open active party recruitment', async ({ page }) => {
+  await mockApp(page, 'none')
+  await page.route('**/rest/v1/rpc/list_party_finder_listings', (route) =>
+    route.fulfill({ json: [finderListing] }),
+  )
+  await page.goto('/dashboard')
+  const finder = page.getByRole('link', { name: 'Find a party' })
+  await expect(finder).toHaveAttribute('href', '/party-finder')
+  await finder.click()
+  await expect(page).toHaveURL(/\/party-finder\/?$/)
+  await expect(page.getByRole('link', { name: finderListing.title })).toBeVisible()
+})
+
+test('a party founder can copy the invite code from Today', async ({ page }) => {
+  await mockApp(page, 'poe1')
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (code: string) => {
+          sessionStorage.setItem('test:copied-invite-code', code)
+        },
+      },
+    })
+  })
+  await page.goto('/dashboard')
+  await page.getByRole('button', { name: 'Copy party invite code' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Invite code copied' })).toBeVisible()
+  expect(await page.evaluate(() => sessionStorage.getItem('test:copied-invite-code'))).toBe('FIXTURE')
 })
 
 test('services disclose long details with the keyboard', async ({ page }, testInfo) => {
@@ -183,7 +216,7 @@ test('dashboard membership failure can be retried without losing the workspace',
   await page.goto('/dashboard')
   const alert = page.getByRole('alert').filter({ hasText: /load your groups/i })
   await expect(alert).toBeVisible()
-  await expect(page.getByText('Welcome to PoE Party')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Set up your party' })).toHaveCount(0)
   failMembershipRequest = false
   await alert.getByRole('button', { name: 'Try again' }).click()
   await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible()
@@ -197,6 +230,7 @@ test('mobile dashboard menus reach secondary destinations', async ({ page }, tes
   const nav = page.getByRole('navigation', { name: 'Primary dashboard' })
 
   for (const [section, label, path] of [
+    ['Party', 'Members', '/dashboard/members'],
     ['Runs', 'Strategies', '/dashboard/strategies'],
     ['Runs', 'Economy', '/dashboard/economy'],
     ['Builds', 'Analysis', '/dashboard/analysis'],
@@ -220,10 +254,6 @@ test('mobile dashboard menus reach secondary destinations', async ({ page }, tes
     await expectContained(page)
   }
 
-  const party = nav.getByRole('link', { name: 'Party, members' })
-  await party.tap()
-  await expect(party).toHaveAttribute('aria-current', 'page')
-  await expect(page.getByRole('heading', { name: 'Members', level: 1 })).toBeVisible()
   const today = nav.getByRole('link', { name: 'Today', exact: true })
   await today.tap()
   await expect(today).toHaveAttribute('aria-current', 'page')
