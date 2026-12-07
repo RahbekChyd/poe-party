@@ -1,12 +1,15 @@
-import { useId, useRef, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 import { Plus, RefreshCw } from 'lucide-react'
 import type { GroupMember } from '../../hooks/useGroups'
 import { comparePartyRunLogs, getPartyRunInsights } from '../../lib/party-run-comparison'
 import { RunLogReview } from './RunLogReview'
 import { RunTime, RunTimelineAxis, RunTimelineTrack } from './RunTimeline'
-import { formatRunDuration } from './run-display'
+import { formatRunDuration, runAreaName } from './run-display'
 import { usePartyRunAction, usePartyRunContributions, type PartyRunSession } from './usePartyRuns'
+import { useRunTimelineCursor, visitAtTime, type TimelineInterval } from './useRunTimelineCursor'
 import './run-comparison.css'
+
+const noOverlaps: TimelineInterval[] = []
 
 export function RunComparison({ run, userId, members }: {
   run: PartyRunSession
@@ -19,31 +22,34 @@ export function RunComparison({ run, userId, members }: {
   const trigger = useRef<HTMLButtonElement>(null)
   const importHeading = useRef<HTMLHeadingElement>(null)
   const headingId = useId()
+  const cursor = useRunTimelineCursor()
   const recorderSummary = run.review_summary
+  const rows = useMemo(() => {
+    if (recorderSummary?.source !== 'client_log') return []
+    const window = run.finished_at ? { started_at: run.started_at, finished_at: run.finished_at } : undefined
+    return [{ user_id: run.recorder_id, summary: recorderSummary }, ...(contributions.data ?? [])].map(report => {
+      const user = members?.find(member => member.user.id === report.user_id)?.user
+      const recorder = report.user_id === run.recorder_id
+      return {
+        id: report.user_id,
+        name: user?.display_name || user?.poe_account_name || (report.user_id === userId ? 'You' : 'Party member'),
+        recorder,
+        insights: getPartyRunInsights(report.summary, window),
+        comparison: recorder ? undefined : comparePartyRunLogs(recorderSummary, report.summary),
+      }
+    })
+  }, [contributions.data, members, recorderSummary, run.finished_at, run.started_at, run.recorder_id, userId])
+  const { overlappingMaps, referenceOverlap } = useMemo(() => ({
+    overlappingMaps: new Set(rows.flatMap(row => row.comparison?.recorderMapIndices ?? [])),
+    referenceOverlap: rows.flatMap(row => row.comparison?.overlapIntervals ?? []),
+  }), [rows])
   if (recorderSummary?.source !== 'client_log') return null
 
-  const window = run.finished_at ? { started_at: run.started_at, finished_at: run.finished_at } : undefined
   const reports = contributions.data ?? []
   const ownReport = reports.some(report => report.user_id === userId)
   const participants = new Set([...run.participant_ids, ...reports.map(report => report.user_id)])
   const canContribute = run.recorder_id !== userId && (participants.has(userId) || participants.size < 6)
-  const rows = [
-    { user_id: run.recorder_id, summary: recorderSummary },
-    ...reports,
-  ].map(report => {
-    const user = members?.find(member => member.user.id === report.user_id)?.user
-    const recorder = report.user_id === run.recorder_id
-    return {
-      id: report.user_id,
-      name: user?.display_name || user?.poe_account_name || (report.user_id === userId ? 'You' : 'Party member'),
-      recorder,
-      insights: getPartyRunInsights(report.summary, window),
-      comparison: recorder ? undefined : comparePartyRunLogs(recorderSummary, report.summary),
-    }
-  })
   const { startedAt, finishedAt } = rows[0].insights
-  const overlappingMaps = new Set(rows.flatMap(row => row.comparison?.recorderMapIndices ?? []))
-  const referenceOverlap = rows.flatMap(row => row.comparison?.overlapIntervals ?? [])
 
   function closeImport() {
     setAddingLog(false)
@@ -123,7 +129,8 @@ export function RunComparison({ run, userId, members }: {
                       </div>
                       <div className="min-w-0 space-y-1.5">
                         <RunTimelineTrack start={startedAt} end={finishedAt} visits={insights.visits}
-                          overlaps={recorder ? referenceOverlap : comparison?.overlapIntervals ?? []} />
+                          overlaps={recorder ? referenceOverlap : comparison?.overlapIntervals ?? noOverlaps}
+                          name={`${name} timeline`} cursor={cursor} />
                         <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs tabular-nums text-default-600">
                           {first && last && <p><RunTime value={first.start} /> – <RunTime value={last.end} /></p>}
                           {comparison && <p className={matchedMaps ? 'font-medium text-highlight' : undefined}>
@@ -137,6 +144,22 @@ export function RunComparison({ run, userId, members }: {
                   )
                 })}
               </ul>
+            </div>
+            <div className="run-chart-readout" role="region" aria-label="Shared timeline details">
+              {cursor.time === undefined ? <p>Explore either lane to compare activity at the same time.</p> : (
+                <>
+                  <p><RunTime value={cursor.time} /></p>
+                  <ul>
+                    {rows.map(({ id, name, insights, comparison, recorder }) => {
+                      const visit = visitAtTime(insights.visits, cursor.time)
+                      const overlap = visitAtTime(recorder ? referenceOverlap : comparison?.overlapIntervals ?? noOverlaps, cursor.time)
+                      return <li key={id}><strong>{name}</strong> {visit ? runAreaName(visit.area) : 'Outside tracked visits'}
+                        {overlap && <span className="text-highlight"> · Candidate overlap</span>}
+                      </li>
+                    })}
+                  </ul>
+                </>
+              )}
             </div>
             <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-default-600" role="group" aria-label="Timeline legend">
               <span className="inline-flex items-center gap-1.5">

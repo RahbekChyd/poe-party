@@ -1,16 +1,13 @@
-import { useId, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { ArrowUpRight, Clock3, MapPin, RotateCcw } from 'lucide-react'
 import { getPartyRunInsights } from '../../lib/party-run-comparison'
 import type { PartyRunLogWindow } from '../../lib/party-run-log'
 import { RunTime, RunTimelineTrack } from './RunTimeline'
-import { formatRunDuration } from './run-display'
+import { formatRunDuration, runAreaName } from './run-display'
 import type { PartyRunReview } from './usePartyRuns'
+import { useRunTimelineCursor, visitAtTime } from './useRunTimelineCursor'
 
 const pageSize = 6
-
-function areaName(area: string) {
-  return area.replace(/^MapWorlds/, '').replace(/_/g, ' ').replace(/([a-z0-9])([A-Z])/g, '$1 $2').trim() || area
-}
 
 export function RunRecap({ summary, window, preview = false }: {
   summary: PartyRunReview
@@ -20,6 +17,8 @@ export function RunRecap({ summary, window, preview = false }: {
   const [visibleMaps, setVisibleMaps] = useState(preview ? 4 : pageSize)
   const [selectedMap, setSelectedMap] = useState<number>()
   const inspectorId = useId()
+  const cursor = useRunTimelineCursor()
+  const activity = useMemo(() => summary.source === 'client_log' ? getPartyRunInsights(summary, window) : undefined, [summary, window])
   if (summary.source === 'manual') {
     return (
       <div className="runs-manual">
@@ -30,14 +29,14 @@ export function RunRecap({ summary, window, preview = false }: {
     )
   }
 
-  const activity = getPartyRunInsights(summary, window)
+  if (!activity?.maps.length) return null
   const count = activity.maps.length
-  if (!count) return null
 
   const indices = new Map(summary.maps.map((map, index) => [map.visits, index]))
   const longestMap = Math.max(...activity.maps.map(map => map.milliseconds))
   const selection = selectedMap === undefined ? undefined : activity.maps.find(map => indices.get(map.visits) === selectedMap)
   const share = activity.elapsed ? Math.min(100, activity.inMaps / activity.elapsed * 100) : 0
+  const focusedVisit = visitAtTime(activity.visits, cursor.time)
 
   return (
     <div className="runs-recap">
@@ -55,7 +54,25 @@ export function RunRecap({ summary, window, preview = false }: {
         {activity.elapsed > 0 && (
           <div className="runs-chart">
             <p className="text-xs text-default-600">Visit duration</p>
-            <RunTimelineTrack start={activity.startedAt} end={activity.finishedAt} visits={activity.visits} activeMap={selectedMap} profile />
+            <RunTimelineTrack start={activity.startedAt} end={activity.finishedAt} visits={activity.visits} activeMap={selectedMap}
+              profile cursor={cursor} name="Map activity timeline" onSelect={time => {
+                const visit = visitAtTime(activity.visits, time)
+                if (visit) setSelectedMap(visit.mapIndex)
+              }} />
+            <div className="run-chart-readout" role="region" aria-label="Timeline details">
+              {cursor.time === undefined ? (
+                <p>Explore the timeline. Select a visit to keep its details in view.</p>
+              ) : (
+                <>
+                  <p><RunTime value={cursor.time} /> <strong>{focusedVisit ? runAreaName(focusedVisit.area) : 'Outside tracked visits'}</strong></p>
+                  {focusedVisit && <p>
+                    <RunTime value={focusedVisit.start} /> – <RunTime value={focusedVisit.end} />
+                    {' · '}{formatRunDuration(focusedVisit.end - focusedVisit.start)}
+                    {focusedVisit.level !== undefined && ` · Area level ${focusedVisit.level}`}
+                  </p>}
+                </>
+              )}
+            </div>
           </div>
         )}
         <div className="runs-allocation">
@@ -82,10 +99,14 @@ export function RunRecap({ summary, window, preview = false }: {
                 return (
                   <li key={index}>
                     <button type="button" className="runs-map-row" aria-pressed={selectedMap === index} aria-controls={inspectorId}
-                      onClick={() => setSelectedMap(index)}>
+                      onClick={() => {
+                        setSelectedMap(index)
+                        const firstVisit = activity.visits.find(visit => visit.mapIndex === index)
+                        if (firstVisit) cursor.pin(Math.floor((firstVisit.start + firstVisit.end) / 2))
+                      }}>
                       <MapPin className="runs-map-icon" size={17} aria-hidden="true" />
                       <span className="min-w-0">
-                        <strong className="block wrap-anywhere">{areaName(map.area)}</strong>
+                        <strong className="block wrap-anywhere">{runAreaName(map.area)}</strong>
                         <span className="runs-map-meta">
                           <RunTime value={map.start} />
                           {map.area_level !== undefined && <span>Area level {map.area_level}</span>}
@@ -107,7 +128,7 @@ export function RunRecap({ summary, window, preview = false }: {
           <div className="runs-inspector" id={inspectorId} role="region" aria-label="Map visits">
             {selection ? (
               <div key={selectedMap} className="runs-inspector-content">
-                <h5>{areaName(selection.area)} visits</h5>
+                <h5>{runAreaName(selection.area)} visits</h5>
                 <ol>
                   {[...selection.visits].sort((a, b) => a.started_at.localeCompare(b.started_at)).map((visit, index) => {
                     const start = Date.parse(visit.started_at)
@@ -123,7 +144,7 @@ export function RunRecap({ summary, window, preview = false }: {
                 </ol>
               </div>
             ) : <p className="runs-inspector-hint"><ArrowUpRight size={17} aria-hidden="true" /> Select a map to inspect its visits.</p>}
-            <span className="sr-only" aria-live="polite">{selection ? `${areaName(selection.area)}: ${selection.visits.length} visits shown.` : ''}</span>
+            <span className="sr-only" aria-live="polite">{selection ? `${runAreaName(selection.area)}: ${selection.visits.length} visits shown.` : ''}</span>
           </div>
         </div>
       </section>
