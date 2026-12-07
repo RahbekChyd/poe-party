@@ -122,18 +122,31 @@ recaps with incomplete map visits. Confirm anonymous users can see only
 published listing fields, participants can see only their own application or
 group, and group membership changes revoke private run access.
 
-## Promotion criteria
+## What's still planned
 
-Consider one-way Discord posting when organizers regularly share links and
-Discord referrals produce played trials. Keep the web listing authoritative.
+### Weekly maps-played leaderboard
 
-Keep the public leaderboard gated until at least five groups each have eligible
-sessions in two weeks and the client-log counts and cross-log matches agree
-with the pilot tallies. Validate same-instance evidence before using map matches
-for rankings. Require separate group opt-in, a confirming teammate's log, and
-the option to withdraw a result. Compare PoE1 sessions within the same league,
-party size, and comparable strategy. Evaluate maps per hour over the full
-agreed session window and publish aggregate scores only. Incomplete and manual
-recaps remain private. Keep economic comparisons private during the valuation
-pilot. The strategy snapshot benchmark uses elapsed snapshot time and remains
-separate from run metrics.
+Start with opt-in group totals. Require a second teammate's log to confirm each
+scored session and let groups withdraw results. Keep the leaderboard gated until
+at least five groups each record eligible sessions across two weeks and the
+imported counts and cross-log matches agree with manual run tallies. Validate
+same-instance evidence before using matches for rankings. Compare PoE1 sessions
+within the same league, party size, and comparable strategy. Publish aggregate
+scores only and keep incomplete and manual recaps private.
+
+### Deeper run comparisons
+
+Add time-per-map comparisons when there are enough runs with comparable map
+tiers, activities, and party sizes. Calculate maps per hour over the full agreed
+session window.
+
+Pilot estimated currency per map and per hour with consistent loot tabs,
+pricing, and recorded costs. Keep tracked wealth and pilot valuations private.
+The strategy snapshot benchmark continues to use elapsed snapshot time. Public
+strategy popularity can follow once runs reference a shared setup version.
+
+### Discord automation
+
+Start with copyable posts that link to the web listing. Add one-way posting to
+the team's Discord once organizers share listings regularly and Discord
+referrals lead to played trials. Keep the web listing authoritative.
