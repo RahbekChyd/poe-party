@@ -21,7 +21,7 @@
     position: relative;
     z-index: 2;
     border-bottom: 1px solid var(--separator);
-    background: var(--surface);
+    background: var(--navigation);
   }
 
   .entry-wordmark {
@@ -52,99 +52,23 @@
   }
 
   .entry-scene {
-    --scene-line: color-mix(in oklab, var(--accent) 42%, var(--surface));
-    --scene-node: color-mix(in oklab, var(--accent) 62%, var(--surface));
     position: absolute;
     inset: 0;
-    display: grid;
-    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-    place-items: center;
     pointer-events: none;
     overflow: clip;
-    background: radial-gradient(ellipse at center, var(--surface-secondary), var(--navigation) 78%);
+    mask-image: radial-gradient(ellipse at 51% 47%, #000 24%, transparent 72%);
   }
 
-  .entry-scene-diagram {
-    position: relative;
-    container-type: inline-size;
-    width: min(86%, 34rem);
-    aspect-ratio: 5 / 3;
-    mask-image: radial-gradient(ellipse closest-side, #000 45%, transparent 100%);
-  }
-
-  .entry-scene-diagram::before,
-  .entry-scene-diagram::after {
+  .entry-scene::before {
     position: absolute;
-    z-index: 1;
-    inset: 50% auto auto 50%;
-    width: clamp(1.75rem, 11cqw, 3.75rem);
-    aspect-ratio: 1;
-    border: 1px solid var(--scene-line);
-    border-radius: 50%;
-    background: var(--surface-secondary);
-    transform: translate(-50%, -50%);
+    inset: -12% -6%;
+    background:
+      radial-gradient(ellipse 32% 14% at 63% 46%, #92765355, transparent),
+      radial-gradient(ellipse 40% 24% at 48% 55%, #48596273, transparent),
+      radial-gradient(ellipse 46% 28% at 57% 47%, #54382963, transparent),
+      radial-gradient(ellipse 37% 30% at 40% 59%, #28343870, transparent);
+    transform: rotate(-24deg);
     content: '';
-  }
-
-  .entry-scene-diagram::after {
-    width: clamp(0.9rem, 6cqw, 2rem);
-    border-color: var(--scene-node);
-    background: radial-gradient(circle, var(--scene-node) 0 1px, transparent 2px);
-  }
-
-  .entry-scene-branch {
-    position: absolute;
-    inset: 50% auto auto 50%;
-    width: var(--branch-length);
-    height: 1px;
-    background: var(--scene-line);
-    transform: rotate(var(--branch-angle));
-    transform-origin: left center;
-  }
-
-  .entry-scene-branch::after {
-    position: absolute;
-    inset: 50% 0 auto auto;
-    width: 5px;
-    aspect-ratio: 1;
-    border-radius: 50%;
-    background: var(--scene-node);
-    transform: translate(50%, -50%);
-    content: '';
-  }
-
-  .entry-scene-branch > .entry-scene-branch {
-    inset-inline-start: 100%;
-  }
-
-  .entry-scene-branch--west {
-    --branch-length: 23cqw;
-    --branch-angle: -157deg;
-  }
-
-  .entry-scene-branch--west-tip {
-    --branch-length: 16cqw;
-    --branch-angle: -54deg;
-  }
-
-  .entry-scene-branch--east {
-    --branch-length: 24cqw;
-    --branch-angle: 24deg;
-  }
-
-  .entry-scene-branch--east-tip {
-    --branch-length: 17cqw;
-    --branch-angle: -59deg;
-  }
-
-  .entry-scene-branch--north {
-    --branch-length: 17cqw;
-    --branch-angle: -58deg;
-  }
-
-  .entry-scene-branch--south {
-    --branch-length: 19cqw;
-    --branch-angle: 124deg;
   }
 
   .entry-hero-stage {
@@ -165,8 +89,6 @@
     grid-area: art;
     min-height: 12rem;
     margin-block: 0.875rem 0.625rem;
-    border: 1px solid var(--separator);
-    background: var(--navigation);
   }
 
   .entry-hero-title {
@@ -303,19 +225,6 @@
 
   .entry-login-art {
     position: relative;
-    isolation: isolate;
-    overflow: clip;
-    border-right: 1px solid var(--separator);
-    background: var(--navigation);
-  }
-
-  .entry-login-art::after {
-    position: absolute;
-    z-index: 1;
-    inset: 0;
-    pointer-events: none;
-    background: linear-gradient(0deg, var(--background), transparent 26%);
-    content: '';
   }
 
   .entry-login-column {
@@ -331,10 +240,8 @@
     gap: 1.25rem;
     padding: clamp(1.125rem, 3vw, 2.5rem);
     border: 1px solid var(--separator);
-    border-top-color: var(--accent-readable);
     border-radius: 0.375rem;
     background: var(--surface);
-    box-shadow: var(--overlay-shadow);
   }
 
   .entry-login-title {
@@ -394,12 +301,10 @@
 
     .entry-login-art {
       height: clamp(8.75rem, 40vw, 14rem);
-      border-right: 0;
-      border-bottom: 1px solid var(--separator);
     }
 
     .entry-login-art .entry-scene {
-      padding-block-end: 1.25rem;
+      inset-block-end: 1.25rem;
     }
 
     .entry-login-column {
@@ -423,10 +328,6 @@
   @media (max-width: 22.5rem) {
     .entry-login-art {
       height: 6rem;
-    }
-
-    .entry-login-art .entry-scene-diagram {
-      width: min(60%, 12rem);
     }
   }
 

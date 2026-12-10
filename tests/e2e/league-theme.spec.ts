@@ -2,9 +2,9 @@ import type { CharacterProfileItem } from '../../src/lib/character-profile'
 import { expect, groupId, test, userId } from './fixture'
 import { groupName, mockApp, profileId, standardWorkspace } from './ui-data'
 
-const canvasColor = 'rgb(17, 16, 15)'
-const actionColor = 'rgb(196, 166, 118)'
-const overlayColor = 'rgb(36, 33, 30)'
+const canvasColor = 'rgb(10, 10, 11)'
+const actionColor = 'rgb(182, 155, 107)'
+const overlayColor = 'rgb(30, 32, 35)'
 
 test('workspaces share the same colors through menus and sign-out', async ({ page }, testInfo) => {
   const savedPreference = JSON.stringify({ state: { theme: 'light' }, version: 0 })

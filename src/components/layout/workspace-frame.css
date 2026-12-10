@@ -3,10 +3,6 @@
     --workspace-gutter: clamp(1rem, 3.5vw, 3rem);
     --workspace-inset-start: max(var(--workspace-gutter), env(safe-area-inset-left));
     --workspace-inset-end: max(var(--workspace-gutter), env(safe-area-inset-right));
-    --workspace-chrome-lit: var(--surface-secondary);
-    --workspace-chrome-shade: var(--surface);
-    --workspace-chrome-edge: var(--separator);
-    --workspace-chrome-curve: 1.25rem;
     display: flex;
     height: 100dvh;
     flex-direction: column;
@@ -24,10 +20,8 @@
     gap: 0.375rem;
     padding-block: max(0.375rem, env(safe-area-inset-top)) 0.375rem;
     padding-inline: var(--workspace-inset-start) var(--workspace-inset-end);
-    border-block-end: 1px solid var(--workspace-chrome-edge);
-    border-end-start-radius: 0.75rem;
-    border-end-end-radius: 0.75rem;
-    background: linear-gradient(115deg, var(--workspace-chrome-lit), var(--workspace-chrome-shade) 62%);
+    border-block-end: 1px solid var(--separator);
+    background: var(--navigation);
   }
 
   .workspace-masthead-identity,
@@ -91,10 +85,8 @@
     flex-shrink: 0;
     padding-block: 0.1875rem max(0.1875rem, env(safe-area-inset-bottom));
     padding-inline: max(0.1875rem, env(safe-area-inset-left)) max(0.1875rem, env(safe-area-inset-right));
-    border-block-start: 1px solid var(--workspace-chrome-edge);
-    border-start-start-radius: 0.75rem;
-    border-start-end-radius: 0.75rem;
-    background: var(--workspace-chrome-shade);
+    border-block-start: 1px solid var(--separator);
+    background: var(--navigation);
   }
 
   .workspace-dock :is(a[aria-current='page'], [data-current-section]) {
@@ -163,9 +155,8 @@
       margin-inline: max(0.75rem, env(safe-area-inset-left)) max(0.75rem, env(safe-area-inset-right));
       padding-block: 0.375rem;
       padding-inline: 0.875rem 1.25rem;
-      border: 1px solid var(--workspace-chrome-edge);
-      border-radius: 0.5rem;
-      border-end-end-radius: var(--workspace-chrome-curve);
+      border: 1px solid var(--separator);
+      border-radius: var(--radius-small);
     }
 
     .workspace-masthead-identity {
@@ -186,10 +177,9 @@
       margin-block: 0.5rem;
       margin-inline-start: max(0.75rem, env(safe-area-inset-left));
       padding: 0.75rem 0.5rem max(0.75rem, env(safe-area-inset-bottom));
-      border: 1px solid var(--workspace-chrome-edge);
-      border-radius: 0.5rem;
-      border-end-end-radius: var(--workspace-chrome-curve);
-      background: linear-gradient(155deg, var(--workspace-chrome-lit), var(--workspace-chrome-shade) 62%, var(--background));
+      border: 1px solid var(--separator);
+      border-radius: var(--radius-small);
+      background: var(--navigation);
     }
 
     .workspace-sidebar-group {
@@ -243,8 +233,7 @@
     }
 
     .workspace-sidebar-link[aria-current='page'] {
-      border-color: var(--workspace-chrome-edge);
-      border-end-end-radius: 0.75rem;
+      border-color: var(--separator);
       background: var(--selected);
       color: var(--foreground-strong);
       font-weight: 650;
