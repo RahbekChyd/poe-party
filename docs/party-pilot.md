@@ -43,6 +43,34 @@ character names, seeds, and instance IDs stay on the selected computer.
 Recaps and member comparisons are private to current workspace members.
 Apply migrations through `0102` before testing import-first recaps and teammate logs.
 
+## Review weekly maps and compare runs
+
+Apply migrations through `0105` and deploy the updated `poe-snapshot` function
+before enabling the combined pilot frontend in staging.
+
+An admin can join the private weekly pilot in **Weekly maps**. The recorder
+classifies a complete mapping run and submits a manual count of shared maps.
+A second member adds their own log and checks the matched instances against
+their tally. The recorder and teammate tallies must agree with the candidate
+count before the session contributes to the group's total. Resolve
+discrepancies before confirming.
+Each run belongs to the UTC week in which it started. Admins can withdraw
+scores or leave the pilot.
+
+Record a single tier, farming activity, and actual party size for the whole
+run. **Compare runs** shows timing for matching recaps in the same workspace
+and league. Median time per map includes re-entry. Maps per hour uses the full
+run window.
+
+For an estimated currency result, take two Economy snapshots using dedicated
+loot tabs. Finish the first capture before mapping and start the second when
+the run ends. Only add loot from that run to the selected tabs, and pay the
+recorded costs separately. In the recap, link both captures, select the same
+tabs, and enter costs in chaos. The difference in the selected tab values
+minus costs gives the estimated net at capture prices. Market movements can
+affect the estimate. The linked estimate stays available when routine
+retention removes raw captures.
+
 ## Recruit by league
 
 Apply migrations through `0103` using the [reviewed staging workflow](manual-release-runbook.md)
@@ -100,8 +128,9 @@ joins. The prior frontend can still call the run eligibility RPC during rollout.
 
 ## Validate with recurring groups
 
-Recruit five groups with real openings. Organizers publish their lists on the
-site and share the copyable listing links in Discord. An organizer records
+Recruit five groups with real openings. Organizers publish their listings on the
+site and share them in Discord. Public listings offer **Copy Discord post**, and
+private listings offer **Copy listing link**. An organizer records
 whether an accepted trial was played and whether the players ran together again.
 Keep workspace invitations separate from recruitment.
 
@@ -116,9 +145,12 @@ twice. Test the timed run and manual workflows and the file picker fallback.
 Use consenting participants and retain only redacted regression fixtures.
 Keep raw logs out of analytics, support submissions, and repository fixtures.
 
-Use the count of groups that save a shared recap in consecutive weeks as the
-primary measure. Review accepted applications, played trials, repeat runs, and
-recaps with incomplete map visits. Confirm anonymous users can see only
+For each consecutive pair of UTC weeks, count the distinct pilot groups with
+a recap that first became shared in each week. A recap becomes shared when a
+second member saves their own log. Use the recap indicators in **Weekly maps**
+for each consenting pilot group, excluding smoke and fixture sessions. Record
+the count and cohort size privately. Review accepted applications, played
+trials, repeat runs, and recaps with incomplete map visits. Confirm anonymous users can see only
 published listing fields, participants can see only their own application or
 group, and group membership changes revoke private run access.
 
@@ -126,8 +158,7 @@ group, and group membership changes revoke private run access.
 
 ### Weekly maps-played leaderboard
 
-Start with opt-in group totals. Require a second teammate's log to confirm each
-scored session and let groups withdraw results. Keep the leaderboard gated until
+Use the private weekly pilot to validate scoring. Keep public rankings gated until
 at least five groups each record eligible sessions across two weeks and the
 imported counts and cross-log matches agree with manual run tallies. Validate
 same-instance evidence before using matches for rankings. Compare PoE1 sessions
@@ -136,17 +167,15 @@ scores only and keep incomplete and manual recaps private.
 
 ### Deeper run comparisons
 
-Add time-per-map comparisons when there are enough runs with comparable map
-tiers, activities, and party sizes. Calculate maps per hour over the full agreed
-session window.
-
-Pilot estimated currency per map and per hour with consistent loot tabs,
-pricing, and recorded costs. Keep tracked wealth and pilot valuations private.
+Review whether the pilot collects enough runs with matching tiers, activities,
+and party sizes for useful comparisons. Check estimated currency against
+consistent loot tabs, pricing, and recorded costs. Keep tracked wealth and
+pilot valuations private.
 The strategy snapshot benchmark continues to use elapsed snapshot time. Public
 strategy popularity can follow once runs reference a shared setup version.
 
 ### Discord automation
 
-Start with copyable posts that link to the web listing. Add one-way posting to
-the team's Discord once organizers share listings regularly and Discord
-referrals lead to played trials. Keep the web listing authoritative.
+Add one-way posting to the team's Discord once organizers regularly use the
+existing share actions and Discord referrals lead to played trials. Keep the
+web listing authoritative.

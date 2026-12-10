@@ -3,6 +3,7 @@ import { Plus, RefreshCw } from 'lucide-react'
 import type { GroupMember } from '../../hooks/useGroups'
 import { comparePartyRunLogs, getPartyRunInsights } from '../../lib/party-run-comparison'
 import { RunLogReview } from './RunLogReview'
+import { SharedMapsPanel } from './RunPilotPanels'
 import { RunTime, RunTimelineAxis, RunTimelineTrack } from './RunTimeline'
 import { formatRunDuration, runAreaName } from './run-display'
 import { usePartyRunAction, usePartyRunContributions, type PartyRunSession } from './usePartyRuns'
@@ -97,6 +98,8 @@ export function RunComparison({ run, userId, members }: {
       {contributions.isSuccess && !addingLog && (
         <div className="run-compare-stage space-y-4">
           {action.isSuccess && <p role="status" className="text-sm text-success">Your log is included in this comparison.</p>}
+          <SharedMapsPanel groupId={run.group_id} runId={run.id} recorderMaps={recorderSummary.maps.length}
+            isRecorder={run.recorder_id === userId} ownMaps={reports.find(report => report.user_id === userId)?.summary.maps.length} />
           <figure className="run-compare-clock space-y-3">
             <figcaption className="space-y-1">
               {reports.length ? (

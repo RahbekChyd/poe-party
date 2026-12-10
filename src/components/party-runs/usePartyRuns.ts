@@ -8,6 +8,8 @@ export type PartyRunReview = PartyRunLogReview | PartyRunManualReview
 export interface PartyRunSession {
   id: string
   group_id: string
+  game: 'poe1'
+  league: string
   recorder_id: string
   participant_ids: string[]
   strategy_context: {
@@ -38,6 +40,23 @@ export function usePartyRuns(groupId: string) {
       const { data, error } = await supabase.rpc('list_party_run_sessions', { p_group_id: groupId })
       if (error) throw error
       return data as PartyRunSession[]
+    },
+  })
+}
+
+export function usePartyRunSession(groupId: string, sessionId?: string) {
+  const { data: user } = useCurrentUser()
+  return useQuery({
+    queryKey: ['party-runs', user?.id, groupId, 'session', sessionId],
+    enabled: !!user && !!sessionId,
+    staleTime: 15_000,
+    gcTime: 0,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase.rpc('get_party_run_session', { p_session_id: sessionId })
+        .abortSignal(signal)
+      if (error) throw error
+      const run = data as PartyRunSession | null
+      return run?.group_id === groupId ? run : null
     },
   })
 }

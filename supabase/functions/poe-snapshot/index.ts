@@ -145,6 +145,7 @@ Deno.serve(async (req) => {
         user_id,
         group_id,
         strategy_id: groupData?.current_strategy_id ?? null,
+        captured_league: league,
         status: 'in_progress',
         started_at: new Date().toISOString(),
       })
@@ -228,6 +229,8 @@ Deno.serve(async (req) => {
             user_id,
             group_id,
             poe_tab_id: tab.id,
+            contents_verified: resolvedTab?.id === tab.id &&
+              (resolvedTab.items === undefined || Array.isArray(resolvedTab.items)),
             name: resolvedTab?.name ?? tab.name,
             tab_type: tab.type,
             tab_index: tab.index,
