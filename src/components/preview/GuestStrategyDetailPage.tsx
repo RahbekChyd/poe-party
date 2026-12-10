@@ -10,6 +10,7 @@ import { formatCurrencyAmount } from '../../lib/utils'
 import { Route } from '../../routes/preview/strategies/$strategyId'
 import { DashboardPage, DashboardPageHeader } from '../ui/dashboard'
 import { StrategyMetadataBadges, StrategySourceLinks } from '../strategies/StrategyMetadataBadges'
+import { PublicSharedStrategyVersions, PublicStrategyPopularity } from '../strategies/SharedStrategyVersions'
 import { QueryStatePanel } from '../ui/QueryStatePanel'
 const divinePrice = 205
 
@@ -93,6 +94,11 @@ export function GuestStrategyDetailPage() {
           </Card.Content>
         </Card>
       ) : null}
+
+      {game === 'poe1' && <>
+        <PublicSharedStrategyVersions key={strategy.id} strategyId={strategy.id} />
+        <PublicStrategyPopularity strategyId={strategy.id} />
+      </>}
 
       {hasSetup ? (
         <section aria-label="Strategy setup" className="flex min-w-0 flex-col gap-3">

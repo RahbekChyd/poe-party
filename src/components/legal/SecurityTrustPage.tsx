@@ -120,6 +120,11 @@ export function SecurityTrustPage() {
         teammate log sends the reviewed map areas, recorded levels, and visit times to your workspace.
       </p>
       <p>
+        Admins can choose to publish a weekly alias and confirmed totals or link a recap to a
+        published setup version for aggregate usage counts. Admins can withdraw both contributions.
+        Organizer-confirmed Discord posts share the public listing link, league, and recognized roles.
+      </p>
+      <p>
         You should only join groups you trust and only sync data you are comfortable sharing with
         that group.
       </p>

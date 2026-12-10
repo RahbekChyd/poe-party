@@ -154,7 +154,12 @@ trials, repeat runs, and recaps with incomplete map visits. Confirm anonymous us
 published listing fields, participants can see only their own application or
 group, and group membership changes revoke private run access.
 
-## What's still planned
+## Prepare the public follow-ups
+
+The public features start disabled. Apply migrations through `0108` and deploy
+`poe-party-finder-discord` before reviewing the complete follow-up build.
+Use staging fixtures for review and keep live activation tied to the pilot
+results below.
 
 ### Weekly maps-played leaderboard
 
@@ -162,8 +167,13 @@ Use the private weekly pilot to validate scoring. Keep public rankings gated unt
 at least five groups each record eligible sessions across two weeks and the
 imported counts and cross-log matches agree with manual run tallies. Validate
 same-instance evidence before using matches for rankings. Compare PoE1 sessions
-within the same league, party size, and comparable strategy. Publish aggregate
-scores only and keep incomplete and manual recaps private.
+within the same public league, tier, party size, and farming activity. The
+operator approves each board in `party_run_public_ranking_boards` with its
+Monday UTC start date and exact cohort. Remove the cohort row to close the
+board. A workspace admin chooses a public alias
+for that week in **Weekly maps**. The public board shows only the alias, rank,
+confirmed map total, and session count. Groups can withdraw their public totals
+or leave the private weekly pilot to remove their entries.
 
 ### Deeper run comparisons
 
@@ -172,10 +182,24 @@ and party sizes for useful comparisons. Check estimated currency against
 consistent loot tabs, pricing, and recorded costs. Keep tracked wealth and
 pilot valuations private.
 The strategy snapshot benchmark continues to use elapsed snapshot time. Public
-strategy popularity can follow once runs reference a shared setup version.
+strategy popularity uses explicit references to immutable setup versions.
+An admin of a public PoE1 strategy freezes a version before play. After saving
+a log recap, the running workspace's admin selects the version they played.
+An operator can enable results for a verified public league through
+`set_party_strategy_popularity_league`. The detail page shows aggregate counts
+once a version has opt-in runs from at least three distinct workspaces.
+Unpublishing the strategy or removing the run's setup reference withdraws
+that evidence from the public count.
 
 ### Discord automation
 
-Add one-way posting to the team's Discord once organizers regularly use the
-existing share actions and Discord referrals lead to played trials. Keep the
-web listing authoritative.
+Enable one-way posting once organizers regularly use the existing share
+actions and Discord referrals lead to played trials. Configure the approved
+recruiting channel's `PARTY_FINDER_DISCORD_WEBHOOK_URL` and the canonical HTTPS
+`PARTY_FINDER_DISCORD_LISTING_ORIGIN` in server secrets. Set
+`PARTY_FINDER_DISCORD_ENABLED=true` to surface the
+organizer's **Post to Discord** action on live public listings.
+The organizer confirms each send. A listing gets one attempt and both the
+workspace and the organizer have a 24-hour posting cooldown.
+The Discord message points to the authoritative web listing. When a send has
+an uncertain outcome, check the channel for the existing post.

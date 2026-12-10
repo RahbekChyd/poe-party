@@ -3,6 +3,7 @@ import { Button } from '@heroui/react/button'
 import { Link } from '@tanstack/react-router'
 import { Check, LockKeyhole, Plus } from 'lucide-react'
 import { FinderListingForm } from './FinderListingForm'
+import { FinderDiscordPost } from './FinderDiscordPost'
 import { ShareListingButton, finderLinkClass, finderPanelClass } from './FinderShared'
 import { usePartyFinderAction, type FinderApplication, type FinderGroup } from './usePartyFinder'
 
@@ -70,6 +71,7 @@ export function FinderOrganizer({ group, startEditing = false }: { group: Finder
               }}>Close listing</Button>
             )}
           </div>
+          {!listing.is_private && <FinderDiscordPost key={listing.id} listingId={listing.id} />}
           {closing && (
             <div className="space-y-2 border-t border-divider pt-3">
               <p className="text-sm">Close recruitment for this listing?</p>

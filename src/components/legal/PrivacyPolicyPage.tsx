@@ -107,6 +107,10 @@ export function PrivacyPolicyPage() {
           or run identifiers.
         </li>
         <li>
+          <strong>Discord:</strong> If an organizer posts a public recruiting listing through PoE
+          Party, the recruiting channel receives its public league, recognized roles, and listing link.
+        </li>
+        <li>
           <strong>Stripe:</strong> Payment checkout, subscriptions, invoices, and customer billing
           portal
         </li>
@@ -119,6 +123,12 @@ export function PrivacyPolicyPage() {
         your group&apos;s settings and your role within it. Public strategy previews, service
         listings, and discovery entries may be visible to anyone if you or your group publish them.
         We do not sell your personal information or share it with advertisers.
+      </p>
+      <p>
+        When a group admin joins a public weekly ranking, the board shows the chosen alias,
+        rank, confirmed map total, and session count. Published setup versions can be viewed
+        publicly. Linking a version to a recap can contribute to aggregate setup usage counts.
+        The run recap and linked stash estimates stay within the workspace.
       </p>
 
       <h2>6. Data Retention</h2>

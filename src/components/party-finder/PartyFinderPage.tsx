@@ -5,6 +5,7 @@ import { ArrowLeft, ChevronRight, LockKeyhole, Plus, Search, Users } from 'lucid
 import { getLoginHref } from '../../lib/auth-redirect'
 import { DISCORD_URL } from '../../lib/seo'
 import { useGroupStore } from '../../store/group-store'
+import { usePartyRunRankingBoards } from '../party-runs/usePartyRunRankings'
 import { DashboardPageHeader } from '../ui/dashboard'
 import { ListBox, SelectField } from '../ui/heroui-native'
 import { ApplicationRow, FinderOrganizer } from './FinderRecruitment'
@@ -113,6 +114,7 @@ function FinderBoard({ userId, view, tab }: FinderView & { userId: string | null
   const workspaceReady = !userId || !activeGroupId || !workspace.isPending
   const activeLeague = workspace.data?.game === 'poe1' ? workspace.data.league : undefined
   const directory = usePartyFinderLeagueDirectory(userId, { enabled: workspaceReady, suggestCharacter: !!userId && !workspace.data })
+  const rankingBoards = usePartyRunRankingBoards(!recruitment && directory.isSuccess)
   const leagues = directory.isSuccess ? directory.data.leagues : []
   const board = leagues.find(league => league.id === selectedLeague)
     ?? leagues.find(league => league.id === activeLeague)
@@ -174,13 +176,16 @@ function FinderBoard({ userId, view, tab }: FinderView & { userId: string | null
       <DashboardPageHeader
         title={recruitment ? 'Recruitment' : 'Find a party'}
         description={recruitment ? undefined : 'Find a PoE1 farming party by league and open role.'}
-        actions={!recruitment && postingGroup && (
-          <Link to={finderBase} search={{ view: 'recruitment' }}
-            state={prev => ({ finderFromWorkspace: prev.finderFromWorkspace })} className="button button--primary min-h-11"
-            onClick={() => setPostingGroupId(postingGroup.id)}>
-            {!postingGroup.listing_open && <Plus size={16} aria-hidden="true" />}
-            {postingGroup.listing_open ? 'Manage listing' : 'Post a listing'}
-          </Link>
+        actions={!recruitment && (!!rankingBoards.data?.length || postingGroup) && (
+          <div className="flex flex-wrap gap-2">
+            {!!rankingBoards.data?.length && <Link to="/party-rankings" className="button button--secondary min-h-11">Weekly rankings</Link>}
+            {postingGroup && <Link to={finderBase} search={{ view: 'recruitment' }}
+              state={prev => ({ finderFromWorkspace: prev.finderFromWorkspace })} className="button button--primary min-h-11"
+              onClick={() => setPostingGroupId(postingGroup.id)}>
+              {!postingGroup.listing_open && <Plus size={16} aria-hidden="true" />}
+              {postingGroup.listing_open ? 'Manage listing' : 'Post a listing'}
+            </Link>}
+          </div>
         )}
       />
       {userId && (

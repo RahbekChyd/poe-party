@@ -16,6 +16,7 @@ import { DIFFICULTY_CHIP, MAP_REQ_LABELS } from '../../lib/constants'
 import { formatCurrencyAmount } from '../../lib/utils'
 import { DetailPageSkeleton } from '../layout/Skeletons'
 import { StrategyMetadataBadges, StrategySourceLinks } from './StrategyMetadataBadges'
+import { PublicSharedStrategyVersions, PublicStrategyPopularity } from './SharedStrategyVersions'
 import { QueryStatePanel } from '../ui/QueryStatePanel'
 import { DashboardPage, DashboardPageHeader } from '../ui/dashboard'
 export function PublicStrategyDetailPage() {
@@ -150,6 +151,11 @@ export function PublicStrategyDetailPage() {
           </Card.Content>
         </Card>
       ) : null}
+
+      {game === 'poe1' && <>
+        <PublicSharedStrategyVersions key={strategy.id} strategyId={strategy.id} />
+        <PublicStrategyPopularity strategyId={strategy.id} />
+      </>}
 
       {hasSetup ? (
         <section aria-label="Strategy setup" className="flex min-w-0 flex-col gap-3">
