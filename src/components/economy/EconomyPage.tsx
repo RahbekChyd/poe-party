@@ -49,8 +49,6 @@ import { ListBox, SelectField, UserAvatar } from '../ui/heroui-native'
 import { DashboardEmptyState, DashboardPage, DashboardPageHeader } from '../ui/dashboard'
 import { QueryStatePanel } from '../ui/QueryStatePanel'
 import { EconomySnapshotSummary } from './EconomySnapshotSummary'
-import { SnapshotTalisman } from './SnapshotEmptyState'
-import { resolveLeagueTheme } from '../../lib/league-theme'
 import './economy-data.css'
 const SNAPSHOT_INTERVAL_OPTIONS: { value: SnapshotIntervalHours; label: string }[] = [
   { value: 1, label: 'Every hour' },
@@ -350,9 +348,7 @@ function Poe1EconomyPage() {
           <QueryStatePanel kind="error" title="Couldn’t load economy data" description="Try again to view your stash values." onRetry={refetch} />
         ) : !sorted.length ? (
           <DashboardEmptyState
-            icon={canSnapshot && resolveLeagueTheme(activeGroup?.game ?? null, activeLeague) === 'covens'
-              ? SnapshotTalisman
-              : TrendingUp}
+            icon={TrendingUp}
             tone="currency"
             action={
               profileError ? (

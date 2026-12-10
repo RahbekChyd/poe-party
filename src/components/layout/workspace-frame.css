@@ -14,12 +14,6 @@
     background: var(--background);
   }
 
-  .workspace-frame[data-workspace-art] {
-    --workspace-chrome-lit: #1b2a35;
-    --workspace-chrome-shade: #101921;
-    --workspace-chrome-edge: #425863;
-  }
-
   .workspace-masthead {
     position: relative;
     z-index: 2;
@@ -262,20 +256,6 @@
 
     .workspace-sidebar-link[aria-current='page']:hover {
       background: var(--selected-hover);
-    }
-  }
-
-  @media (width >= 80rem) and (forced-colors: none) {
-    [data-workspace-art] > .workspace-masthead::before {
-      position: absolute;
-      z-index: -1;
-      inset-block: 0;
-      inset-inline: 27% 30%;
-      background: var(--workspace-masthead-art) center / cover;
-      mask-image: linear-gradient(to right, transparent, black 32%, black 68%, transparent);
-      opacity: 0.58;
-      pointer-events: none;
-      content: '';
     }
   }
 

@@ -12,7 +12,6 @@ import {
 import logo from '../../assets/poe-party-logo.png'
 import { getLoginHref } from '../../lib/auth-redirect'
 import { trackPublicEvent } from '../../lib/analytics'
-import { featuredLeagueTheme, leagueThemeDetails, useLeagueTheme } from '../../lib/league-theme'
 import { previewStrategies } from '../../lib/preview-fixtures'
 import { GITHUB_URL } from '../../lib/seo'
 import { formatCurrencyAmount } from '../../lib/utils'
@@ -81,9 +80,6 @@ function SignInLink({
 }
 
 export function ProductHomePage() {
-  useLeagueTheme(featuredLeagueTheme)
-  const featuredSeason = featuredLeagueTheme ? leagueThemeDetails[featuredLeagueTheme] : null
-
   return (
     <div className="entry-home bg-background min-h-dvh">
       <a
@@ -184,12 +180,9 @@ export function ProductHomePage() {
               </Link>
             </div>
 
-            <figure className="entry-hero-art">
-              <div className="entry-hero-image">
-                <EntryScene />
-              </div>
-              {featuredSeason && <figcaption>{featuredSeason.label}</figcaption>}
-            </figure>
+            <div className="entry-hero-art" aria-hidden="true">
+              <EntryScene />
+            </div>
 
             <section aria-labelledby="sample-today" className="entry-sample">
               <h2 id="sample-today">Sample party</h2>

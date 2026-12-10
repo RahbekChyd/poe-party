@@ -297,11 +297,7 @@ export function GroupSnapshotPage() {
       ) : isError && !rawItems ? (
         <QueryStatePanel kind="error" title="Couldn’t load the group snapshot" description="Try again to view stash items." onRetry={refetch} />
       ) : !items.length ? (
-        <SnapshotEmptyState
-          game={activeGroup?.game ?? null}
-          league={activeLeague}
-          message="No stash items yet."
-        />
+        <SnapshotEmptyState message="No stash items yet." />
       ) : (
         <>
           {/* KPI cards */}

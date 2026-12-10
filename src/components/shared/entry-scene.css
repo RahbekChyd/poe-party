@@ -52,52 +52,99 @@
   }
 
   .entry-scene {
+    --scene-line: color-mix(in oklab, var(--accent) 42%, var(--surface));
+    --scene-node: color-mix(in oklab, var(--accent) 62%, var(--surface));
     position: absolute;
     inset: 0;
-    display: block;
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    place-items: center;
     pointer-events: none;
-    overflow: hidden;
+    overflow: clip;
+    background: radial-gradient(ellipse at center, var(--surface-secondary), var(--navigation) 78%);
   }
 
-  .entry-scene img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: center 34%;
+  .entry-scene-diagram {
+    position: relative;
+    container-type: inline-size;
+    width: min(86%, 34rem);
+    aspect-ratio: 5 / 3;
+    mask-image: radial-gradient(ellipse closest-side, #000 45%, transparent 100%);
   }
 
-  :root[data-league-theme='covens'] .entry-scene {
-    --entry-frame-width: 2px;
-  }
-
-  :root[data-league-theme='covens'] .entry-scene::before {
+  .entry-scene-diagram::before,
+  .entry-scene-diagram::after {
     position: absolute;
     z-index: 1;
-    inset: 0;
-    border: 1px solid var(--covens-frame-edge);
-    box-shadow:
-      inset 0 0 0 var(--entry-frame-width) var(--covens-frame-wood),
-      inset 0 0 0 calc(var(--entry-frame-width) + 1px) var(--navigation);
+    inset: 50% auto auto 50%;
+    width: clamp(1.75rem, 11cqw, 3.75rem);
+    aspect-ratio: 1;
+    border: 1px solid var(--scene-line);
+    border-radius: 50%;
+    background: var(--surface-secondary);
+    transform: translate(-50%, -50%);
     content: '';
   }
 
-  @media (min-width: 48rem) and (forced-colors: none) {
-    :root[data-league-theme='covens'] .entry-scene {
-      --entry-frame-width: 4px;
-      --entry-corner-width: clamp(5rem, 8.5vw, 8rem);
-    }
+  .entry-scene-diagram::after {
+    width: clamp(0.9rem, 6cqw, 2rem);
+    border-color: var(--scene-node);
+    background: radial-gradient(circle, var(--scene-node) 0 1px, transparent 2px);
+  }
 
-    :root[data-league-theme='covens'] .entry-scene::after {
-      position: absolute;
-      z-index: 2;
-      inset: 0;
-      background-image: var(--covens-corner-start, none), var(--covens-corner-end, none);
-      background-position: left top, right top;
-      background-repeat: no-repeat;
-      background-size: var(--entry-corner-width) auto;
-      content: '';
-    }
+  .entry-scene-branch {
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: var(--branch-length);
+    height: 1px;
+    background: var(--scene-line);
+    transform: rotate(var(--branch-angle));
+    transform-origin: left center;
+  }
+
+  .entry-scene-branch::after {
+    position: absolute;
+    inset: 50% 0 auto auto;
+    width: 5px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--scene-node);
+    transform: translate(50%, -50%);
+    content: '';
+  }
+
+  .entry-scene-branch > .entry-scene-branch {
+    inset-inline-start: 100%;
+  }
+
+  .entry-scene-branch--west {
+    --branch-length: 23cqw;
+    --branch-angle: -157deg;
+  }
+
+  .entry-scene-branch--west-tip {
+    --branch-length: 16cqw;
+    --branch-angle: -54deg;
+  }
+
+  .entry-scene-branch--east {
+    --branch-length: 24cqw;
+    --branch-angle: 24deg;
+  }
+
+  .entry-scene-branch--east-tip {
+    --branch-length: 17cqw;
+    --branch-angle: -59deg;
+  }
+
+  .entry-scene-branch--north {
+    --branch-length: 17cqw;
+    --branch-angle: -58deg;
+  }
+
+  .entry-scene-branch--south {
+    --branch-length: 19cqw;
+    --branch-angle: 124deg;
   }
 
   .entry-hero-stage {
@@ -114,44 +161,12 @@
   }
 
   .entry-hero-art {
-    display: grid;
-    grid-area: art;
-    grid-template-rows: minmax(0, 1fr) auto;
-    margin-block: 0.875rem 0;
-  }
-
-  .entry-hero-image {
     position: relative;
+    grid-area: art;
     min-height: 12rem;
+    margin-block: 0.875rem 0.625rem;
     border: 1px solid var(--separator);
     background: var(--navigation);
-  }
-
-  .entry-hero-image img {
-    object-position: 80% center;
-  }
-
-  .entry-hero-art figcaption {
-    width: fit-content;
-    max-width: 100%;
-    margin: 0.5rem 0 0.625rem auto;
-    padding: 0.125rem 0.5rem;
-    border-radius: 0.125rem;
-    background:
-      linear-gradient(
-        90deg,
-        color-mix(in srgb, var(--palette-parchment-ink) 17%, transparent),
-        transparent 14% 86%,
-        color-mix(in srgb, var(--palette-parchment-ink) 17%, transparent)
-      ),
-      var(--palette-parchment);
-    box-shadow:
-      inset 0 1px color-mix(in srgb, var(--foreground-strong) 36%, transparent),
-      inset 0 -1px color-mix(in srgb, var(--palette-parchment-ink) 14%, transparent);
-    color: var(--palette-parchment-ink);
-    font-family: Georgia, serif;
-    font-size: 0.75rem;
-    overflow-wrap: anywhere;
   }
 
   .entry-hero-title {
@@ -303,10 +318,6 @@
     content: '';
   }
 
-  .entry-login-art img {
-    object-position: center;
-  }
-
   .entry-login-column {
     align-self: center;
     width: min(34rem, 100% - clamp(2rem, 8vw, 9rem));
@@ -349,12 +360,8 @@
       grid-template: 'art' auto 'copy' auto 'sample' auto / minmax(0, 1fr);
     }
 
-    .entry-hero-image {
+    .entry-hero-art {
       min-height: clamp(9rem, 37vw, 15rem);
-    }
-
-    .entry-hero-image img {
-      object-position: center 26%;
     }
 
     .entry-hero-copy {
@@ -391,8 +398,8 @@
       border-bottom: 1px solid var(--separator);
     }
 
-    .entry-login-art img {
-      object-position: center 26%;
+    .entry-login-art .entry-scene {
+      padding-block-end: 1.25rem;
     }
 
     .entry-login-column {
@@ -416,6 +423,10 @@
   @media (max-width: 22.5rem) {
     .entry-login-art {
       height: 6rem;
+    }
+
+    .entry-login-art .entry-scene-diagram {
+      width: min(60%, 12rem);
     }
   }
 

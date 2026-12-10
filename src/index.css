@@ -175,31 +175,28 @@
   --overlay-shadow: 0 12px 32px color-mix(in oklab, var(--navigation) 65%, transparent);
   --surface-shadow: 0 0 0 0 transparent;
 
-  /* Reading surfaces and status colors are shared across league presets. */
-  --palette-canvas: #07080d;
-  --palette-navigation: #030509;
-  --palette-panel: #10161d;
-  --palette-raised: #19222c;
-  --palette-hover: #202c38;
+  --palette-canvas: #11100f;
+  --palette-navigation: #0b0a09;
+  --palette-panel: #1a1816;
+  --palette-raised: #24211e;
+  --palette-hover: #2d2925;
   --palette-overlay: var(--palette-raised);
-  --palette-ink: #dad9d9;
-  --palette-ink-strong: #f0ede7;
-  --palette-heading: #898ea5;
-  --palette-muted: #a5adb8;
-  --palette-action: #aab8c6;
-  --palette-action-hover: #c2cdd6;
-  --palette-action-pressed: #94a7b8;
-  --palette-on-action: #071016;
+  --palette-ink: #e3ddd2;
+  --palette-ink-strong: #f4ede0;
+  --palette-heading: #c4b8a5;
+  --palette-muted: #b2a89a;
+  --palette-action: #c4a676;
+  --palette-action-hover: #d4b989;
+  --palette-action-pressed: #b49564;
+  --palette-on-action: #19140d;
   --palette-on-status: #071016;
-  --palette-link: #bdccdb;
-  --palette-selected: #263442;
-  --palette-selected-hover: #2c3a48;
-  --palette-highlight: #bdccdb;
-  --palette-focus: #d1dae4;
-  --palette-control-edge: #657a8c;
-  --palette-divider: #33414e;
-  --palette-parchment: #c6b38d;
-  --palette-parchment-ink: #261f19;
+  --palette-link: #dbc194;
+  --palette-selected: #352c21;
+  --palette-selected-hover: #40362a;
+  --palette-highlight: #e0c79d;
+  --palette-focus: #e4c995;
+  --palette-control-edge: #8e8172;
+  --palette-divider: #443b32;
   --palette-value: #d5ba83;
   --palette-verdigris: oklch(81.524% 0.06076 181.458);
   --palette-success: #a5b98b;
@@ -215,22 +212,6 @@
   font-weight: 500;
   font-style: normal;
   font-display: swap;
-}
-
-/* Cold light identifies the featured season within the shared dark theme. */
-:root[data-league-theme='covens'] {
-  --palette-action: #75bbd1;
-  --palette-action-hover: #96d3e3;
-  --palette-action-pressed: #64a9bf;
-  --palette-link: #83c7dc;
-  --palette-selected: #1a3039;
-  --palette-selected-hover: #233b46;
-  --palette-highlight: #83c7dc;
-  --palette-focus: #b7e4f0;
-  --covens-frame-wood: #302a26;
-  --covens-frame-edge: #55595e;
-  --covens-corner-start: url('./assets/seasonal/covens-frame-corner-start.webp');
-  --covens-corner-end: url('./assets/seasonal/covens-frame-corner-end.webp');
 }
 
 body {

@@ -1,12 +1,10 @@
-import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { Link, useRouterState } from '@tanstack/react-router'
-import { leagueThemeDetails, useLeagueTheme, type LeagueTheme } from '../../lib/league-theme'
 import { cn } from '../../lib/utils'
 import logo from '../../assets/poe-party-logo.png'
 import './workspace-frame.css'
 
 interface WorkspaceFrameProps {
-  leagueTheme: LeagueTheme | null
   sidebar: ReactNode
   masthead: ReactNode
   dock?: ReactNode
@@ -14,8 +12,7 @@ interface WorkspaceFrameProps {
   children: ReactNode
 }
 
-export function WorkspaceFrame({ leagueTheme, sidebar, masthead, dock, footer, children }: WorkspaceFrameProps) {
-  useLeagueTheme(leagueTheme)
+export function WorkspaceFrame({ sidebar, masthead, dock, footer, children }: WorkspaceFrameProps) {
   const { pathname, hash } = useRouterState({
     select: (state) => state.resolvedLocation ?? state.location,
   })
@@ -25,13 +22,8 @@ export function WorkspaceFrame({ leagueTheme, sidebar, masthead, dock, footer, c
     if (!hash) reading.current?.scrollTo({ top: 0, left: 0 })
   }, [pathname, hash])
 
-  const artwork = leagueTheme ? leagueThemeDetails[leagueTheme].artwork.workspace : null
-  const frameStyle = artwork
-    ? ({ '--workspace-masthead-art': `url("${artwork}")` } as CSSProperties)
-    : undefined
-
   return (
-    <div className="workspace-frame" data-workspace-art={artwork ? '' : undefined} style={frameStyle}>
+    <div className="workspace-frame">
       <a
         href="#main-content"
         className="button button--primary sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50"

@@ -101,29 +101,15 @@
 }
 
 .runs-empty {
-  position: relative;
-  isolation: isolate;
   display: grid;
   align-items: center;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 1.25rem;
   min-height: 11rem;
-  overflow: clip;
   padding: clamp(1rem, 3vw, 2rem);
   border: 1px solid var(--separator);
   border-radius: 1rem;
   background: var(--surface);
-}
-
-.runs-empty::before {
-  position: absolute;
-  z-index: -1;
-  inset: 0 0 0 auto;
-  width: 58%;
-  background: var(--workspace-masthead-art, none) center / cover no-repeat;
-  mask-image: linear-gradient(90deg, transparent, #000 68%);
-  opacity: 0.45;
-  content: "";
 }
 
 .runs-empty-art {

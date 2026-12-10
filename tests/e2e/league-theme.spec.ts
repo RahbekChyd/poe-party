@@ -2,7 +2,11 @@ import type { CharacterProfileItem } from '../../src/lib/character-profile'
 import { expect, groupId, test, userId } from './fixture'
 import { groupName, mockApp, profileId, standardWorkspace } from './ui-data'
 
-test('workspace colors follow the active league through menus and sign-out', async ({ page }, testInfo) => {
+const canvasColor = 'rgb(17, 16, 15)'
+const actionColor = 'rgb(196, 166, 118)'
+const overlayColor = 'rgb(36, 33, 30)'
+
+test('workspaces share the same colors through menus and sign-out', async ({ page }, testInfo) => {
   const savedPreference = JSON.stringify({ state: { theme: 'light' }, version: 0 })
   await page.emulateMedia({ colorScheme: 'light' })
   await page.addInitScript((preference) => {
@@ -10,9 +14,11 @@ test('workspace colors follow the active league through menus and sign-out', asy
   }, savedPreference)
   await mockApp(page, 'poe1', [standardWorkspace], { profileTheme: 'light' })
   const profileRequests: string[] = []
+  const seasonalRequests: string[] = []
   page.on('request', (request) => {
     const url = new URL(request.url())
     if (url.pathname === '/rest/v1/users') profileRequests.push(request.method() + ' ' + url.search)
+    if (/\/covens-[^/]+\.webp$/i.test(url.pathname)) seasonalRequests.push(url.pathname)
   })
   await page.route('**/auth/v1/logout*', (route) => route.fulfill({ status: 204 }))
   await page.goto('/dashboard')
@@ -20,41 +26,36 @@ test('workspace colors follow the active league through menus and sign-out', asy
   const main = page.getByRole('main')
   const masthead = page.locator('.workspace-masthead')
   const mastheadImage = () => masthead.evaluate((element) => getComputedStyle(element, '::before').backgroundImage)
-  const covensMasthead = testInfo.project.name === 'chromium-desktop' ? /covens-workbench-masthead/ : /^none$/
   const switcher = page.getByRole('button', { name: /switch group/i })
   const menu = page.getByRole('menu', { name: /switch group/i })
   const popover = page.locator('.dropdown__popover').filter({ has: menu })
   const primary = page.getByRole('link', { name: 'Browse strategies' })
-  await expect(root).toHaveAttribute('data-league-theme', 'covens')
+  await expect(root).not.toHaveAttribute('data-league-theme')
   await expect(root).toHaveAttribute('data-theme', 'dark')
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(7, 8, 13)')
+  await expect(page.locator('body')).toHaveCSS('background-color', canvasColor)
   await expect(main).toHaveCSS('background-image', 'none')
-  await expect.poll(mastheadImage).toMatch(covensMasthead)
+  await expect.poll(mastheadImage).toBe('none')
   const title = page.getByRole('heading', { name: 'Today', exact: true, level: 1 })
   await expect(title).toHaveCSS('font-family', /Cinzel/)
   await expect.poll(() => page.evaluate(async () => (await document.fonts.load('500 32px Cinzel')).length))
     .toBeGreaterThan(0)
-  await expect(primary).toHaveCSS('background-color', 'rgb(117, 187, 209)')
+  await expect(primary).toHaveCSS('background-color', actionColor)
   await expect(page.getByRole('button', { name: 'Toggle theme' })).toHaveCount(0)
+  await page.screenshot({ path: testInfo.outputPath('workspace.png'), animations: 'disabled' })
 
   for (const group of ['Standard Fixture Party', 'PoE2 Fixture Party', groupName]) {
     await switcher.click()
-    await expect(popover).toHaveCSS('background-color', 'rgb(25, 34, 44)')
+    await expect(popover).toHaveCSS('background-color', overlayColor)
     await menu.getByRole('menuitemradio', { name: group }).click()
     await expect(menu).not.toBeVisible()
-    if (group === groupName) {
-      await expect(root).toHaveAttribute('data-league-theme', 'covens')
-      await expect.poll(mastheadImage).toMatch(covensMasthead)
-      await expect(primary).toHaveCSS('background-color', 'rgb(117, 187, 209)')
-    } else {
-      await expect(root).not.toHaveAttribute('data-league-theme', 'covens')
-      await expect.poll(mastheadImage).toBe('none')
-      await expect(primary).toHaveCSS('background-color', 'rgb(170, 184, 198)')
-    }
+    await expect(switcher).toContainText(group)
+    await expect(root).not.toHaveAttribute('data-league-theme')
+    await expect.poll(mastheadImage).toBe('none')
+    await expect(primary).toHaveCSS('background-color', actionColor)
   }
 
   await switcher.press('ArrowDown')
-  await expect(popover).toHaveCSS('background-color', 'rgb(25, 34, 44)')
+  await expect(popover).toHaveCSS('background-color', overlayColor)
   await expect(menu.getByRole('menuitemradio').first()).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(menu).not.toBeVisible()
@@ -67,17 +68,20 @@ test('workspace colors follow the active league through menus and sign-out', asy
   await page.getByRole('button', { name: 'Account menu' }).click()
   await page.getByRole('menuitem', { name: 'Sign out' }).click()
   await expect(page.getByRole('heading', { name: 'Connect to PoE Party' })).toBeVisible()
-  await expect(root).toHaveAttribute('data-league-theme', 'covens')
+  await expect(root).not.toHaveAttribute('data-league-theme')
   await expect(root).toHaveAttribute('data-theme', 'dark')
+  expect(seasonalRequests).toEqual([])
 })
 
-test('the sample shows Covens without tinting live public tools', async ({ page }, testInfo) => {
+test('the sample labels Covens and shares its palette with live public tools', async ({ page }, testInfo) => {
   await page.emulateMedia({ colorScheme: 'light' })
   await page.goto('/preview/economy')
   const root = page.locator('html')
-  await expect(root).toHaveAttribute('data-league-theme', 'covens')
+  await expect(root).not.toHaveAttribute('data-league-theme')
+  await expect(page.locator('body')).toHaveCSS('background-color', canvasColor)
   await expect(page.getByText('Covens of Umbra', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Toggle theme' })).toHaveCount(0)
+  await page.screenshot({ path: testInfo.outputPath('sample.png'), animations: 'disabled' })
 
   if (testInfo.project.name === 'chromium-mobile') {
     const explore = page.getByRole('button', { name: 'Open explore menu' })
@@ -89,35 +93,51 @@ test('the sample shows Covens without tinting live public tools', async ({ page 
       .getByRole('link', { name: 'Analysis', exact: true }).press('Enter')
   }
   await expect(page).toHaveURL(/\/preview\/analysis\/?$/)
-  await expect(root).not.toHaveAttribute('data-league-theme', 'covens')
+  await expect(root).not.toHaveAttribute('data-league-theme')
+  await expect(page.locator('body')).toHaveCSS('background-color', canvasColor)
   await expect(root).toHaveAttribute('data-theme', 'dark')
 
   await page.getByRole('link', { name: 'Sign in', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Connect to PoE Party' })).toBeVisible()
-  await expect(root).toHaveAttribute('data-league-theme', 'covens')
+  await expect(root).not.toHaveAttribute('data-league-theme')
   await expect(root).toHaveAttribute('data-theme', 'dark')
 })
 
-test('the featured scene follows entry routes and clears on a trust page', async ({ page }) => {
+test('entry routes show a decorative CSS scene with no seasonal image requests', async ({ page }, testInfo) => {
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
-  let artworkRequests = 0
-  await page.route('**/covens-workbench*.webp', (route) => {
-    artworkRequests += 1
-    return route.abort()
+  const seasonalRequests: string[] = []
+  page.on('request', (request) => {
+    const { pathname } = new URL(request.url())
+    if (/\/covens-[^/]+\.webp$/i.test(pathname)) seasonalRequests.push(pathname)
   })
   await page.goto('/')
   const root = page.locator('html')
-  await expect(root).toHaveAttribute('data-league-theme', 'covens')
+  const scene = page.locator('.entry-scene')
+  await expect(root).not.toHaveAttribute('data-league-theme')
   await expect(root).toHaveAttribute('data-theme', 'dark')
-  await expect.poll(() => artworkRequests).toBeGreaterThan(0)
+  await expect(scene).toBeVisible()
+  await expect(scene).toHaveAttribute('aria-hidden', 'true')
+  await expect(page.getByText('Covens of Umbra', { exact: true })).toHaveCount(0)
   await expect(page.getByTestId('home-hero-sample-cta')).toBeInViewport()
+  await page.screenshot({ path: testInfo.outputPath('home.png'), animations: 'disabled' })
   await page.getByTestId('home-hero-connect-cta').click()
-  await expect(root).toHaveAttribute('data-league-theme', 'covens')
-  await expect(page.getByRole('button', { name: 'Connect with PoE Account' })).toBeInViewport()
+  await expect(root).not.toHaveAttribute('data-league-theme')
+  await expect(scene).toBeVisible()
+  const connect = page.getByRole('button', { name: 'Connect with PoE Account' })
+  await expect(connect).toBeInViewport()
+  await page.screenshot({ path: testInfo.outputPath('sign-in.png'), animations: 'disabled' })
+
+  await page.emulateMedia({ forcedColors: 'active' })
+  await expect(scene).toBeHidden()
+  await expect(connect).toBeInViewport()
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('link', { name: 'Back to home' })).toBeFocused()
+
   await page.getByRole('link', { name: 'Privacy', exact: true }).click()
   await expect(page).toHaveURL(/\/legal\/privacy\/?$/)
   await expect(root).not.toHaveAttribute('data-league-theme')
   await expect(root).toHaveAttribute('data-theme', 'dark')
+  expect(seasonalRequests).toEqual([])
 })
 
 test('initial HTML declares dark before scripts run', async ({ request }) => {
@@ -217,7 +237,7 @@ test('member cards stay compact and equipment details support hover, keyboard, a
   await expect(dialog.getByText(item.explicitMods[0], { exact: true })).toBeVisible()
   await expect(dialog.getByText(item.explicitMods[1], { exact: true })).toBeInViewport()
   await expect(dialog.getByText('Corrupted', { exact: true })).toBeVisible()
-  await expect(dialog).toHaveCSS('background-color', 'rgb(25, 34, 44)')
+  await expect(dialog).toHaveCSS('background-color', overlayColor)
   await page.evaluate(() => document.fonts.ready)
   await page.screenshot({ path: testInfo.outputPath('equipment-details.png'), animations: 'disabled' })
 

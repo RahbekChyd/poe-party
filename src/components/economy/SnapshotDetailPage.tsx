@@ -527,11 +527,7 @@ export function SnapshotDetailPage() {
         ) : isError && !rawItems ? (
           <QueryStatePanel kind="error" title="Couldn’t load the snapshot" description="Try again to view stash items." onRetry={refetch} />
         ) : !items.length && !currentHistoryPoint ? (
-          <SnapshotEmptyState
-            game={membership?.group.game ?? null}
-            league={activeLeague}
-            message="No stash items in this snapshot."
-          />
+          <SnapshotEmptyState message="No stash items in this snapshot." />
         ) : (
           <>
             {!items.length && selectedHistoryId && !currentHistoryPoint?.snapshot_id && (

@@ -1,18 +1,18 @@
-import { featuredLeagueTheme, leagueThemeDetails } from '../../lib/league-theme'
 import './entry-scene.css'
 
-export function EntryScene({ crop = 'wide' }: { crop?: 'wide' | 'close' }) {
-  if (!featuredLeagueTheme) return null
-
-  const { desktop, mobile } = leagueThemeDetails[featuredLeagueTheme].artwork
-  const image = crop === 'close' ? mobile : desktop
-
+export function EntryScene() {
   return (
-    <picture className="entry-scene" aria-hidden="true">
-      {crop === 'wide' && (
-        <source media="(max-width: 47.99rem)" srcSet={mobile.src} width={mobile.width} height={mobile.height} />
-      )}
-      <img src={image.src} width={image.width} height={image.height} alt="" fetchPriority="high" />
-    </picture>
+    <div className="entry-scene" aria-hidden="true">
+      <div className="entry-scene-diagram">
+        <span className="entry-scene-branch entry-scene-branch--west">
+          <span className="entry-scene-branch entry-scene-branch--west-tip" />
+        </span>
+        <span className="entry-scene-branch entry-scene-branch--east">
+          <span className="entry-scene-branch entry-scene-branch--east-tip" />
+        </span>
+        <span className="entry-scene-branch entry-scene-branch--north" />
+        <span className="entry-scene-branch entry-scene-branch--south" />
+      </div>
+    </div>
   )
 }

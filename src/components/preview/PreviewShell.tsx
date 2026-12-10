@@ -20,7 +20,6 @@ import { trackPublicEvent } from '../../lib/analytics'
 import { Footer } from '../layout/Footer'
 import { ErrorBoundary } from '../layout/ErrorBoundary'
 import { WorkspaceBrand, WorkspaceFrame, WorkspaceSidebarGroup } from '../layout/WorkspaceFrame'
-import { resolveLeagueTheme } from '../../lib/league-theme'
 import { getPoeGameShortLabel } from '../../lib/poe-game'
 import { previewWorkspace } from '../../lib/preview-fixtures'
 import { GuestGateModal } from './PreviewShared'
@@ -157,7 +156,6 @@ export function PreviewShell({ children }: { children: ReactNode }) {
     <>
       <GuestGateModal />
       <WorkspaceFrame
-        leagueTheme={isSample ? resolveLeagueTheme(previewWorkspace.game, previewWorkspace.league) : null}
         sidebar={<PreviewSidebar pathname={pathname} />}
         masthead={
           <header className="workspace-masthead" onKeyDown={closeMenuOnEscape}>
