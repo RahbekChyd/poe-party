@@ -32,4 +32,4 @@ Use plain semantic borders on tables, cards, filters, and overlays.
 
 ### Entry scene
 
-On home, overlapping CSS gradients form an off-center sweep of gold that fades into bronze and charcoal. Use a quieter version on sign-in and a shallower treatment above the copy on phones. Keep the wash separate from text and actions. Forced-colors mode hides it and brings the content forward. Item imagery follows the app's existing game-data sources.
+On home, layered CSS gradients use a fine rim of gold and a shaded fold to suggest depth against a near-black canvas. Use a quieter version on sign-in and a shallower treatment above the copy on phones. Keep the artwork separate from text and actions. The landing page uses hairline bronze dividers, small corner radii, and subtly shaded frames for the sample result and closing call to action. Forced-colors mode hides the artwork and brings the content forward. Item imagery follows the app's existing game-data sources.

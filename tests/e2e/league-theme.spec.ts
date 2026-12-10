@@ -126,7 +126,7 @@ test('entry routes keep a CSS scene and first actions visible without decorative
   await expect(scene).toHaveAttribute('aria-hidden', 'true')
   await expect(page.getByText('Covens of Umbra', { exact: true })).toHaveCount(0)
   await expect(page.getByTestId('home-hero-sample-cta')).toBeInViewport()
-  await page.screenshot({ path: testInfo.outputPath('home.png'), animations: 'disabled' })
+  await page.screenshot({ path: testInfo.outputPath('home.png'), animations: 'disabled', fullPage: true })
   if (isMobile) {
     await page.setViewportSize({ width: 320, height: 568 })
     await expect(page.getByTestId('home-hero-connect-cta')).toBeInViewport({ ratio: 1 })

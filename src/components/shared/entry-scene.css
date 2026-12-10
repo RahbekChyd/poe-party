@@ -1,4 +1,9 @@
 @layer components {
+  .entry-home {
+    --background: #050505;
+    --entry-rule: color-mix(in oklab, var(--accent) 27%, var(--separator));
+  }
+
   .entry-wrap {
     width: min(calc(100% - clamp(2rem, 8vw, 8rem)), 80rem);
     margin-inline: auto;
@@ -21,6 +26,15 @@
     z-index: 2;
     border-bottom: 1px solid var(--separator);
     background: var(--navigation);
+  }
+
+  .entry-home-header {
+    border-color: var(--entry-rule);
+    background: var(--background);
+  }
+
+  .entry-home-header .entry-nav-link {
+    color: var(--foreground);
   }
 
   .entry-wordmark {
@@ -46,7 +60,15 @@
 
   .entry-home .button--primary,
   .entry-login .button--primary {
-    background-image: linear-gradient(#e6c57c, #af8038);
+    background-image: linear-gradient(180deg, #efcf88 0 1px, #dbb268 2px, #b5873e);
+  }
+
+  .entry-home .button--outline {
+    border-color: #8c7449;
+  }
+
+  :is(.entry-home, .entry-login) .button:not(.button--icon-only) {
+    border-radius: 0.3125rem;
   }
 
   :is(.entry-home, .entry-login) .button--primary:is(:hover, :active, [data-pressed='true'], [data-disabled='true']) {
@@ -58,35 +80,34 @@
     inset: 0;
     pointer-events: none;
     overflow: clip;
-    mask-image: radial-gradient(ellipse at 55% 48%, #000 29%, transparent 73%);
+    background: radial-gradient(ellipse 48% 42% at 60% 48%, #3a281961, transparent);
+    mask-image: radial-gradient(ellipse at 55% 49%, #000 46%, transparent 77%);
   }
 
   .entry-scene::before {
     position: absolute;
-    inset: -8%;
+    inset: 12% 6% 9% 5%;
     background:
-      radial-gradient(ellipse 24% 14% at 65% 42%, #f3cb86c9, transparent),
-      radial-gradient(ellipse 44% 15% at 54% 46%, #c38a4a9e, transparent),
-      radial-gradient(ellipse 42% 25% at 49% 53%, #382417c9, transparent),
-      radial-gradient(ellipse 44% 30% at 60% 48%, #715032a8, transparent),
-      radial-gradient(ellipse 38% 30% at 44% 57%, #373839ad, transparent);
-    transform: rotate(-29deg);
+      radial-gradient(ellipse 73% 69% at 46% 12%, transparent 74%, #090705 76% 79%, #6f4a27 79.5%, #e0b372 81%, #362518 93%, transparent),
+      radial-gradient(ellipse 75% 63% at 49% 25%, transparent 77%, #ae7f4a 78%, #302014 88%, transparent);
+    mask-image: linear-gradient(103deg, transparent 7%, #000 33% 65%, transparent 96%);
+    transform: rotate(-23deg);
     content: '';
   }
 
   .entry-scene::after {
     position: absolute;
-    inset: 3%;
-    background: radial-gradient(ellipse closest-side, transparent 82%, #c4873c36 94%, transparent);
-    mask-image: linear-gradient(120deg, transparent 36%, #000 69%, transparent 94%);
-    transform: rotate(-24deg);
+    inset: 8% 7% 7% 11%;
+    background: conic-gradient(from 25deg, #96632f, #f8d68e 16%, #b07235 29%, transparent 45% 72%, #634421 92%, #96632f);
+    mask-image: radial-gradient(ellipse closest-side, transparent calc(100% - 2px), #000 calc(100% - 1.1px) 99.8%, transparent);
+    transform: rotate(-32deg);
     content: '';
   }
 
   .entry-hero-stage {
     display: grid;
     grid-template: 'copy art' minmax(0, 1fr) 'sample sample' auto / minmax(0, 0.96fr) minmax(0, 1fr);
-    min-height: min(39rem, calc(100svh - 4rem));
+    min-height: min(37rem, calc(100svh - 4rem));
     column-gap: clamp(1rem, 3vw, 3rem);
   }
 
@@ -105,19 +126,19 @@
 
   .entry-hero-title {
     color: var(--foreground-strong);
-    font-size: clamp(2rem, 3.65vw, 3.75rem);
-    font-weight: 750;
-    letter-spacing: 0.045em;
+    font-size: clamp(2rem, 3.45vw, 3.5rem);
+    font-weight: 650;
+    letter-spacing: 0.065em;
     text-transform: uppercase;
   }
 
   .entry-hero-title span {
     display: block;
-    color: var(--accent);
+    color: var(--accent-hover);
   }
 
   .entry-hero-summary {
-    max-width: 33ch;
+    max-width: 41ch;
     margin-top: 1.35rem;
     color: var(--muted-text);
     font-size: clamp(1rem, 1.5vw, 1.125rem);
@@ -131,6 +152,13 @@
     margin-top: 1.625rem;
   }
 
+  .entry-sample,
+  .entry-closing {
+    border: 1px solid var(--entry-rule);
+    border-radius: 0.5rem;
+    background: linear-gradient(110deg, #15110d, var(--background) 72%);
+  }
+
   .entry-sample {
     display: grid;
     grid-area: sample;
@@ -138,8 +166,6 @@
     align-items: center;
     gap: 1.25rem;
     padding: 0.9rem clamp(0.75rem, 2vw, 1.5rem);
-    border-top: 1px solid var(--separator);
-    background: var(--navigation);
   }
 
   .entry-sample h2 {
@@ -181,18 +207,27 @@
     color: var(--foreground);
   }
 
+  .entry-hero + .entry-home-band {
+    margin-block-start: 1.25rem;
+  }
+
   .entry-home-band {
-    border-top: 1px solid var(--separator);
+    border-top: 1px solid var(--entry-rule);
     padding-block: clamp(2.5rem, 5vw, 4.75rem);
   }
 
   .entry-home-band--raised {
-    background: var(--surface);
+    background: #0b0b0b;
   }
 
   .entry-section-title {
-    font-size: clamp(1.75rem, 3vw, 2.5rem);
-    letter-spacing: -0.025em;
+    font-size: clamp(1.625rem, 2.45vw, 2.125rem);
+    font-weight: 600;
+    letter-spacing: 0.015em;
+  }
+
+  .entry-closing {
+    padding: clamp(1.5rem, 4vw, 3rem);
   }
 
   .entry-workflow,
@@ -216,16 +251,27 @@
     border-top: 1px solid var(--separator);
   }
 
-  .entry-workflow h3 svg {
-    padding: 0.55rem;
-    width: 2.25rem;
-    height: 2.25rem;
-    border: 1px solid var(--control-edge);
-    border-radius: var(--radius-medium);
+  .entry-workflow svg {
+    box-sizing: content-box;
+    padding: 0.65rem;
+    margin-block-end: 0.85rem;
+    border: 1px solid var(--entry-rule);
+    border-radius: var(--radius-large);
   }
 
-  .entry-home > footer {
-    padding-inline: max(clamp(1rem, 4vw, 4rem), calc((100% - 80rem) / 2));
+  @media (min-width: 64rem) {
+    .entry-workflow > div {
+      padding: 0 1rem;
+      border-top: 0;
+    }
+
+    .entry-workflow > div + div {
+      border-inline-start: 1px solid var(--entry-rule);
+    }
+
+    .entry-workflow > div:first-child {
+      padding-inline-start: 0;
+    }
   }
 
   .entry-login-main {
@@ -277,6 +323,13 @@
   }
 
   @media (max-width: 47.99rem) {
+    .entry-scene {
+      mask-image:
+        radial-gradient(ellipse at 55% 49%, #000 46%, transparent 77%),
+        linear-gradient(transparent, #000 14% 86%, transparent);
+      mask-composite: intersect;
+    }
+
     .entry-hero-stage {
       min-height: auto;
       grid-template: 'art' auto 'copy' auto 'sample' auto / minmax(0, 1fr);
@@ -335,6 +388,10 @@
   }
 
   @media (forced-colors: active) {
+    .entry-home .button--outline {
+      border-color: ButtonText;
+    }
+
     .entry-hero-art,
     .entry-login-art {
       display: none;
@@ -358,4 +415,8 @@
       border: 1px solid ButtonText;
     }
   }
+}
+
+.entry-home > footer {
+  padding-inline: max(clamp(1rem, 4vw, 4rem), calc((100% - 80rem) / 2));
 }
