@@ -1,10 +1,4 @@
 @layer components {
-  .strategy-active-stop {
-    border: 1px solid color-mix(in oklab, var(--accent-readable) 42%, var(--separator));
-    border-radius: var(--radius-medium);
-    background: var(--surface);
-  }
-
   .strategy-active-heading {
     color: var(--heading);
     font-size: 0.9375rem;

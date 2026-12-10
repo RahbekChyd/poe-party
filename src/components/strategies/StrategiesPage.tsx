@@ -564,7 +564,7 @@ export function StrategiesPage() {
             <p role="alert" className="text-danger text-sm">Could not change the active strategy. Try again.</p>
           ) : null}
           {ownStrategies.length > 0 ? (
-            <section aria-labelledby="active-strategy-heading" className={activeStrategy ? 'strategy-active-stop' : undefined}>
+            <section aria-labelledby="active-strategy-heading" className={activeStrategy ? 'strategy-active-stop feature-panel' : undefined}>
               <h2 id="active-strategy-heading" className="strategy-active-heading">Active strategy</h2>
               {activeStrategy ? renderOwnedStrategy(activeStrategy) : (
                 <p className="text-default-500 mt-2 text-sm">Choose a strategy from your library to use for your next run.</p>

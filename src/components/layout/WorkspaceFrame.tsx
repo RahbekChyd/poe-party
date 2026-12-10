@@ -1,22 +1,44 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from 'react'
 import { Link, useRouterState } from '@tanstack/react-router'
 import { cn } from '../../lib/utils'
 import logo from '../../assets/poe-party-logo.png'
 import './workspace-frame.css'
 
 interface WorkspaceFrameProps {
+  brand: ReactNode
   sidebar: ReactNode
-  masthead: ReactNode
-  dock?: ReactNode
+  context: ReactNode
+  utilities: (placement: WorkspaceMenuPlacement) => ReactNode
+  dock?: ReactNode | ((desktop: boolean) => ReactNode)
   footer: ReactNode
   children: ReactNode
 }
 
-export function WorkspaceFrame({ sidebar, masthead, dock, footer, children }: WorkspaceFrameProps) {
+export type WorkspaceMenuPlacement = 'top end' | 'bottom end'
+
+const desktopQuery = '(min-width: 64rem)'
+
+function subscribeToDesktop(change: () => void) {
+  const media = window.matchMedia(desktopQuery)
+  media.addEventListener('change', change)
+  return () => media.removeEventListener('change', change)
+}
+
+function getDesktopSnapshot() {
+  return window.matchMedia(desktopQuery).matches
+}
+
+function getServerDesktopSnapshot() {
+  return true
+}
+
+export function WorkspaceFrame({ brand, sidebar, context, utilities, dock, footer, children }: WorkspaceFrameProps) {
   const { pathname, hash } = useRouterState({
     select: (state) => state.resolvedLocation ?? state.location,
   })
   const reading = useRef<HTMLDivElement>(null)
+  const desktop = useSyncExternalStore(subscribeToDesktop, getDesktopSnapshot, getServerDesktopSnapshot)
+  const dockContent = typeof dock === 'function' ? dock(desktop) : dock
 
   useLayoutEffect(() => {
     if (!hash) reading.current?.scrollTo({ top: 0, left: 0 })
@@ -30,17 +52,25 @@ export function WorkspaceFrame({ sidebar, masthead, dock, footer, children }: Wo
       >
         Skip to main content
       </a>
-      {masthead}
       <div className="workspace-body">
         <div ref={reading} className="workspace-reading">
-          <div className="workspace-sidebar-rail">{sidebar}</div>
+          <aside className="workspace-sidebar-rail" aria-label="Workspace sidebar">
+            <div className="workspace-sidebar-content">
+              <div className="workspace-sidebar-brand">{brand}</div>
+              {sidebar}
+            </div>
+          </aside>
           <main id="main-content" tabIndex={-1} className="workspace-content">
             {children}
           </main>
           {footer}
         </div>
       </div>
-      {dock}
+      <div className="workspace-controls" data-has-dock={dockContent ? '' : undefined}>
+        <div className="workspace-context">{context}</div>
+        <div className="workspace-tools">{utilities(desktop ? 'bottom end' : 'top end')}</div>
+      </div>
+      {dockContent ? <div className="workspace-dock">{dockContent}</div> : null}
     </div>
   )
 }

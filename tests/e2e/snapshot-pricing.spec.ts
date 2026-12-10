@@ -340,14 +340,9 @@ for (const source of ['live', 'snapshot', 'unavailable'] as const) {
     }))
     await page.goto('/dashboard/economy')
 
-    const mobile = testInfo.project.name === 'chromium-mobile'
     const selectCurrency = async (unit: 'Divine' | 'Chaos') => {
-      if (mobile) {
-        await page.getByRole('button', { name: 'Account menu', exact: true }).click()
-        await page.getByRole('menuitem', { name: `Show amounts in ${unit} Orbs`, exact: true }).click()
-      } else {
-        await page.getByRole('radio', { name: unit, exact: true }).click()
-      }
+      await page.getByRole('button', { name: 'Account menu', exact: true }).press('Enter')
+      await page.getByRole('menuitem', { name: `Show amounts in ${unit} Orbs`, exact: true }).press('Enter')
     }
     const total = page.locator('.workspace-lead-amount')
     const members = page.getByRole('region', { name: 'Member breakdown', exact: true })
@@ -384,7 +379,7 @@ for (const source of ['live', 'snapshot', 'unavailable'] as const) {
     await expect(tabValue).toContainText('800c')
     await expect(page.getByRole('application', { name: 'Group wealth in chaos orbs' })).toBeVisible()
 
-    if (source === 'live' && !mobile) {
+    if (source === 'live' && testInfo.project.name === 'chromium-desktop') {
       await memberLink.hover()
       await expect(memberLink).toHaveCSS('text-decoration-line', 'none')
       await memberLink.press('Enter')

@@ -16,7 +16,7 @@ export function EconomySnapshotSummary({
   const heading = useId()
 
   return (
-    <section className="economy-snapshot-summary" aria-labelledby={heading}>
+    <section className="economy-snapshot-summary feature-panel" aria-labelledby={heading}>
       <div className="economy-snapshot-summary__value">
         <h2 id={heading} className="text-foreground text-sm font-semibold">{valueLabel}</h2>
         {amount}

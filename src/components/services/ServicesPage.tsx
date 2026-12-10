@@ -145,7 +145,7 @@ export function ServicesPage() {
         }
       />
 
-      <Card className="p-3 sm:p-4">
+      <Card className="feature-panel p-3 sm:p-4">
         <Card.Content className="gap-3">
           <ResponsiveFilter
             label="Service type"

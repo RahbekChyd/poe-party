@@ -25,7 +25,7 @@ export function Poe2EconomyPage({ league }: Poe2EconomyPageProps) {
       />
 
       <section aria-labelledby="market-prices-heading" className="min-w-0 space-y-3">
-        <header className="border-divider flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+        <header className="feature-panel flex flex-wrap items-center justify-between gap-2 px-4 py-3">
           <h2 id="market-prices-heading" className="text-foreground text-lg font-semibold">Market prices</h2>
           {league && (
             <div className="flex flex-wrap gap-2">

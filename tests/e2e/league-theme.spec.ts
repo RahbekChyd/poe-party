@@ -2,9 +2,9 @@ import type { CharacterProfileItem } from '../../src/lib/character-profile'
 import { expect, groupId, test, userId } from './fixture'
 import { groupName, mockApp, profileId, standardWorkspace } from './ui-data'
 
-const canvasColor = 'rgb(8, 8, 9)'
+const canvasColor = 'rgb(5, 5, 5)'
 const actionColor = 'rgb(215, 173, 96)'
-const overlayColor = 'rgb(29, 30, 33)'
+const overlayColor = 'rgb(25, 25, 27)'
 
 test('workspaces share the same colors through menus and sign-out', async ({ page }, testInfo) => {
   const savedPreference = JSON.stringify({ state: { theme: 'light' }, version: 0 })
@@ -24,8 +24,6 @@ test('workspaces share the same colors through menus and sign-out', async ({ pag
   await page.goto('/dashboard')
   const root = page.locator('html')
   const main = page.getByRole('main')
-  const masthead = page.locator('.workspace-masthead')
-  const mastheadImage = () => masthead.evaluate((element) => getComputedStyle(element, '::before').backgroundImage)
   const switcher = page.getByRole('button', { name: /switch group/i })
   const menu = page.getByRole('menu', { name: /switch group/i })
   const popover = page.locator('.dropdown__popover').filter({ has: menu })
@@ -34,7 +32,7 @@ test('workspaces share the same colors through menus and sign-out', async ({ pag
   await expect(root).toHaveAttribute('data-theme', 'dark')
   await expect(page.locator('body')).toHaveCSS('background-color', canvasColor)
   await expect(main).toHaveCSS('background-image', 'none')
-  await expect.poll(mastheadImage).toBe('none')
+  await expect(page.getByRole('banner')).toHaveCount(0)
   const title = page.getByRole('heading', { name: 'Today', exact: true, level: 1 })
   await expect(title).toHaveCSS('font-family', /system-ui/)
   if (testInfo.project.name === 'chromium-desktop') {
@@ -53,7 +51,6 @@ test('workspaces share the same colors through menus and sign-out', async ({ pag
     await expect(menu).not.toBeVisible()
     await expect(switcher).toContainText(group)
     await expect(root).not.toHaveAttribute('data-league-theme')
-    await expect.poll(mastheadImage).toBe('none')
     await expect(primary).toHaveCSS('background-color', actionColor)
   }
 
@@ -74,6 +71,81 @@ test('workspaces share the same colors through menus and sign-out', async ({ pag
   await expect(root).not.toHaveAttribute('data-league-theme')
   await expect(root).toHaveAttribute('data-theme', 'dark')
   expect(seasonalRequests).toEqual([])
+})
+
+test('workspace controls move between the rail and dock without remounting', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium-desktop', 'Exercises CSS breakpoints in one context')
+  await mockApp(page, 'poe1', [standardWorkspace], { runMapResult: 'complete' })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/dashboard')
+
+  const rail = page.getByRole('complementary', { name: 'Workspace sidebar' })
+  const brand = rail.getByRole('link', { name: 'PoE Party dashboard' })
+  const switcher = page.getByRole('button', { name: /switch group/i })
+  const account = page.getByRole('button', { name: 'Account menu' })
+  await expect(brand).toBeVisible()
+  await expect(switcher).toBeVisible()
+  await expect(account).toBeVisible()
+  const desktopRail = (await rail.boundingBox())!
+  const desktopSwitcher = (await switcher.boundingBox())!
+  const desktopAccount = (await account.boundingBox())!
+  expect(desktopSwitcher.x + desktopSwitcher.width).toBeLessThanOrEqual(desktopRail.x + desktopRail.width)
+  expect(desktopSwitcher.y).toBeGreaterThan(800)
+  expect(desktopAccount.x).toBeGreaterThan(1280)
+  expect(desktopAccount.y).toBeLessThan(40)
+  await page.screenshot({ path: testInfo.outputPath('desktop-today.png'), animations: 'disabled' })
+
+  const reading = page.locator('.workspace-reading')
+  await reading.evaluate((element) => { element.scrollTop = element.scrollHeight })
+  expect((await account.boundingBox())!.y).toBe(desktopAccount.y)
+  await reading.evaluate((element) => { element.scrollTop = 0 })
+  await account.click()
+  await expect(page.getByRole('menuitem', { name: /Last snapshot:/ })).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('desktop-account.png'), animations: 'disabled' })
+  await page.keyboard.press('Escape')
+  await expect(account).toBeFocused()
+
+  const switcherElement = await switcher.elementHandle()
+  const accountElement = await account.elementHandle()
+  await switcher.click()
+  const menu = page.getByRole('menu', { name: /switch group/i })
+  await expect(menu).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('desktop-switcher.png'), animations: 'disabled' })
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(rail).toBeHidden()
+  await expect(switcher).toHaveCount(1)
+  await expect(account).toHaveCount(1)
+  expect(await switcher.evaluate((element, before) => element === before, switcherElement)).toBe(true)
+  expect(await account.evaluate((element, before) => element === before, accountElement)).toBe(true)
+  await expect(menu).toBeInViewport()
+  await page.screenshot({ path: testInfo.outputPath('mobile-switcher.png'), animations: 'disabled' })
+  await page.keyboard.press('Escape')
+  await expect(switcher).toBeFocused()
+
+  const dock = page.getByRole('navigation', { name: 'Primary dashboard' })
+  const mobileDock = (await dock.boundingBox())!
+  for (const control of [switcher, account]) {
+    const bounds = (await control.boundingBox())!
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(mobileDock.y)
+  }
+  await page.screenshot({ path: testInfo.outputPath('mobile-today.png'), animations: 'disabled' })
+
+  await page.setViewportSize({ width: 667, height: 375 })
+  await switcher.click()
+  await page.keyboard.press('End')
+  const finder = menu.getByRole('menuitemradio', { name: 'Find a party' })
+  await expect(finder).toBeFocused()
+  await expect(finder).toBeInViewport({ ratio: 0.96 })
+  await page.keyboard.press('Escape')
+  await expect(switcher).toBeFocused()
+  await page.setViewportSize({ width: 390, height: 844 })
+
+  await account.click()
+  await expect(page.getByRole('menuitem', { name: /Show amounts in/ })).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('mobile-account.png'), animations: 'disabled' })
+  await page.getByRole('menuitem', { name: /Last snapshot:/ }).click()
+  await expect(page.getByRole('heading', { name: 'Economy', level: 1 })).toBeVisible()
 })
 
 test('the sample labels Covens and shares its palette with live public tools', async ({ page }, testInfo) => {

@@ -122,6 +122,8 @@
   --default-foreground: var(--foreground);
   --color-default-hover: var(--surface-hover);
   --separator: var(--palette-divider);
+  --frame-edge: color-mix(in oklab, var(--accent) 27%, var(--separator));
+  --frame-fill: linear-gradient(110deg, #15110d, var(--background) 72%);
   --border: var(--control-edge);
   --control-edge: var(--palette-control-edge);
   --scrollbar: var(--control-edge);
@@ -129,6 +131,7 @@
   --accent: var(--palette-action);
   --accent-foreground: var(--palette-on-action);
   --accent-hover: var(--palette-action-hover);
+  --action-fill: linear-gradient(180deg, #efcf88 0 1px, #dbb268 2px, #b5873e);
   --color-accent-hover: var(--accent-hover);
   --accent-soft: color-mix(in oklab, var(--accent) 15%, transparent);
   --accent-readable: var(--palette-link);
@@ -175,11 +178,11 @@
   --overlay-shadow: 0 12px 32px color-mix(in oklab, var(--navigation) 65%, transparent);
   --surface-shadow: 0 0 0 0 transparent;
 
-  --palette-canvas: #080809;
-  --palette-navigation: #0e0e10;
-  --palette-panel: #141416;
-  --palette-raised: #1d1e21;
-  --palette-hover: #27272a;
+  --palette-canvas: #050505;
+  --palette-navigation: #0b0b0b;
+  --palette-panel: #101012;
+  --palette-raised: #19191b;
+  --palette-hover: #242426;
   --palette-overlay: var(--palette-raised);
   --palette-ink: #e4e2dd;
   --palette-ink-strong: #f2f0eb;
@@ -289,7 +292,7 @@ body {
 
   .card {
     border: 1px solid var(--separator);
-    border-radius: var(--radius-medium);
+    border-radius: 0.5rem;
     box-shadow: none;
   }
 
@@ -309,12 +312,24 @@ body {
       color 150ms ease;
   }
 
-  :is(.button, .toggle-button):not(.button--icon-only) {
+  .toggle-button:not(.button--icon-only) {
     border-radius: var(--radius-small);
+  }
+
+  .button:not(.button--icon-only) {
+    border-radius: 0.3125rem;
+  }
+
+  .button--primary:where(:not(:hover, :active, :disabled, [data-pressed='true'], [data-disabled='true'], [aria-disabled='true'])) {
+    background-image: var(--action-fill);
   }
 
   .button--primary:is(:active, [data-pressed='true']) {
     background-color: var(--palette-action-pressed);
+  }
+
+  .button--outline {
+    border-color: #8c7449;
   }
 
   .button--secondary {
@@ -353,10 +368,11 @@ body {
   .dropdown__popover,
   .select__popover,
   .modal__dialog,
+  .popover,
   .popover__content,
   .tooltip {
     border: 1px solid var(--separator);
-    border-radius: var(--radius-medium);
+    border-radius: 0.5rem;
     background: var(--overlay);
   }
 
@@ -378,6 +394,12 @@ body {
   .text-primary {
     color: var(--accent-readable);
   }
+}
+
+.feature-panel {
+  border: 1px solid var(--frame-edge);
+  border-radius: 0.5rem;
+  background-image: var(--frame-fill);
 }
 
 :where(a[href], button, summary, .input, .textarea, .tabs__tab, .list-box-item, .menu-item, .recharts-surface[tabindex]):is(:focus-visible, [data-focus-visible='true']),
@@ -414,6 +436,16 @@ body {
 
   .toggle-button[data-selected='true'] {
     border: 1px solid Highlight;
+  }
+
+  .feature-panel,
+  .button--outline {
+    border-color: ButtonText;
+  }
+
+  .feature-panel,
+  .button--primary {
+    background-image: none;
   }
 
   .checkbox__indicator :is(

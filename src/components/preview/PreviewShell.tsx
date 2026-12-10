@@ -1,6 +1,7 @@
-import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useRouterState } from '@tanstack/react-router'
 import { Button } from '@heroui/react/button'
+import { Popover } from '@heroui/react/popover'
 import {
   Coins,
   Handshake,
@@ -87,45 +88,114 @@ function PreviewSidebar({ pathname }: { pathname: string }) {
   )
 }
 
+function MobileExplore({ pathname, isSample }: { pathname: string; isSample: boolean }) {
+  const [isOpen, setOpen] = useState(false)
+  const sections = [
+    { label: 'Public tools', items: publicItems },
+    ...(!isSample ? [{ label: 'Workspace samples', items: privateWorkspaceItems }] : []),
+  ]
+
+  return (
+    <Popover isOpen={isOpen} onOpenChange={setOpen}>
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-label={isOpen ? 'Close explore menu' : 'Open explore menu'}
+        className={isSample
+          ? 'mobile-nav-tab text-default-500 flex h-auto min-h-12 w-full flex-col gap-1 rounded-md p-1 text-[11px]'
+          : 'min-h-11 gap-1.5'}
+      >
+        {isOpen ? <X size={17} aria-hidden="true" /> : <Menu size={17} aria-hidden="true" />}
+        Explore
+      </Button>
+      <Popover.Content placement="top end" className="border-divider w-80 max-w-[calc(100vw-1rem)] rounded-lg border">
+        <Popover.Dialog aria-label="Explore PoE Party">
+          <nav aria-label="Explore PoE Party on mobile" className="grid gap-3">
+            {sections.map(({ label, items }) => (
+              <WorkspaceSidebarGroup key={label} label={label}>
+                <div className="grid grid-cols-2 gap-1">
+                  {items.map((item) => {
+                    const Icon = item.icon
+                    const isActive = isItemActive(pathname, item)
+                    return (
+                      <Link
+                        key={item.to}
+                        to={item.to}
+                        activeOptions={{ exact: true }}
+                        aria-current={isActive ? 'page' : undefined}
+                        onClick={() => setOpen(false)}
+                        className={cn(
+                          'flex min-h-11 min-w-0 items-center gap-2 rounded-md border border-transparent px-2 text-sm font-medium wrap-anywhere',
+                          isActive
+                            ? 'border-control bg-selected text-highlight font-semibold forced-colors:border-[Highlight]'
+                            : 'text-default-600 hover:bg-surface-hover hover:text-foreground',
+                        )}
+                      >
+                        <Icon size={16} className="shrink-0" aria-hidden="true" /> {item.label}
+                      </Link>
+                    )
+                  })}
+                </div>
+              </WorkspaceSidebarGroup>
+            ))}
+          </nav>
+        </Popover.Dialog>
+      </Popover.Content>
+    </Popover>
+  )
+}
+
 export function PreviewShell({ children }: { children: ReactNode }) {
-  const { location } = useRouterState()
-  const pathname = location.pathname
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const mobileMenuTrigger = useRef<HTMLButtonElement>(null)
+  const { pathname, href } = useRouterState({ select: (state) => state.location })
   const isSample = privateWorkspaceItems.some((item) => isItemActive(pathname, item))
-  const publicPage = publicItems.find((item) => isItemActive(pathname, item))
-  const loginHref =
-    typeof window === 'undefined'
-      ? '/auth/login'
-      : getLoginHref(window.location.pathname + window.location.search + window.location.hash)
+  const loginHref = getLoginHref(href)
 
-  const closeMenuOnEscape = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.key === 'Escape' && mobileMenuOpen) {
-      setMobileMenuOpen(false)
-      mobileMenuTrigger.current?.focus()
-    }
-  }
-
-  const mobileMenu = mobileMenuOpen ? (
-    <nav
-      id="preview-mobile-menu"
-      aria-label="Explore PoE Party on mobile"
-      className={cn(
-        'border-divider bg-overlay absolute inset-x-0 z-10 grid max-h-[calc(100dvh-8rem)] gap-4 overflow-y-auto rounded-xl border p-3 shadow-lg lg:hidden',
-        isSample ? 'bottom-full mb-2' : 'top-full mt-2',
-      )}
-    >
-      {(isSample
-        ? [{ label: 'Use now', items: publicItems }]
-        : [
-            { label: 'Use now', items: publicItems },
-            { label: 'Workspace samples', items: privateWorkspaceItems },
-          ]
-      ).map((section) => (
-        <div key={section.label}>
-          <p className="text-default-500 px-1 text-xs font-medium">{section.label}</p>
-          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {section.items.map((item) => {
+  return (
+    <>
+      <GuestGateModal />
+      <WorkspaceFrame
+        brand={<WorkspaceBrand to="/" />}
+        sidebar={<PreviewSidebar pathname={pathname} />}
+        context={isSample ? (
+          <div className="min-w-0">
+            <p className="text-foreground truncate text-sm leading-tight font-semibold">
+              {previewWorkspace.leagueLabel}
+            </p>
+            <p className="text-default-500 mt-0.5 truncate text-xs leading-tight">
+              {getPoeGameShortLabel(previewWorkspace.game)} · Sample party
+            </p>
+          </div>
+        ) : (
+          <div className="workspace-public-home">
+            <WorkspaceBrand to="/" className="min-h-11 min-w-11 justify-center" />
+          </div>
+        )}
+        utilities={(placement) => (
+          <div className="flex items-center gap-1">
+            {!isSample && placement === 'top end' && (
+              <MobileExplore pathname={pathname} isSample={false} />
+            )}
+            <a
+              className={cn(
+                'button button--sm min-h-11',
+                isSample && placement === 'top end' ? 'button--outline' : 'button--tertiary',
+                isSample && 'text-brand-readable',
+              )}
+              href={loginHref}
+              onClick={() =>
+                trackPublicEvent('public_sign_in_click', {
+                  source: pathname,
+                  placement: 'header',
+                })
+              }
+            >
+              {isSample ? 'Connect account' : 'Sign in'}
+            </a>
+          </div>
+        )}
+        dock={isSample ? (desktop) => !desktop && (
+          <nav aria-label="Workspace sample" className="grid grid-cols-5">
+            {privateWorkspaceItems.map((item) => {
               const Icon = item.icon
               const isActive = isItemActive(pathname, item)
               return (
@@ -134,116 +204,21 @@ export function PreviewShell({ children }: { children: ReactNode }) {
                   to={item.to}
                   activeOptions={{ exact: true }}
                   aria-current={isActive ? 'page' : undefined}
-                  onClick={() => setMobileMenuOpen(false)}
                   className={cn(
-                    'flex min-h-12 items-center gap-2 rounded-lg border px-3 text-sm font-medium',
+                    'mobile-nav-tab flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-md border border-transparent px-1 text-[11px] font-medium',
                     isActive
                       ? 'border-control bg-selected text-highlight font-semibold forced-colors:border-[Highlight]'
-                      : 'border-divider bg-default-50 text-default-600',
+                      : 'text-default-500',
                   )}
                 >
-                  <Icon size={16} aria-hidden="true" /> {item.label}
+                  <Icon size={17} aria-hidden="true" />
+                  <span>{item.label}</span>
                 </Link>
               )
             })}
-          </div>
-        </div>
-      ))}
-    </nav>
-  ) : null
-
-  return (
-    <>
-      <GuestGateModal />
-      <WorkspaceFrame
-        sidebar={<PreviewSidebar pathname={pathname} />}
-        masthead={
-          <header className="workspace-masthead" onKeyDown={closeMenuOnEscape}>
-            <div className="workspace-masthead-identity">
-              <WorkspaceBrand to="/" />
-              <div className="min-w-0">
-                <p className="text-foreground text-sm leading-tight font-semibold wrap-anywhere">
-                  {isSample ? previewWorkspace.leagueLabel : publicPage?.label ?? 'PoE Party'}
-                </p>
-                <p className="text-default-500 mt-0.5 text-xs leading-tight wrap-anywhere">
-                  {isSample ? getPoeGameShortLabel(previewWorkspace.game) + ' · Sample party' : 'Public tool'}
-                </p>
-              </div>
-            </div>
-            <div className="workspace-masthead-tools">
-              {!isSample && (
-                <Button
-                  ref={mobileMenuTrigger}
-                  isIconOnly
-                  size="sm"
-                  variant="tertiary"
-                  onPress={() => setMobileMenuOpen((open) => !open)}
-                  aria-label={mobileMenuOpen ? 'Close explore menu' : 'Open explore menu'}
-                  aria-expanded={mobileMenuOpen}
-                  aria-controls={mobileMenuOpen ? 'preview-mobile-menu' : undefined}
-                  className="lg:hidden"
-                >
-                  {mobileMenuOpen ? <X size={17} /> : <Menu size={17} />}
-                </Button>
-              )}
-              <a
-                className="button button--sm button--tertiary"
-                href={loginHref}
-                onClick={() =>
-                  trackPublicEvent('public_sign_in_click', {
-                    source: pathname,
-                    placement: 'header',
-                  })
-                }
-              >
-                {isSample ? <><span className="hidden sm:inline">Connect account</span><span className="sm:hidden">Connect</span></> : 'Sign in'}
-              </a>
-            </div>
-            {!isSample && mobileMenu}
-          </header>
-        }
-        dock={isSample && (
-          <div className="workspace-dock lg:hidden" onKeyDown={closeMenuOnEscape}>
-            <nav aria-label="Workspace sample" className="grid grid-cols-5">
-              {privateWorkspaceItems.map((item) => {
-                const Icon = item.icon
-                const isActive = isItemActive(pathname, item)
-
-                return (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    activeOptions={{ exact: true }}
-                    aria-current={isActive ? 'page' : undefined}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className={cn(
-                      'mobile-nav-tab flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-md border border-transparent px-1 text-[11px] font-medium',
-                      isActive
-                        ? 'border-control bg-selected text-highlight font-semibold forced-colors:border-[Highlight]'
-                        : 'text-default-500',
-                    )}
-                  >
-                    <Icon size={17} aria-hidden="true" />
-                    <span>{item.label}</span>
-                  </Link>
-                )
-              })}
-              <Button
-                ref={mobileMenuTrigger}
-                variant="ghost"
-                onPress={() => setMobileMenuOpen((open) => !open)}
-                aria-label={mobileMenuOpen ? 'Close explore menu' : 'Open explore menu'}
-                aria-expanded={mobileMenuOpen}
-                aria-controls={mobileMenuOpen ? 'preview-mobile-menu' : undefined}
-                className="mobile-nav-tab text-default-500 flex h-auto min-h-12 w-full flex-col gap-1 rounded-md p-1 text-[11px]"
-              >
-                {mobileMenuOpen ? <X size={17} aria-hidden="true" /> : <Menu size={17} aria-hidden="true" />}
-                Explore
-              </Button>
-            </nav>
-            {mobileMenu}
-          </div>
-        )}
+            <MobileExplore pathname={pathname} isSample />
+          </nav>
+        ) : undefined}
         footer={<Footer />}
       >
         <ErrorBoundary resetKey={pathname}>{children}</ErrorBoundary>

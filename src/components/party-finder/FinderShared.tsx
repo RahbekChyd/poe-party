@@ -7,14 +7,14 @@ import { finderListingFacts } from './finderListingDetails'
 import { listingPath } from './finderNavigation'
 import type { FinderListing } from './usePartyFinder'
 
-export const finderFieldClass = 'w-full rounded-lg border border-control bg-surface px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
-export const finderPanelClass = 'rounded-xl border border-divider bg-content1 p-4 sm:p-5'
+export const finderFieldClass = 'w-full rounded-md border border-control bg-surface px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
+export const finderPanelClass = 'rounded-lg border border-divider bg-content1 p-4 sm:p-5'
 export const finderLinkClass = 'text-brand-readable underline-offset-4 hover:underline'
 
 export function FinderLayout({ children, workspace, fromWorkspace }: { children: ReactNode; workspace?: boolean; fromWorkspace?: boolean }) {
   return (
     <>
-      <header className="border-b border-divider bg-content1">
+      <header className="border-b border-[color:var(--frame-edge)] bg-background">
         <div className="mx-auto flex min-h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-8">
           <Link to="/" className="flex min-h-11 items-center gap-2.5 font-semibold">
             <img src={logo} className="size-8 rounded-md" alt="" />

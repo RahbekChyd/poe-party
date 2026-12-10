@@ -47,16 +47,16 @@ export function GroupSwitcher() {
         <Dropdown>
           <Dropdown.Trigger
             aria-label={activeGroup ? `Switch group, current group: ${activeGroup.name}, ${scopeLabel}` : 'Switch group'}
-            className="select__trigger h-auto min-h-10 max-w-full min-w-0 items-center py-1.5 sm:min-h-9 sm:max-w-72 lg:max-w-100"
+            className="select__trigger h-auto min-h-11 w-full min-w-0 items-center py-1.5"
             isDisabled={isMutating}
           >
             <span className="select__value min-w-0">
               <span className="flex min-w-0 items-center gap-2">
                 {isLoading || isMutating ? <Spinner color="current" size="sm" /> : null}
-                <span className="flex min-w-0 flex-col items-start sm:flex-row sm:items-center sm:gap-2">
-                  <span className="max-w-full truncate font-medium">{activeGroup?.name ?? (isLoading ? 'Loading groups…' : 'Select group')}</span>
+                <span className="flex min-w-0 flex-1 flex-col items-start">
+                  <span className="w-full truncate text-left font-medium">{activeGroup?.name ?? (isLoading ? 'Loading groups…' : 'Select group')}</span>
                   {scopeLabel ? (
-                    <span className="text-default-500 w-full text-left text-xs leading-tight whitespace-normal wrap-anywhere sm:w-auto sm:max-w-36 sm:shrink-0">
+                    <span className="text-default-500 w-full truncate text-left text-xs leading-tight">
                       {scopeLabel}
                     </span>
                   ) : null}
@@ -65,9 +65,10 @@ export function GroupSwitcher() {
             </span>
             <DropdownCaret className="select__indicator" />
           </Dropdown.Trigger>
-          <Dropdown.Popover placement="bottom start" className="max-w-[calc(100vw-1.5rem)]">
+          <Dropdown.Popover placement="top start" className="flex max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden">
             <Dropdown.Menu
               aria-label="Group switcher"
+              className="min-h-0 scroll-py-1 overflow-y-auto overscroll-contain"
               selectionMode="single"
               selectedKeys={activeGroupId ? new Set([activeGroupId]) : new Set()}
               disabledKeys={[
@@ -158,7 +159,7 @@ export function GroupSwitcher() {
         </Dropdown>
         <div
           role="status"
-          className={inviteFeedback ? 'border-divider bg-content1 text-foreground absolute top-full left-0 z-20 mt-1 w-max max-w-[calc(100vw-1.5rem)] rounded-md border px-3 py-2 text-sm shadow-sm' : 'sr-only'}
+          className={inviteFeedback ? 'border-divider bg-content1 text-foreground absolute bottom-full start-0 z-20 mb-1 w-max max-w-[calc(100vw-1.5rem)] rounded-md border px-3 py-2 text-sm shadow-sm' : 'sr-only'}
         >
           {inviteFeedback}
         </div>

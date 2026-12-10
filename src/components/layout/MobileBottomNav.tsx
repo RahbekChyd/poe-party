@@ -21,7 +21,7 @@ export function MobileBottomNav() {
   return (
     <nav
       aria-label="Primary dashboard"
-      className="workspace-dock grid shrink-0 grid-cols-5 lg:hidden"
+      className="grid grid-cols-5"
     >
       {navigation.map((section) => {
         const destination = section.items[0]

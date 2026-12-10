@@ -97,14 +97,15 @@ function SuggestionRow({ s, showTarget = false }: { s: GearSuggestion; showTarge
   )
 }
 
-function SuggestionList({ headingId, title, suggestions, showTarget }: {
+function SuggestionList({ headingId, title, suggestions, showTarget, className = 'border-divider bg-content1 rounded-lg border' }: {
   headingId: string
   title: string
   suggestions: GearSuggestion[]
   showTarget?: boolean
+  className?: string
 }) {
   return (
-    <section aria-labelledby={headingId} className="border-divider bg-content1 rounded-medium border">
+    <section aria-labelledby={headingId} className={className}>
       <h2 id={headingId} className="border-divider text-foreground border-b px-4 py-3 text-sm font-semibold">
         {title}
         {suggestions.length > 0 && (
@@ -173,7 +174,7 @@ export function GearPage() {
         </DashboardEmptyState>
       ) : (
         <>
-          <SuggestionList headingId="suggestions-for-you" title="Suggestions for you" suggestions={forMe} />
+          <SuggestionList headingId="suggestions-for-you" title="Suggestions for you" suggestions={forMe} className="feature-panel" />
           {forOthers.length > 0 ? (
             <SuggestionList headingId="suggestions-for-others" title="Suggestions for others" suggestions={forOthers} showTarget />
           ) : null}

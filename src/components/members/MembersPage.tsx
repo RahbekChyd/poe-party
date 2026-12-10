@@ -366,7 +366,7 @@ export function MembersPage() {
       {isLoading ? (
         <div className={rosterLayout} role="status" aria-busy="true">
           <span className="sr-only">Loading party members</span>
-          <div className="border-divider bg-content1 rounded-medium divide-divider divide-y border" aria-hidden="true">
+          <div className="feature-panel divide-divider divide-y" aria-hidden="true">
             {[1, 2, 3].map((row) => (
               <div key={row} className="flex items-center gap-3 p-3">
                 <Skeleton className="size-8 shrink-0 rounded-full" />
@@ -385,11 +385,11 @@ export function MembersPage() {
         <QueryStatePanel kind="empty" title="No members yet" description="Members will appear here once they join." />
       ) : (
         <div className={rosterLayout}>
-          <section aria-labelledby="party-roster-title" className="border-divider bg-content1 min-w-0 rounded-medium border">
+          <section aria-labelledby="party-roster-title" className="feature-panel min-w-0">
             <h2 id="party-roster-title" className="border-divider text-foreground border-b px-3 py-2.5 text-sm font-semibold">
               Party roster
             </h2>
-            <ul aria-labelledby="party-roster-title" className="divide-divider divide-y">
+            <ul aria-labelledby="party-roster-title" className="divide-divider divide-y rounded-b-[inherit]">
               {members.map((member) => {
                 const snap = snapshotByUser[member.user.id]
                 const char = charByUser[member.user.id]
@@ -403,7 +403,7 @@ export function MembersPage() {
                 return (
                   <li
                     key={member.user.id}
-                    className={`min-w-0 px-3 py-2 ${
+                    className={`min-w-0 px-3 py-2 last:rounded-b-[inherit] ${
                       isSelected ? 'bg-selected' : 'hover:bg-surface-hover'
                     }`}
                   >

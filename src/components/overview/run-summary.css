@@ -2,9 +2,6 @@
   .run-summary {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    border: 1px solid var(--separator);
-    border-radius: var(--radius-medium);
-    background: var(--surface-secondary);
   }
 
   .run-summary__strategy,

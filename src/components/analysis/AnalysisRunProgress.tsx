@@ -35,7 +35,7 @@ export function AnalysisRunProgress({
   const Heading = headingLevel === 3 ? 'h3' : 'h2'
 
   return (
-    <div className="analysis-progress-panel">
+    <div className="analysis-progress-panel feature-panel">
       <div className="flex min-w-0 items-start gap-4">
         <div className="analysis-progress-icon" aria-hidden="true">
           <StatusIcon size={23} strokeWidth={1.5} />

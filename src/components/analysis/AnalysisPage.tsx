@@ -171,7 +171,10 @@ export function AnalysisPage() {
             {runGroups.filter((group) => group.runs.length > 0).map((group) => (
               <div key={group.title} className="space-y-2">
                 <h3 className="text-default-500 text-sm font-semibold">{group.title}</h3>
-                <ul aria-label={group.title} className="@container divide-divider bg-content1 divide-y rounded-lg border border-divider">
+                <ul
+                  aria-label={group.title}
+                  className={`@container divide-divider divide-y ${group.title === 'In progress' ? 'feature-panel' : 'bg-content1 rounded-lg border border-divider'}`}
+                >
                   {group.runs.map((run) => <AnalysisHistoryRow key={run.id} run={run} />)}
                 </ul>
               </div>

@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { Bell, FlaskConical } from 'lucide-react'
 import { useAnalysisNotifications } from '../../hooks/useAnalysisNotifications'
 import type { AnalysisRunListEntry } from '../../hooks/useGearOptimizer'
+import type { WorkspaceMenuPlacement } from './WorkspaceFrame'
 
 function readyLabel(run: AnalysisRunListEntry) {
   if (run.status === 'partial') return 'Partial analysis ready'
@@ -17,9 +18,11 @@ function activeLabel(run: AnalysisRunListEntry) {
 export function AnalysisNotificationsMenu({
   groupId,
   userId,
+  placement,
 }: {
   groupId: string | null
   userId: string | null
+  placement: WorkspaceMenuPlacement
 }) {
   const { unread, active } = useAnalysisNotifications(groupId, userId)
   const navigate = useNavigate()
@@ -42,22 +45,19 @@ export function AnalysisNotificationsMenu({
         <Dropdown>
           <Dropdown.Trigger
             aria-label={label}
-            className={`button button--sm button--tertiary inline-flex min-w-11 shrink-0 items-center justify-center whitespace-nowrap px-2.5 ${count ? 'text-success' : 'text-info'}`}
+            className={`button button--sm button--tertiary button--icon-only relative min-h-11 min-w-11 ${count ? 'text-success' : 'text-info'}`}
           >
-            <span className="inline-flex items-center gap-1.5">
-              <Icon size={16} className="shrink-0" aria-hidden="true" />
-              <span className="hidden lg:inline">{label}</span>
-              {count ? (
-                <span
-                  aria-hidden="true"
-                  className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-success-soft px-1 text-[0.6875rem] font-semibold tabular-nums"
-                >
-                  {count > 99 ? '99+' : count}
-                </span>
-              ) : null}
-            </span>
+            <Icon size={18} aria-hidden="true" />
+            {count ? (
+              <span
+                aria-hidden="true"
+                className="bg-success-soft absolute end-0 top-0 inline-flex min-h-4 min-w-4 items-center justify-center rounded-full px-0.5 text-[0.6875rem] font-semibold tabular-nums"
+              >
+                {count > 99 ? '99+' : count}
+              </span>
+            ) : null}
           </Dropdown.Trigger>
-          <Dropdown.Popover placement="bottom end" className="w-72 max-w-[calc(100vw-1rem)]">
+          <Dropdown.Popover placement={placement} className="w-72 max-w-[calc(100vw-1rem)]">
             <Dropdown.Menu aria-label="Analysis notifications" className="max-h-[60dvh] overflow-y-auto">
               {entries.map(({ run, title }) => {
                 const context = [run.characterName, run.targetName].filter(Boolean).join(' · ')

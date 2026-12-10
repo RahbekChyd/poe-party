@@ -149,8 +149,8 @@ function FeatureGrid({ points }: { points: string[] }) {
         return (
           <Card key={point}>
             <Card.Content className="gap-3">
-              <div className="bg-info-soft rounded-large flex h-10 w-10 items-center justify-center">
-                <Icon size={20} className="text-info" aria-hidden="true" />
+              <div className="flex size-10 items-center justify-center rounded-lg border border-[color:var(--frame-edge)]">
+                <Icon size={19} className="text-brand-readable" aria-hidden="true" />
               </div>
               <p className="text-sm leading-relaxed text-default-600">{point}</p>
             </Card.Content>
@@ -167,7 +167,7 @@ function ToolLandingPage({ route }: { route: PublicSeoRoute }) {
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
-      <section className="rounded-large border border-divider bg-content1 p-6 md:p-8">
+      <section className="feature-panel p-6 md:p-8">
         <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
           <div className="min-w-0 max-w-3xl wrap-anywhere">
             <Chip variant="soft">
@@ -207,7 +207,7 @@ function StrategyLandingPage({ route }: { route: PublicSeoRoute }) {
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
-      <section className="rounded-large border border-divider bg-content1 p-6 md:p-8">
+      <section className="feature-panel p-6 md:p-8">
         <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
           <div className="min-w-0 max-w-3xl wrap-anywhere">
             <Chip variant="soft">

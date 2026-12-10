@@ -154,7 +154,7 @@ export function SupportPage() {
         </Card>
       )}
 
-      <Card>
+      <Card className="feature-panel">
         <Card.Content className="flex flex-col gap-3 p-4 sm:p-5 md:flex-row md:items-center md:justify-between">
           <div>
             <p className="text-foreground text-sm font-semibold">

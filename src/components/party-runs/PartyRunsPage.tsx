@@ -349,7 +349,7 @@ function PartyRunWorkspace({ groupId, selectedId, compare, compareRuns, comparis
         </DashboardNotice>
       </div>}
       {sessions.isSuccess && showComposer && user && (
-        <section className="min-w-0 max-w-5xl space-y-5" aria-labelledby="run-composer-heading">
+        <section className="feature-panel min-w-0 max-w-5xl space-y-5 p-4 sm:p-5" aria-labelledby="run-composer-heading">
           <header className="flex flex-wrap items-start justify-between gap-2">
             <h2 id="run-composer-heading" ref={composerHeading} tabIndex={-1} className="text-xl font-semibold">{composerTitle}</h2>
             <button type="button" className="button button--ghost min-h-11" disabled={action.isPending}
@@ -396,7 +396,7 @@ function PartyRunWorkspace({ groupId, selectedId, compare, compareRuns, comparis
         </section>
       )}
       {sessions.isSuccess && current && showCurrent && (
-        <section className="min-w-0 space-y-4 rounded-lg border border-control bg-content1 p-4 sm:p-5" aria-labelledby="current-run-heading">
+        <section className="feature-panel min-w-0 space-y-4 p-4 sm:p-5" aria-labelledby="current-run-heading">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <h2 id="current-run-heading" ref={currentHeading} tabIndex={-1} className="text-xl font-semibold">

@@ -1,8 +1,5 @@
 .economy-snapshot-summary {
   display: grid;
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-medium);
-  background: var(--surface);
 }
 
 .economy-snapshot-summary > div {
@@ -16,7 +13,6 @@
 
 .economy-snapshot-summary > .economy-snapshot-summary__pricing {
   border-block-start: 1px solid var(--separator);
-  background: color-mix(in oklab, var(--surface-secondary) 45%, transparent);
 }
 
 .economy-snapshot-summary > .economy-snapshot-summary__actions {
