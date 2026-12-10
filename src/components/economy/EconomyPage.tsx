@@ -7,7 +7,7 @@ import { Chip } from '@heroui/react/chip'
 import { Spinner } from '@heroui/react/spinner'
 import { Popover } from '@heroui/react/popover'
 import { useNinjaPrices } from '../../hooks/useNinjaPrices'
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarClock, Minus, TrendingUp } from 'lucide-react'
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarClock, Minus } from 'lucide-react'
 import {
   AreaChart,
   Area,
@@ -46,7 +46,7 @@ import { Poe2EconomyPage } from './Poe2EconomyPage'
 import { hasActiveProAccess } from '../../lib/billing'
 import { getLoginHref } from '../../lib/auth-redirect'
 import { ListBox, SelectField, UserAvatar } from '../ui/heroui-native'
-import { DashboardEmptyState, DashboardPage, DashboardPageHeader } from '../ui/dashboard'
+import { DashboardPage, DashboardPageHeader } from '../ui/dashboard'
 import { QueryStatePanel } from '../ui/QueryStatePanel'
 import { EconomySnapshotSummary } from './EconomySnapshotSummary'
 import './economy-data.css'
@@ -130,9 +130,22 @@ function Poe1EconomyPage() {
 
   const charByUser = Object.fromEntries((characters ?? []).map((c) => [c.user_id, c]))
   const memberByUser = Object.fromEntries((members ?? []).map((m) => [m.user.id, m.user]))
+  const captureByUser = Object.fromEntries((latestSnapshots ?? []).map((snapshot) => [snapshot.user_id, snapshot]))
 
   const totalChaos = economy?.reduce((sum, m) => sum + m.total_chaos, 0) ?? 0
   const sorted = [...(economy ?? [])].sort((a, b) => b.total_chaos - a.total_chaos)
+  const economyUnavailable = isError && !economy
+  const showEmptyCapture = !isLoading && !economyUnavailable && sorted.length === 0
+  const needsReconnect = Boolean(activeLeague && !profilePending && !profileError && !canSnapshot)
+  const emptyCaptureMessage = profileError
+    ? 'Could not check your stash access. Try again to continue.'
+    : profilePending
+      ? 'Checking account access…'
+      : !activeLeague
+        ? 'Choose a workspace with a league to take stash snapshots.'
+        : canSnapshot
+          ? 'No snapshots yet. Choose Snapshot stash to capture your first value.'
+          : 'Reconnect your PoE account to give PoE Party access to your stash.'
   const latestCapture = sorted.reduce<string | null>(
     (latest, row) => row.completed_at && (!latest || row.completed_at > latest) ? row.completed_at : latest,
     null,
@@ -206,6 +219,8 @@ function Poe1EconomyPage() {
             valuationUnavailable
               ? <p className="text-foreground text-xl font-semibold">Pricing unavailable</p>
               : <p className="workspace-lead-amount">{fmt(totalChaos)}</p>
+          ) : showEmptyCapture ? (
+            <p className="text-default-600 max-w-prose text-sm">{emptyCaptureMessage}</p>
           ) : null}
           metadata={sorted.length > 0 && (
             <>
@@ -227,24 +242,44 @@ function Poe1EconomyPage() {
                   Partial pricing: this subtotal excludes items without available price estimates.
                 </p>
               )}
-              <p className="text-default-600 text-xs">
-                {pricingCoverage
-                  ? `${pricingCoverage.priced.toLocaleString()} priced · ${pricingCoverage.unpriced.toLocaleString()} unpriced`
-                  : coveragePending
-                    ? 'Checking pricing coverage…'
-                    : coverageError
-                      ? 'Could not load pricing coverage'
-                      : 'Pricing coverage not recorded for every capture'}
-              </p>
-              <p className="text-default-600 text-xs">
-                {divinePrice == null
-                  ? 'Divine conversion unavailable'
-                  : `1 div = ${divinePrice.toFixed(0)}c${hasLiveRate ? '' : ' · snapshot rate'}`}
-              </p>
+              <div className="text-default-600 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                <p>
+                  {pricingCoverage
+                    ? `${pricingCoverage.priced.toLocaleString()} priced · ${pricingCoverage.unpriced.toLocaleString()} unpriced`
+                    : coveragePending
+                      ? 'Checking pricing coverage…'
+                      : coverageError
+                        ? 'Could not load pricing coverage'
+                        : 'Pricing coverage not recorded for every capture'}
+                </p>
+                <p>
+                  {divinePrice == null
+                    ? 'Divine conversion unavailable'
+                    : `1 div = ${divinePrice.toFixed(0)}c${hasLiveRate ? '' : ' · snapshot rate'}`}
+                </p>
+              </div>
             </>
           )}
           actions={
             <>
+              {canSnapshot && (
+                <Button size="sm" isPending={isBusy} isDisabled={!activeGroupId} onPress={handleSnapshot}>
+                  {({ isPending }) => (
+                    <>
+                      {isPending ? <Spinner color="current" size="sm" /> : null}
+                      {isPending ? 'Taking snapshot…' : 'Snapshot stash'}
+                    </>
+                  )}
+                </Button>
+              )}
+              {showEmptyCapture && profileError ? (
+                <Button size="sm" onPress={() => void retryProfile()}>Try again</Button>
+              ) : null}
+              {needsReconnect && (showEmptyCapture || sorted.length > 0) ? (
+                <a href={getLoginHref('/dashboard/economy')} className="button button--sm button--primary">
+                  Reconnect PoE account
+                </a>
+              ) : null}
               <Popover>
                 <Button size="sm" variant="tertiary">
                   <CalendarClock size={14} aria-hidden="true" /> Snapshot schedule
@@ -320,21 +355,6 @@ function Poe1EconomyPage() {
                   </Popover.Dialog>
                 </Popover.Content>
               </Popover>
-              {canSnapshot && (
-                <Button size="sm" isPending={isBusy} isDisabled={!activeGroupId} onPress={handleSnapshot}>
-                  {({ isPending }) => (
-                    <>
-                      {isPending ? <Spinner color="current" size="sm" /> : null}
-                      {isPending ? 'Taking snapshot…' : 'Snapshot stash'}
-                    </>
-                  )}
-                </Button>
-              )}
-              {sorted.length > 0 && activeLeague && !profilePending && !profileError && !canSnapshot && (
-                <a href={getLoginHref('/dashboard/economy')} className="button button--sm button--tertiary">
-                  Reconnect PoE account
-                </a>
-              )}
             </>
           }
         />
@@ -344,33 +364,9 @@ function Poe1EconomyPage() {
             <p role="status" className="text-default-500 text-sm">Loading economy data…</p>
             <TableSkeleton rows={4} cols={5} />
           </>
-        ) : isError && !economy ? (
+        ) : economyUnavailable ? (
           <QueryStatePanel kind="error" title="Couldn’t load economy data" description="Try again to view your stash values." onRetry={refetch} />
-        ) : !sorted.length ? (
-          <DashboardEmptyState
-            icon={TrendingUp}
-            tone="currency"
-            action={
-              profileError ? (
-                <Button size="sm" variant="tertiary" onPress={() => void retryProfile()}>Try again</Button>
-              ) : activeLeague && !profilePending && !canSnapshot ? (
-                <a href={getLoginHref('/dashboard/economy')} className="button button--sm button--primary">
-                  Reconnect PoE account
-                </a>
-              ) : null
-            }
-          >
-            {profileError
-              ? 'Could not check your stash access. Try again to continue.'
-              : profilePending
-                ? 'Checking account access…'
-                : !activeLeague
-                  ? 'Choose a workspace with a league to take stash snapshots.'
-                  : canSnapshot
-                    ? 'No snapshots yet. Choose Snapshot stash to capture your first value.'
-                    : 'Reconnect your PoE account to give PoE Party access to your stash.'}
-          </DashboardEmptyState>
-        ) : (
+        ) : sorted.length > 0 ? (
           <>
             {/* Group wealth history chart */}
             {groupHistory && groupHistory.length > 0 && (
@@ -378,7 +374,7 @@ function Poe1EconomyPage() {
                 <Card.Header className="px-4 pt-4 pb-0">
                   <div className="flex w-full flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-foreground text-sm font-semibold">
+                      <h2 className="text-foreground text-base font-semibold">
                         Group Wealth History
                       </h2>
                       <WealthHistoryRangeSelector
@@ -482,8 +478,8 @@ function Poe1EconomyPage() {
 
             {/* Per-member table */}
             <Card className="min-w-0 gap-0 p-0">
-              <Card.Header className="px-4 pt-4 pb-0">
-                <h2 className="text-foreground text-sm font-semibold" id="economy-members">Member breakdown</h2>
+              <Card.Header className="px-4 py-4">
+                <h2 className="text-foreground text-base font-semibold" id="economy-members">Member breakdown</h2>
               </Card.Header>
               <Card.Content
                 className="economy-data block min-w-0 p-0"
@@ -515,6 +511,8 @@ function Poe1EconomyPage() {
                       const user = memberByUser[row.user_id]
                       const char = charByUser[row.user_id]
                       const age = snapshotAge(row.completed_at)
+                      const capture = captureByUser[row.user_id]
+                      const pricingStatus = capture?.completed_at === row.completed_at ? capture?.pricing_summary?.status : undefined
                       const pct = totalChaos > 0 ? (row.total_chaos / totalChaos) * 100 : 0
 
                       return (
@@ -546,9 +544,11 @@ function Poe1EconomyPage() {
                                 <p className="text-foreground text-sm font-medium break-words">
                                   {user?.display_name ?? user?.poe_account_name ?? 'View snapshot'}
                                 </p>
-                                <p className="text-default-400 text-xs">
-                                  {pct.toFixed(1)}% of group
-                                </p>
+                                {!valuationUnavailable && (
+                                  <p className="text-default-400 text-xs">
+                                    {pct.toFixed(1)}% {valuationPartial ? 'of priced subtotal' : 'of group'}
+                                  </p>
+                                )}
                               </div>
                             </Link>
                           </td>
@@ -569,8 +569,9 @@ function Poe1EconomyPage() {
                           <td className="px-4 py-3 text-right" data-cell="value" role="cell">
                             <span className="economy-data-label">Value</span>
                             <p className="text-foreground text-sm font-semibold tabular-nums">
-                              {fmt(row.total_chaos)}
+                              {pricingStatus === 'unavailable' ? 'Pricing unavailable' : fmt(row.total_chaos)}
                             </p>
+                            {pricingStatus === 'partial' && <p className="text-default-400 text-xs">Partial pricing</p>}
                           </td>
 
                           <td className="px-4 py-3" data-cell="tabs" role="cell">
@@ -578,9 +579,11 @@ function Poe1EconomyPage() {
                               {row.tabs.map((t) => (
                                 <span key={t.name} className="bg-default-100 text-default-600 max-w-full rounded-md px-2 py-1 text-xs wrap-anywhere">
                                   {t.name}
-                                  <span className="text-default-400 ml-1 inline-block max-w-full text-xs tabular-nums">
-                                    {fmt(t.value)}
-                                  </span>
+                                  {pricingStatus !== 'unavailable' && (
+                                    <span className="text-default-400 ml-1 inline-block max-w-full text-xs tabular-nums">
+                                      {fmt(t.value)}
+                                    </span>
+                                  )}
                                 </span>
                               ))}
                             </div>
@@ -600,7 +603,7 @@ function Poe1EconomyPage() {
               </Card.Content>
             </Card>
           </>
-        )}
+        ) : null}
       </DashboardPage>
     </>
   )

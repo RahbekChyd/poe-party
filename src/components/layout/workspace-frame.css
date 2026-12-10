@@ -146,17 +146,14 @@
     .workspace-sidebar-rail {
       display: block;
       min-width: 0;
+      border-inline-end: 1px solid var(--separator);
+      background: var(--navigation);
     }
 
     .workspace-masthead {
       min-height: 3.75rem;
       gap: 1rem;
-      margin-block-start: max(0.5rem, env(safe-area-inset-top));
-      margin-inline: max(0.75rem, env(safe-area-inset-left)) max(0.75rem, env(safe-area-inset-right));
-      padding-block: 0.375rem;
-      padding-inline: 0.875rem 1.25rem;
-      border: 1px solid var(--separator);
-      border-radius: var(--radius-small);
+      padding-inline: max(1.25rem, env(safe-area-inset-left)) max(1.25rem, env(safe-area-inset-right));
     }
 
     .workspace-masthead-identity {
@@ -165,21 +162,17 @@
 
     .workspace-sidebar {
       position: sticky;
-      inset-block-start: 0.5rem;
+      inset-block-start: 0;
       display: flex;
       min-width: 0;
       min-height: 0;
-      max-block-size: calc(100cqh - 1rem);
+      max-block-size: 100cqh;
       flex-direction: column;
       gap: 0.75rem;
       overflow-y: auto;
       overscroll-behavior-y: contain;
-      margin-block: 0.5rem;
-      margin-inline-start: max(0.75rem, env(safe-area-inset-left));
-      padding: 0.75rem 0.5rem max(0.75rem, env(safe-area-inset-bottom));
-      border: 1px solid var(--separator);
-      border-radius: var(--radius-small);
-      background: var(--navigation);
+      padding: 1rem 0.75rem max(1rem, env(safe-area-inset-bottom));
+      padding-inline-start: max(0.75rem, env(safe-area-inset-left));
     }
 
     .workspace-sidebar-group {
@@ -209,6 +202,7 @@
     }
 
     .workspace-sidebar-link {
+      position: relative;
       display: flex;
       min-height: 2.5rem;
       align-items: center;
@@ -233,14 +227,17 @@
     }
 
     .workspace-sidebar-link[aria-current='page'] {
-      border-color: var(--separator);
       background: var(--selected);
-      color: var(--foreground-strong);
+      color: var(--highlight);
       font-weight: 650;
     }
 
-    .workspace-sidebar-link[aria-current='page'] svg {
-      color: var(--highlight);
+    .workspace-sidebar-link[aria-current='page']::before {
+      position: absolute;
+      inset-block: 0.5rem;
+      inset-inline-start: 0;
+      border-inline-start: 2px solid currentColor;
+      content: '';
     }
 
     .workspace-sidebar-link[aria-current='page']:hover {
@@ -250,7 +247,7 @@
 
   @media (forced-colors: active) {
     .workspace-masthead,
-    .workspace-sidebar,
+    .workspace-sidebar-rail,
     .workspace-dock {
       border-color: CanvasText;
       background: Canvas;

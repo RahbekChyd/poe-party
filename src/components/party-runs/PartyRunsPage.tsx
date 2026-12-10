@@ -150,7 +150,7 @@ function RunHistory({ history, selectedId, compare, compareRuns, comparisonId, s
 
   return (
     <section className="min-w-0 space-y-3" aria-labelledby="run-history-heading">
-      <div className={cn('flex flex-wrap items-baseline justify-between gap-2', hasSelection && 'sr-only lg:not-sr-only lg:flex')}>
+      <div className={cn('flex flex-wrap items-baseline justify-between gap-2', hasSelection && 'sr-only @min-[48rem]:not-sr-only @min-[48rem]:flex')}>
         <h2 id="run-history-heading" ref={listHeading} tabIndex={-1} className="text-xl font-semibold">Run history</h2>
         {favoriteSetup && <p className="min-w-0 text-sm text-default-600 wrap-anywhere">
           Most-played setup · {favoriteSetup.name} · {favoriteSetup.maps} {favoriteSetup.maps === 1 ? 'map' : 'maps'}
@@ -166,18 +166,18 @@ function RunHistory({ history, selectedId, compare, compareRuns, comparisonId, s
         </DashboardNotice>
       )}
       {!history.length && !selected ? (
-        <div className="runs-empty">
-          <div className="runs-empty-art" aria-hidden="true"><Route size={58} strokeWidth={1} /></div>
-          <div>
-            <p className="runs-empty-title">No saved runs yet</p>
-            <p className="mt-2 max-w-xs text-sm text-default-600">Saved recaps will appear here with their map visits and run times.</p>
+        <div className="border-divider bg-content1 flex items-start gap-3 rounded-lg border p-4 sm:p-5">
+          <Route size={22} className="text-brand-readable shrink-0" aria-hidden="true" />
+          <div className="min-w-0">
+            <p className="text-foreground font-semibold">No saved runs yet</p>
+            <p className="text-default-600 mt-1 text-sm">Saved recaps will appear here with their map visits and run times.</p>
           </div>
         </div>
       ) : (
-        <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(12rem,14.5rem)_minmax(0,1fr)] xl:gap-7">
+        <div className="grid min-w-0 items-start gap-5 @min-[48rem]:grid-cols-[minmax(12rem,14.5rem)_minmax(0,1fr)]">
           <ul ref={historyList}
-            className={cn('runs-history-list lg:max-h-[38rem] lg:overflow-auto',
-              hasSelection && 'hidden lg:block')}
+            className={cn('runs-history-list @min-[48rem]:max-h-[38rem] @min-[48rem]:overflow-auto',
+              hasSelection && 'hidden @min-[48rem]:block')}
             aria-label="Saved runs">
             {history.map(run => {
               const summary = run.review_summary
@@ -190,14 +190,13 @@ function RunHistory({ history, selectedId, compare, compareRuns, comparisonId, s
                       const scroller = event.currentTarget.closest<HTMLElement>('.workspace-reading')
                       if (scroller && !hasSelection) historyPosition.current = { id: run.id, top: scroller.scrollTop }
                     }}
-                    className={cn('runs-history-link',
-                      hasSelection && run.id === selected?.id && 'bg-selected',
-                      !hasSelection && run.id === selected?.id && 'lg:bg-selected')}>
+                    data-preview={!hasSelection && run.id === selected?.id ? '' : undefined}
+                    className="runs-history-link">
                     <span className="runs-history-icon" aria-hidden="true">
                       {summary?.source === 'manual' ? <Clock3 size={16} /> : <MapIcon size={16} />}
                     </span>
                     <span className="min-w-0 space-y-1">
-                      <span className={cn('block text-sm font-semibold wrap-anywhere', hasSelection && run.id === selected?.id && 'text-highlight')}>
+                      <span className="block wrap-anywhere text-sm font-semibold">
                         {runTitle(run)}
                       </span>
                       <span className="block text-xs text-default-600"><RunPeriod run={run} /></span>
@@ -214,9 +213,9 @@ function RunHistory({ history, selectedId, compare, compareRuns, comparisonId, s
           </ul>
           {selected && (
             <article id="selected-party-run" aria-label="Selected run recap"
-              className={cn('runs-report', !hasSelection && 'hidden lg:block')}>
+              className={cn('runs-report', !hasSelection && 'hidden @min-[48rem]:block')}>
               <Link to="/dashboard/runs" search={{}} activeOptions={{ exact: true }}
-                className="button button--ghost -ml-2 min-h-11 lg:hidden">
+                className="button button--ghost -ml-2 min-h-11 @min-[48rem]:hidden">
                 <ArrowLeft size={16} aria-hidden="true" /> Run history
               </Link>
               <header className="runs-report-heading">
@@ -327,9 +326,9 @@ function PartyRunWorkspace({ groupId, selectedId, compare, compareRuns, comparis
   }
 
   return (
-    <DashboardPage>
-      {isMobileDetail && <h1 className="sr-only lg:hidden">Party runs</h1>}
-      <DashboardPageHeader title="Party runs" className={isMobileDetail ? 'hidden lg:flex' : undefined}
+    <DashboardPage className="@container">
+      {isMobileDetail && <h1 className="sr-only @min-[48rem]:hidden">Party runs</h1>}
+      <DashboardPageHeader title="Party runs" className={isMobileDetail ? 'hidden @min-[48rem]:flex' : undefined}
         description="Review mapping sessions and compare teammate logs."
         actions={canCompose && !showComposer && sessions.isSuccess && (
           <>
@@ -397,7 +396,7 @@ function PartyRunWorkspace({ groupId, selectedId, compare, compareRuns, comparis
         </section>
       )}
       {sessions.isSuccess && current && showCurrent && (
-        <section className="min-w-0 space-y-4 rounded-xl border border-control bg-content1 p-4 sm:p-5" aria-labelledby="current-run-heading">
+        <section className="min-w-0 space-y-4 rounded-lg border border-control bg-content1 p-4 sm:p-5" aria-labelledby="current-run-heading">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <h2 id="current-run-heading" ref={currentHeading} tabIndex={-1} className="text-xl font-semibold">
@@ -455,12 +454,12 @@ function PartyRunWorkspace({ groupId, selectedId, compare, compareRuns, comparis
           {!current && !history.length && !canOrganize && <p className="text-sm text-default-600">
             An admin or editor can record a run. You can add your log to a saved recap.
           </p>}
+          <RunHistory history={history} selectedId={selectedId} compare={compare} compareRuns={compareRuns} comparisonId={comparisonId}
+            savedId={savedId} members={members} userId={user?.id} canOrganize={canOrganize} lookup={selectedLookup} />
           {!!user && <div hidden={inRecap}>
             <WeeklyMapsPanel groupId={groupId} isAdmin={role === 'admin'}
               runNames={new Map(history.map(run => [run.id, runTitle(run)]))} />
           </div>}
-          <RunHistory history={history} selectedId={selectedId} compare={compare} compareRuns={compareRuns} comparisonId={comparisonId}
-            savedId={savedId} members={members} userId={user?.id} canOrganize={canOrganize} lookup={selectedLookup} />
         </>
       )}
     </DashboardPage>

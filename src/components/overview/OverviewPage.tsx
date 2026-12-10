@@ -278,9 +278,6 @@ export function OverviewPage() {
   return (
     <DashboardPage className="@container">
       <DashboardPageHeader title="Today" />
-      {game === 'poe1'
-        ? <Poe1TeammateActions key={group?.id} inviteCode={inviteCode} />
-        : <TeammateActions key={group?.id} inviteCode={inviteCode} />}
       {snapshotModal}
       <RunSummary
         runHistory={partyRunsEnabled && capabilities?.supportsPartyRuns && (
@@ -351,6 +348,10 @@ export function OverviewPage() {
           </Link>
         )}
       />
+
+      {game === 'poe1'
+        ? <Poe1TeammateActions key={group?.id} inviteCode={inviteCode} />
+        : <TeammateActions key={group?.id} inviteCode={inviteCode} />}
 
       {!isMarketOnly && valuationPartial && (
         <p role="status" className="text-warning text-sm">Partial pricing: some items have no price estimate.</p>

@@ -63,6 +63,12 @@ for (const mode of ['signed-in', 'sample'] as const) {
             await expect(member.getByRole('cell', { name: mode === 'signed-in' ? /1,960c/ : /6,480c/ }).first()).toBeVisible()
           }
           await expectContained(page)
+          if (viewport.width === 390 || viewport.width === 1440) {
+            await page.screenshot({
+              path: testInfo.outputPath(`${heading.toLowerCase()}-${viewport.width}.png`),
+              animations: 'disabled',
+            })
+          }
         })
       }
     }
@@ -106,6 +112,32 @@ test('desktop sidebar links reach each dashboard destination', async ({ page }, 
     await expect(nav.locator('[aria-current="page"]')).toHaveCount(1)
   }
 })
+
+for (const [path, title] of [
+  ['/dashboard/strategies', 'Strategies'],
+  ['/dashboard/members', 'Members'],
+  ['/dashboard/gear', 'Gear Planning'],
+  ['/dashboard/analysis', 'Analysis'],
+  ['/dashboard/runs', 'Party runs'],
+] as const) {
+  test(`${title} stays contained across workspace breakpoints`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium-desktop', 'Exercises CSS breakpoints in one context')
+    await mockApp(page, 'poe1', [], { runMapResult: 'complete' })
+    await page.goto(path)
+    const heading = page.getByRole('heading', { name: title, exact: true, level: 1 })
+
+    for (const viewport of viewports) {
+      await test.step(`${viewport.width}px`, async () => {
+        await page.setViewportSize(viewport)
+        await expect(heading).toBeInViewport()
+        await expectContained(page)
+        if (viewport.width === 390 || viewport.width === 1440) {
+          await page.screenshot({ path: testInfo.outputPath(`screen-${viewport.width}.png`), animations: 'disabled' })
+        }
+      })
+    }
+  })
+}
 
 for (const [name, path] of [
   ['Strategies', `/dashboard/strategies/${strategyId}`],

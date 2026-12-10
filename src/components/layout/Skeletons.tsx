@@ -83,29 +83,6 @@ export function CardListSkeleton({ rows = 3 }: { rows?: number }) {
   )
 }
 
-/** Member cards — used by MembersPage */
-export function MemberCardsSkeleton({ rows = 4 }: { rows?: number }) {
-  return (
-    <div className="flex flex-col gap-3">
-      {Array.from({ length: rows }).map((_, i) => (
-        <Card key={i}>
-          <Card.Content className="p-0">
-            <div className="flex items-center gap-3 px-4 py-3">
-              <Skeleton className="h-10 w-10 rounded-full" />
-              <div className="flex flex-1 flex-col gap-1.5">
-                <Skeleton className="h-3.5 w-28 rounded-md" />
-                <Skeleton className="h-2.5 w-40 rounded-md" />
-              </div>
-              <Skeleton className="h-6 w-14 rounded-full" />
-              <Skeleton className="h-6 w-16 rounded-full" />
-            </div>
-          </Card.Content>
-        </Card>
-      ))}
-    </div>
-  )
-}
-
 /** Strategy cards skeleton */
 export function StrategyCardsSkeleton({ rows = 3 }: { rows?: number }) {
   return (

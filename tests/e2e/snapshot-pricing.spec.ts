@@ -114,7 +114,7 @@ test('wide snapshot pagination and workspace footer span their available width',
   await expect(footer).toBeInViewport({ ratio: 0.99 })
   const footerBox = (await footer.boundingBox())!
   const sidebarBox = (await page.getByRole('navigation', { name: 'Primary dashboard' }).boundingBox())!
-  expect(footerBox.x).toBeLessThan(sidebarBox.x)
+  expect(footerBox.x).toBe(sidebarBox.x)
   expect(footerBox.width).toBeGreaterThan(3400)
   await expect(footer).toHaveCSS('border-top-width', '1px')
 })

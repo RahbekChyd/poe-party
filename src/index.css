@@ -175,28 +175,28 @@
   --overlay-shadow: 0 12px 32px color-mix(in oklab, var(--navigation) 65%, transparent);
   --surface-shadow: 0 0 0 0 transparent;
 
-  --palette-canvas: #0a0a0b;
-  --palette-navigation: #101113;
-  --palette-panel: #141517;
-  --palette-raised: #1e2023;
-  --palette-hover: #282b2e;
+  --palette-canvas: #080809;
+  --palette-navigation: #0e0e10;
+  --palette-panel: #141416;
+  --palette-raised: #1d1e21;
+  --palette-hover: #27272a;
   --palette-overlay: var(--palette-raised);
-  --palette-ink: #e3e3e1;
+  --palette-ink: #e4e2dd;
   --palette-ink-strong: #f2f0eb;
-  --palette-heading: #c4c0b7;
-  --palette-muted: #a9aaad;
-  --palette-action: #b69b6b;
-  --palette-action-hover: #c8ae7d;
-  --palette-action-pressed: #a98e60;
-  --palette-on-action: #15120d;
+  --palette-heading: var(--palette-ink-strong);
+  --palette-muted: #aba9a4;
+  --palette-action: #d7ad60;
+  --palette-action-hover: #e5be74;
+  --palette-action-pressed: #be9347;
+  --palette-on-action: #151109;
   --palette-on-status: #071016;
-  --palette-link: #d2bd94;
-  --palette-selected: #292720;
-  --palette-selected-hover: #323029;
-  --palette-highlight: #d9c6a1;
-  --palette-focus: #debf83;
-  --palette-control-edge: #817d73;
-  --palette-divider: #36393d;
+  --palette-link: #e0bf81;
+  --palette-selected: #292318;
+  --palette-selected-hover: #332c20;
+  --palette-highlight: #e9c990;
+  --palette-focus: #f0cc82;
+  --palette-control-edge: #817a6c;
+  --palette-divider: #343438;
   --palette-value: #d5ba83;
   --palette-verdigris: oklch(81.524% 0.06076 181.458);
   --palette-success: #a5b98b;
@@ -242,8 +242,7 @@ body {
 @layer components {
   .display-heading {
     color: var(--heading);
-    font-family: var(--font-display);
-    font-weight: 500;
+    font-weight: 650;
     overflow-wrap: anywhere;
   }
 

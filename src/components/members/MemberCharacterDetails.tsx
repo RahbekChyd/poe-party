@@ -485,7 +485,7 @@ function VisibleItemCard({
   const iconSizeClass = large ? 'h-32 w-32' : tiny ? 'h-7 w-7' : compact ? 'h-8 w-8' : 'h-20 w-20'
 
   const itemName = item ? getItemDisplayName(item) : null
-  const shellClassName = `rounded-large bg-content1 min-w-0 border text-left ${shellSizeClass} ${className}`
+  const shellClassName = `rounded-large bg-content1 min-w-0 max-w-full border text-left ${shellSizeClass} ${className}`
   const content = (
     <>
       <span className="text-default-500 block text-xs font-medium">
@@ -498,11 +498,11 @@ function VisibleItemCard({
           <img
             src={item.icon}
             alt=""
-            className={`${iconSizeClass} object-contain`}
+            className={`${iconSizeClass} max-w-full object-contain`}
           />
         ) : (
           <span
-            className={`${iconSizeClass} rounded-medium border border-dashed border-default-500/30`}
+            className={`${iconSizeClass} rounded-medium max-w-full border border-dashed border-default-500/30`}
             aria-hidden="true"
           />
         )}
@@ -590,12 +590,12 @@ function EquipmentLayout({
   showWeaponSwap: boolean
 }) {
   const gearBySlot = new Map(gear.filter((item) => !!item.slot).map((item) => [item.slot!, item]))
-  const PlaceholderCell = () => <div aria-hidden="true" className="hidden md:block" />
+  const PlaceholderCell = () => <div aria-hidden="true" className="hidden @min-[34rem]:block" />
 
   return (
-    <div className="rounded-large border-divider bg-content2 border p-4">
+    <div className="rounded-large border-divider bg-content2 @container border p-4">
       <div className="flex flex-col gap-3">
-        <div className="grid gap-3 md:grid-cols-3 md:items-end">
+        <div className="grid gap-3 @min-[34rem]:grid-cols-3 @min-[34rem]:items-end">
           <PlaceholderCell />
           <VisibleItemCard
             slotLabel={getCharacterProfileSlotLabel('Helm')}
@@ -611,7 +611,7 @@ function EquipmentLayout({
           />
         </div>
 
-        <div className="grid gap-3 md:grid-cols-3">
+        <div className="grid gap-3 @min-[34rem]:grid-cols-3">
           <VisibleItemCard
             slotLabel={
               showWeaponSwap
@@ -637,7 +637,7 @@ function EquipmentLayout({
           />
         </div>
 
-        <div className="grid gap-3 md:grid-cols-3">
+        <div className="grid gap-3 @min-[34rem]:grid-cols-3">
           <PlaceholderCell />
           <div className="grid w-full grid-cols-2 gap-3">
             <VisibleItemCard
@@ -656,7 +656,7 @@ function EquipmentLayout({
           <PlaceholderCell />
         </div>
 
-        <div className="grid gap-3 md:grid-cols-3">
+        <div className="grid gap-3 @min-[34rem]:grid-cols-3">
           <VisibleItemCard
             slotLabel={getCharacterProfileSlotLabel('Gloves')}
             item={gearBySlot.get('Gloves') ?? null}
@@ -799,7 +799,7 @@ export function MemberCharacterDetails({
       : null
 
   return (
-    <div className="border-t border-divider px-4 py-4">
+    <div className="border-divider @container border-t px-4 py-4">
       <div className="flex flex-col gap-4">
         {canToggleVisibility ? (
           <div className="rounded-large border border-divider bg-default-50/60 p-4">
@@ -837,7 +837,7 @@ export function MemberCharacterDetails({
                     onToggleVisibility?.()
                   }
                 }}
-                className="grid w-full gap-3 sm:grid-cols-2"
+                className="grid w-full gap-3 @min-[32rem]:grid-cols-2"
               >
                 <ToggleButton
                   id="group_only"
@@ -929,7 +929,7 @@ export function MemberCharacterDetails({
           </div>
         </div>
 
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,2.2fr)_minmax(18rem,1fr)]">
+        <div className="grid gap-4 @min-[64rem]:grid-cols-[minmax(0,2.2fr)_minmax(18rem,1fr)]">
           <div className="flex flex-col gap-4">
             <div className="rounded-large border border-divider bg-default-50/60 p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">

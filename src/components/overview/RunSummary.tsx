@@ -34,9 +34,9 @@ export function RunSummary({
 
 export function RunOverviewData({ history, metrics }: { history?: ReactNode; metrics: ReactNode }) {
   return (
-    <div className="run-overview-data" data-history={history ? '' : undefined}>
-      {history}
+    <div className="run-overview-data">
       <dl className="run-overview-data__metrics">{metrics}</dl>
+      {history}
     </div>
   )
 }

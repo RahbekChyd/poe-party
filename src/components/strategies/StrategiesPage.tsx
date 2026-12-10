@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
 import { Button } from '@heroui/react/button'
-import { Card } from '@heroui/react/card'
 import { Chip } from '@heroui/react/chip'
 import { Separator } from '@heroui/react/separator'
 import { Spinner } from '@heroui/react/spinner'
@@ -100,98 +99,96 @@ function OwnedStrategyCard({
   const hasAlternativeThreads = strategy.threads.some((thread) => thread.alternatives.length > 0)
 
   return (
-    <Card className={cn('p-0', isActive && 'strategy-active-stop')}>
-      <Card.Content className="gap-0 p-0">
-        <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5 pb-4">
-          <div className="min-w-0 basis-full wrap-anywhere sm:flex-1">
-            <h3 className="strategy-name text-foreground mb-2 font-semibold wrap-anywhere">
-              <Link
-                to="/dashboard/strategies/$strategyId"
-                params={{ strategyId: strategy.id }}
-                className="hover:text-brand-readable hover:underline underline-offset-4"
-              >
-                {strategy.name}
-              </Link>
-            </h3>
-            <div className="flex flex-wrap items-center gap-2">
-              {isSubscribed && <span className="text-default-500 text-sm">Subscribed copy</span>}
-              <Chip size="sm" variant="soft">
-                {diffChip.label}
-              </Chip>
-              <Chip size="sm" variant="soft" color={visibilityColor}>
-                {visibilityLabel}
-              </Chip>
-              {isSubscribed ? (
-                <Chip size="sm" variant="soft">
-                  {strategy.subscription_state === 'frozen' ? 'Updates paused' : 'Auto-updating'}
-                </Chip>
-              ) : null}
-              {totalCost > 0 ? (
-                <Chip size="sm" variant="soft">
-                  ~= {fmt(totalCost)}/map
-                  {hasAlternativeThreads ? (
-                    <span className="text-default-400 ml-1 text-xs">(primary)</span>
-                  ) : null}
-                  {hasPartialPrices ? (
-                    <span className="text-warning ml-1 text-xs">(partial)</span>
-                  ) : null}
-                </Chip>
-              ) : null}
-              <Chip size="sm" variant="soft" color={rateColor}>
-                {strategyRate ? `${fmt(strategyRate.chaosPerHour)}/hr` : 'No data'}
-              </Chip>
-              <StrategyMetadataBadges
-                metadata={strategy.content_metadata}
-                includeVerified={false}
-              />
-            </div>
-            {strategy.description ? (
-              <p className="text-default-500 mt-1 text-sm leading-relaxed">
-                {strategy.description}
-              </p>
-            ) : null}
-            {isSubscribed && strategy.source_group_name ? (
-              <p className="text-default-400 mt-2 text-xs">
-                Publisher: {strategy.source_group_name}
-                {strategy.subscription_state === 'frozen'
-                  ? ' · This copy stays locked at the last synced version.'
-                  : ' · Content follows the publisher while it remains public.'}
-              </p>
-            ) : null}
-          </div>
-          <div className="flex flex-wrap items-center gap-1">
-            {(myRole === 'admin' || myRole === 'editor') && activeGroupId ? (
-              <Button
-                size="sm"
-                variant="tertiary"
-                className="min-h-11"
-                isPending={settingCurrent}
-                onPress={() => onSetCurrent(strategy.id)}
-              >
-                {isActive ? 'Clear active strategy' : 'Set active'}
-              </Button>
-            ) : null}
+    <article className={cn('min-w-0', isActive && 'strategy-active-record')}>
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-4 py-3">
+        <div className="min-w-0 basis-full wrap-anywhere sm:flex-1">
+          <h3 className="strategy-name text-foreground mb-1 font-semibold wrap-anywhere">
             <Link
               to="/dashboard/strategies/$strategyId"
               params={{ strategyId: strategy.id }}
-              className={cn('button button--sm min-h-11', isActive ? 'button--primary' : 'button--tertiary')}
+              className="hover:text-brand-readable hover:underline underline-offset-4"
             >
-              Details
+              {strategy.name}
             </Link>
+          </h3>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {isSubscribed && <span className="text-default-500 text-sm">Subscribed copy</span>}
+            <Chip size="sm" variant="soft">
+              {diffChip.label}
+            </Chip>
+            <Chip size="sm" variant="soft" color={visibilityColor}>
+              {visibilityLabel}
+            </Chip>
+            {isSubscribed ? (
+              <Chip size="sm" variant="soft">
+                {strategy.subscription_state === 'frozen' ? 'Updates paused' : 'Auto-updating'}
+              </Chip>
+            ) : null}
+            {totalCost > 0 ? (
+              <Chip size="sm" variant="soft">
+                ~= {fmt(totalCost)}/map
+                {hasAlternativeThreads ? (
+                  <span className="text-default-400 ml-1 text-xs">(primary)</span>
+                ) : null}
+                {hasPartialPrices ? (
+                  <span className="text-warning ml-1 text-xs">(partial)</span>
+                ) : null}
+              </Chip>
+            ) : null}
+            <Chip size="sm" variant="soft" color={rateColor}>
+              {strategyRate ? `${fmt(strategyRate.chaosPerHour)}/hr` : 'No data'}
+            </Chip>
+            <StrategyMetadataBadges
+              metadata={strategy.content_metadata}
+              includeVerified={false}
+            />
           </div>
+          {strategy.description ? (
+            <p className="text-default-500 mt-2 text-sm leading-relaxed">
+              {strategy.description}
+            </p>
+          ) : null}
+          {isSubscribed && strategy.source_group_name ? (
+            <p className="text-default-400 mt-2 text-xs">
+              Publisher: {strategy.source_group_name}
+              {strategy.subscription_state === 'frozen'
+                ? ' · This copy stays locked at the last synced version.'
+                : ' · Content follows the publisher while it remains public.'}
+            </p>
+          ) : null}
         </div>
+        <div className="flex flex-wrap items-center gap-1">
+          {(myRole === 'admin' || myRole === 'editor') && activeGroupId ? (
+            <Button
+              size="sm"
+              variant="tertiary"
+              className="min-h-11"
+              isPending={settingCurrent}
+              onPress={() => onSetCurrent(strategy.id)}
+            >
+              {isActive ? 'Clear active strategy' : 'Set active'}
+            </Button>
+          ) : null}
+          <Link
+            to="/dashboard/strategies/$strategyId"
+            params={{ strategyId: strategy.id }}
+            className={cn('button button--sm min-h-11', isActive ? 'button--primary' : 'button--tertiary')}
+          >
+            Details
+          </Link>
+        </div>
+      </div>
 
-        <StrategyInfoSection
-          legacyScarabs={showsPoe1PlanningFields ? strategy.scarabs : []}
-          atlasTreeUrl={showsPoe1PlanningFields ? strategy.atlas_tree_url : null}
-          threads={showsPoe1PlanningFields ? strategy.threads : []}
-          mapTradeLink={showsPoe1PlanningFields ? strategy.map_trade_link : null}
-          mapRequirements={showsPoe1PlanningFields ? strategy.map_requirements : {}}
-          threadPriceMap={threadPriceMap}
-          threadIconMap={threadIconMap}
-        />
-      </Card.Content>
-    </Card>
+      <StrategyInfoSection
+        legacyScarabs={showsPoe1PlanningFields ? strategy.scarabs : []}
+        atlasTreeUrl={showsPoe1PlanningFields ? strategy.atlas_tree_url : null}
+        threads={showsPoe1PlanningFields ? strategy.threads : []}
+        mapTradeLink={showsPoe1PlanningFields ? strategy.map_trade_link : null}
+        mapRequirements={showsPoe1PlanningFields ? strategy.map_requirements : {}}
+        threadPriceMap={threadPriceMap}
+        threadIconMap={threadIconMap}
+      />
+    </article>
   )
 }
 
@@ -243,142 +240,143 @@ function PublicStrategyCard({
   }
 
   return (
-    <Card className="p-0">
-      <Card.Content className="gap-0 p-0">
-        <div className="flex flex-wrap items-start justify-between gap-3 p-4">
-          <div className="min-w-0 basis-full wrap-anywhere sm:flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-foreground font-semibold">{strategy.name}</h3>
-              <Chip size="sm" variant="soft">
-                {diffChip.label}
-              </Chip>
-              {isOwned ? (
-                <Chip size="sm" variant="soft">
-                  Yours
-                </Chip>
-              ) : null}
-              <Chip size="sm" variant="soft" color={benchmarkColor}>
-                {strategy.benchmark_chaos_per_hour == null
-                  ? 'No benchmark'
-                  : `${fmt(strategy.benchmark_chaos_per_hour)}/hr`}
-              </Chip>
-              {showsPoe1PlanningFields && strategy.map_cost != null ? (
-                <Chip size="sm" variant="soft">
-                  ~{fmt(strategy.map_cost)}/map
-                </Chip>
-              ) : null}
-              <StrategyMetadataBadges
-                metadata={strategy.content_metadata}
-                includeVerified={false}
-              />
-              {isSubscribed ? (
-                <Chip size="sm" variant="soft" color="success">
-                  Subscribed
-                </Chip>
-              ) : null}
-            </div>
-            <p className="text-default-500 mt-2 text-xs">
-              {strategy.group_name} · {strategy.group_league}
-              {strategy.benchmark_sample_count > 0
-                ? ` · ${strategy.benchmark_sample_count.toLocaleString()} benchmark ${strategy.benchmark_sample_count === 1 ? 'sample' : 'samples'}`
-                : ''}
-            </p>
-          </div>
-          <div className="flex max-w-full flex-wrap items-center gap-2">
-            {!isOwned ? (
-              <Link
-                to="/dashboard/strategies/public/$strategyId"
-                params={{ strategyId: strategy.id }}
-                className="button button--sm button--tertiary"
-              >
-                View strategy
-              </Link>
-            ) : null}
+    <article className="min-w-0">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-4 py-3">
+        <div className="min-w-0 basis-full wrap-anywhere sm:flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <h3 className="text-foreground font-semibold">{strategy.name}</h3>
+            <Chip size="sm" variant="soft">
+              {diffChip.label}
+            </Chip>
             {isOwned ? (
-              <Link
-                to="/dashboard/strategies/$strategyId"
-                params={{ strategyId: strategy.id }}
-                className="button button--sm button--tertiary"
-              >
-                Open strategy
-              </Link>
-            ) : isSubscribed ? (
-              <Button
-                size="sm"
-                variant="danger-soft"
-                isPending={unsubscribePending}
-                onPress={() => onUnsubscribe(strategy.live_subscription_id!)}
-              >
-                {({ isPending }) => (
-                  <>
-                    {isPending ? <Spinner color="current" size="sm" /> : null}
-                    Unsubscribe
-                  </>
-                )}
-              </Button>
-            ) : myRole !== 'viewer' ? (
-              <Button
-                size="sm"
-                isPending={subscribePending}
-                onPress={() => onSubscribe(strategy.id)}
-              >
-                {({ isPending }) => (
-                  <>
-                    {isPending ? <Spinner color="current" size="sm" /> : null}
-                    Subscribe
-                  </>
-                )}
-              </Button>
+              <Chip size="sm" variant="soft">
+                Yours
+              </Chip>
             ) : null}
-            {hasExpandableDetails ? (
-              <Button
-                isIconOnly
-                size="sm"
-                variant="tertiary"
-                aria-label={expanded ? 'Collapse strategy details' : 'Expand strategy details'}
-                aria-expanded={expanded}
-                onPress={toggle}
-              >
-                <ChevronDown
-                  size={18}
-                  className={cn('text-default-400 transition-transform', expanded && 'rotate-180')}
-                  aria-hidden
-                />
-              </Button>
+            <Chip size="sm" variant="soft" color={benchmarkColor}>
+              {strategy.benchmark_chaos_per_hour == null
+                ? 'No benchmark'
+                : `${fmt(strategy.benchmark_chaos_per_hour)}/hr`}
+            </Chip>
+            {showsPoe1PlanningFields && strategy.map_cost != null ? (
+              <Chip size="sm" variant="soft">
+                ~{fmt(strategy.map_cost)}/map
+              </Chip>
+            ) : null}
+            <StrategyMetadataBadges
+              metadata={strategy.content_metadata}
+              includeVerified={false}
+            />
+            {isSubscribed ? (
+              <Chip size="sm" variant="soft" color="success">
+                Subscribed
+              </Chip>
             ) : null}
           </div>
+          <p className="text-default-500 mt-1 text-xs">
+            {strategy.group_name} · {strategy.group_league}
+            {strategy.benchmark_sample_count > 0
+              ? ` · ${strategy.benchmark_sample_count.toLocaleString()} benchmark ${strategy.benchmark_sample_count === 1 ? 'sample' : 'samples'}`
+              : ''}
+          </p>
         </div>
+        <div className="flex max-w-full flex-wrap items-center gap-1">
+          {!isOwned ? (
+            <Link
+              to="/dashboard/strategies/public/$strategyId"
+              params={{ strategyId: strategy.id }}
+              className="button button--sm button--tertiary min-h-11"
+            >
+              View strategy
+            </Link>
+          ) : null}
+          {isOwned ? (
+            <Link
+              to="/dashboard/strategies/$strategyId"
+              params={{ strategyId: strategy.id }}
+              className="button button--sm button--tertiary min-h-11"
+            >
+              Open strategy
+            </Link>
+          ) : isSubscribed ? (
+            <Button
+              size="sm"
+              variant="danger-soft"
+              className="min-h-11"
+              isPending={unsubscribePending}
+              onPress={() => onUnsubscribe(strategy.live_subscription_id!)}
+            >
+              {({ isPending }) => (
+                <>
+                  {isPending ? <Spinner color="current" size="sm" /> : null}
+                  Unsubscribe
+                </>
+              )}
+            </Button>
+          ) : myRole !== 'viewer' ? (
+            <Button
+              size="sm"
+              className="min-h-11"
+              isPending={subscribePending}
+              onPress={() => onSubscribe(strategy.id)}
+            >
+              {({ isPending }) => (
+                <>
+                  {isPending ? <Spinner color="current" size="sm" /> : null}
+                  Subscribe
+                </>
+              )}
+            </Button>
+          ) : null}
+          {hasExpandableDetails ? (
+            <Button
+              isIconOnly
+              size="sm"
+              variant="tertiary"
+              className="min-h-11 min-w-11"
+              aria-label={expanded ? 'Collapse strategy details' : 'Expand strategy details'}
+              aria-expanded={expanded}
+              onPress={toggle}
+            >
+              <ChevronDown
+                size={18}
+                className={cn('text-default-400 transition-transform', expanded && 'rotate-180')}
+                aria-hidden
+              />
+            </Button>
+          ) : null}
+        </div>
+      </div>
 
-        <StrategyInfoSection
-          legacyScarabs={showsPoe1PlanningFields ? strategy.scarabs : []}
-          atlasTreeUrl={showsPoe1PlanningFields ? strategy.atlas_tree_url : null}
-          threads={showsPoe1PlanningFields ? strategy.threads : []}
-          mapTradeLink={null}
-          mapRequirements={{}}
-          threadPriceMap={threadPriceMap}
-          threadIconMap={threadIconMap}
-        />
+      <StrategyInfoSection
+        legacyScarabs={showsPoe1PlanningFields ? strategy.scarabs : []}
+        atlasTreeUrl={showsPoe1PlanningFields ? strategy.atlas_tree_url : null}
+        threads={showsPoe1PlanningFields ? strategy.threads : []}
+        mapTradeLink={null}
+        mapRequirements={{}}
+        threadPriceMap={threadPriceMap}
+        threadIconMap={threadIconMap}
+      />
 
-        {expanded ? (
-          <>
-            <Separator />
-            {strategy.description ? (
-              <div className="px-5 py-4">
-                <p className="text-default-600 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap">{strategy.description}</p>
-              </div>
-            ) : null}
-            <StrategyInfoSection
-              atlasTreeUrl={null}
-              threads={[]}
-              mapTradeLink={showsPoe1PlanningFields ? strategy.map_trade_link : null}
-              mapRequirements={showsPoe1PlanningFields ? strategy.map_requirements : {}}
-              threadPriceMap={threadPriceMap}
-              threadIconMap={threadIconMap}
-            />
-          </>
-        ) : null}
-      </Card.Content>
-    </Card>
+      {expanded ? (
+        <>
+          <Separator />
+          {strategy.description ? (
+            <div className="px-5 py-4">
+              <p className="text-default-600 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap">{strategy.description}</p>
+            </div>
+          ) : null}
+          <StrategyInfoSection
+            atlasTreeUrl={null}
+            threads={[]}
+            mapTradeLink={showsPoe1PlanningFields ? strategy.map_trade_link : null}
+            mapRequirements={showsPoe1PlanningFields ? strategy.map_requirements : {}}
+            threadPriceMap={threadPriceMap}
+            threadIconMap={threadIconMap}
+          />
+        </>
+      ) : null}
+    </article>
   )
 }
 
@@ -566,20 +564,21 @@ export function StrategiesPage() {
             <p role="alert" className="text-danger text-sm">Could not change the active strategy. Try again.</p>
           ) : null}
           {ownStrategies.length > 0 ? (
-            <section aria-labelledby="active-strategy-heading" className="space-y-3">
-              <h2 id="active-strategy-heading" className="strategy-active-heading text-foreground">Active strategy</h2>
+            <section aria-labelledby="active-strategy-heading" className={activeStrategy ? 'strategy-active-stop' : undefined}>
+              <h2 id="active-strategy-heading" className="strategy-active-heading">Active strategy</h2>
               {activeStrategy ? renderOwnedStrategy(activeStrategy) : (
-                <p className="text-default-500 text-sm">Choose a strategy from your library to use for your next run.</p>
+                <p className="text-default-500 mt-2 text-sm">Choose a strategy from your library to use for your next run.</p>
               )}
-              {capabilities?.supportsStashSnapshots ? (
-                <p className="text-default-500 text-sm">New stash snapshots are linked to the active strategy.</p>
+              {activeStrategy && capabilities?.supportsStashSnapshots ? (
+                <p className="text-default-500 border-divider border-t px-4 py-2 text-xs">New stash snapshots are linked to the active strategy.</p>
               ) : null}
             </section>
           ) : null}
           <section aria-labelledby="strategy-library-heading" className="flex min-w-0 flex-col gap-3">
-            <header className="strategy-library-toolbar">
-              <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-                <h2 id="strategy-library-heading" className="strategy-library-heading text-foreground">Strategy library</h2>
+            <header className="strategy-library-toolbar sm:flex sm:flex-wrap sm:items-center sm:justify-between">
+              <h2 id="strategy-library-heading" className="strategy-library-heading text-foreground">Strategy library</h2>
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                {libraryStrategies.length > 0 ? <StrategySearch value={librarySearch} onChange={setLibrarySearch} /> : null}
                 {activeGroupId && capabilities && (myRole === 'admin' || myRole === 'editor') ? (
                   <StrategyCreation
                     key={activeGroupId}
@@ -589,7 +588,6 @@ export function StrategiesPage() {
                   />
                 ) : null}
               </div>
-              {libraryStrategies.length > 0 ? <StrategySearch value={librarySearch} onChange={setLibrarySearch} /> : null}
             </header>
             {freshness}
             {listState ?? (ownStrategies.length === 0 ? (
@@ -601,7 +599,7 @@ export function StrategiesPage() {
             ) : filteredLibrary.length === 0 ? (
               <p className="text-default-500 text-sm" role="status">No strategies match this name.</p>
             ) : (
-              <div className="flex flex-col gap-3">{filteredLibrary.map(renderOwnedStrategy)}</div>
+              <div className="strategy-results">{filteredLibrary.map(renderOwnedStrategy)}</div>
             ))}
           </section>
         </>
@@ -636,22 +634,26 @@ export function StrategiesPage() {
                 ? 'No public strategies match this search and stage.'
                 : `No public strategies matched this stage for the ${activeLeague ?? 'current'} league.`}
             </DashboardEmptyState>
-          ) : filteredPublicStrategies.map((strategy) => (
-            <PublicStrategyCard
-              key={strategy.id}
-              strategy={strategy}
-              myRole={myRole}
-              isOwned={strategy.group_id === activeGroupId}
-              onSubscribe={handleSubscribe}
-              onUnsubscribe={handleUnsubscribe}
-              subscribePending={subscribePending}
-              unsubscribePending={unsubscribePending}
-              threadPriceMap={threadPriceMap}
-              threadIconMap={threadIconMap}
-              fmt={fmt}
-              showsPoe1PlanningFields={showsPoe1PlanningFields}
-            />
-          )))}
+          ) : (
+            <div className="strategy-results">
+              {filteredPublicStrategies.map((strategy) => (
+                <PublicStrategyCard
+                  key={strategy.id}
+                  strategy={strategy}
+                  myRole={myRole}
+                  isOwned={strategy.group_id === activeGroupId}
+                  onSubscribe={handleSubscribe}
+                  onUnsubscribe={handleUnsubscribe}
+                  subscribePending={subscribePending}
+                  unsubscribePending={unsubscribePending}
+                  threadPriceMap={threadPriceMap}
+                  threadIconMap={threadIconMap}
+                  fmt={fmt}
+                  showsPoe1PlanningFields={showsPoe1PlanningFields}
+                />
+              ))}
+            </div>
+          ))}
         </section>
       )}
     </DashboardPage>

@@ -217,7 +217,7 @@ export function PreviewShell({ children }: { children: ReactNode }) {
                     aria-current={isActive ? 'page' : undefined}
                     onClick={() => setMobileMenuOpen(false)}
                     className={cn(
-                      'mobile-nav-tab flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl border border-transparent px-1 text-[11px] font-medium',
+                      'mobile-nav-tab flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-md border border-transparent px-1 text-[11px] font-medium',
                       isActive
                         ? 'border-control bg-selected text-highlight font-semibold forced-colors:border-[Highlight]'
                         : 'text-default-500',
@@ -235,7 +235,7 @@ export function PreviewShell({ children }: { children: ReactNode }) {
                 aria-label={mobileMenuOpen ? 'Close explore menu' : 'Open explore menu'}
                 aria-expanded={mobileMenuOpen}
                 aria-controls={mobileMenuOpen ? 'preview-mobile-menu' : undefined}
-                className="mobile-nav-tab text-default-500 flex h-auto min-h-12 w-full flex-col gap-1 rounded-xl p-1 text-[11px]"
+                className="mobile-nav-tab text-default-500 flex h-auto min-h-12 w-full flex-col gap-1 rounded-md p-1 text-[11px]"
               >
                 {mobileMenuOpen ? <X size={17} aria-hidden="true" /> : <Menu size={17} aria-hidden="true" />}
                 Explore

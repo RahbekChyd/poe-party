@@ -6,8 +6,7 @@
 
   .entry-display {
     color: var(--heading);
-    font-family: var(--font-display);
-    font-weight: 500;
+    font-weight: 650;
     line-height: 1.12;
   }
 
@@ -45,10 +44,13 @@
     background: var(--overlay);
   }
 
-  .entry-ink .button,
-  .entry-home-band .button,
-  .entry-login-panel .button {
-    border-radius: 0.375rem;
+  .entry-home .button--primary,
+  .entry-login .button--primary {
+    background-image: linear-gradient(#e6c57c, #af8038);
+  }
+
+  :is(.entry-home, .entry-login) .button--primary:is(:hover, :active, [data-pressed='true'], [data-disabled='true']) {
+    background-image: none;
   }
 
   .entry-scene {
@@ -56,17 +58,27 @@
     inset: 0;
     pointer-events: none;
     overflow: clip;
-    mask-image: radial-gradient(ellipse at 51% 47%, #000 24%, transparent 72%);
+    mask-image: radial-gradient(ellipse at 55% 48%, #000 29%, transparent 73%);
   }
 
   .entry-scene::before {
     position: absolute;
-    inset: -12% -6%;
+    inset: -8%;
     background:
-      radial-gradient(ellipse 32% 14% at 63% 46%, #92765355, transparent),
-      radial-gradient(ellipse 40% 24% at 48% 55%, #48596273, transparent),
-      radial-gradient(ellipse 46% 28% at 57% 47%, #54382963, transparent),
-      radial-gradient(ellipse 37% 30% at 40% 59%, #28343870, transparent);
+      radial-gradient(ellipse 24% 14% at 65% 42%, #f3cb86c9, transparent),
+      radial-gradient(ellipse 44% 15% at 54% 46%, #c38a4a9e, transparent),
+      radial-gradient(ellipse 42% 25% at 49% 53%, #382417c9, transparent),
+      radial-gradient(ellipse 44% 30% at 60% 48%, #715032a8, transparent),
+      radial-gradient(ellipse 38% 30% at 44% 57%, #373839ad, transparent);
+    transform: rotate(-29deg);
+    content: '';
+  }
+
+  .entry-scene::after {
+    position: absolute;
+    inset: 3%;
+    background: radial-gradient(ellipse closest-side, transparent 82%, #c4873c36 94%, transparent);
+    mask-image: linear-gradient(120deg, transparent 36%, #000 69%, transparent 94%);
     transform: rotate(-24deg);
     content: '';
   }
@@ -75,7 +87,7 @@
     display: grid;
     grid-template: 'copy art' minmax(0, 1fr) 'sample sample' auto / minmax(0, 0.96fr) minmax(0, 1fr);
     min-height: min(39rem, calc(100svh - 4rem));
-    column-gap: clamp(1rem, 4vw, 4rem);
+    column-gap: clamp(1rem, 3vw, 3rem);
   }
 
   .entry-hero-copy {
@@ -93,13 +105,15 @@
 
   .entry-hero-title {
     color: var(--foreground-strong);
-    font-size: clamp(2.5rem, 4.15vw, 4rem);
-    letter-spacing: -0.025em;
-    text-wrap: balance;
+    font-size: clamp(2rem, 3.65vw, 3.75rem);
+    font-weight: 750;
+    letter-spacing: 0.045em;
+    text-transform: uppercase;
   }
 
   .entry-hero-title span {
     display: block;
+    color: var(--accent);
   }
 
   .entry-hero-summary {
@@ -123,8 +137,9 @@
     grid-template: 'label details link' / minmax(9rem, 0.8fr) minmax(0, 2fr) auto;
     align-items: center;
     gap: 1.25rem;
-    padding-block: 0.9rem;
+    padding: 0.9rem clamp(0.75rem, 2vw, 1.5rem);
     border-top: 1px solid var(--separator);
+    background: var(--navigation);
   }
 
   .entry-sample h2 {
@@ -183,7 +198,7 @@
   .entry-workflow,
   .entry-game-support {
     display: grid;
-    gap: 0 clamp(1.25rem, 4vw, 3.5rem);
+    gap: 1rem clamp(1rem, 3vw, 2rem);
   }
 
   .entry-workflow {
@@ -197,20 +212,16 @@
 
   .entry-workflow > div,
   .entry-game-support > div {
-    position: relative;
-    padding-block: 1rem;
+    padding: 1rem 0;
     border-top: 1px solid var(--separator);
   }
 
-  .entry-workflow > div::before,
-  .entry-game-support > div::before {
-    position: absolute;
-    top: -1px;
-    left: 0;
-    width: 1.5rem;
-    height: 1px;
-    background: var(--accent-readable);
-    content: '';
+  .entry-workflow h3 svg {
+    padding: 0.55rem;
+    width: 2.25rem;
+    height: 2.25rem;
+    border: 1px solid var(--control-edge);
+    border-radius: var(--radius-medium);
   }
 
   .entry-home > footer {
@@ -225,6 +236,10 @@
 
   .entry-login-art {
     position: relative;
+  }
+
+  .entry-login-art .entry-scene {
+    opacity: 0.64;
   }
 
   .entry-login-column {
@@ -268,7 +283,8 @@
     }
 
     .entry-hero-art {
-      min-height: clamp(9rem, 37vw, 15rem);
+      min-height: clamp(4rem, 20vw, 9.5rem);
+      margin-block: 0.5rem 0;
     }
 
     .entry-hero-copy {
@@ -276,7 +292,7 @@
     }
 
     .entry-hero-title {
-      font-size: clamp(2rem, 1rem + 5.5vw, 3.5rem);
+      font-size: clamp(1.65rem, 6.8vw, 2.8rem);
     }
 
     .entry-hero-summary {
@@ -291,7 +307,7 @@
     .entry-sample {
       grid-template: 'label link' 'details details' / minmax(0, 1fr) auto;
       gap: 0.35rem 0.75rem;
-      padding-block: 0.25rem 1rem;
+      padding-block: 0.45rem 0.85rem;
     }
 
     .entry-login-main {
@@ -300,17 +316,10 @@
     }
 
     .entry-login-art {
-      height: clamp(8.75rem, 40vw, 14rem);
-    }
-
-    .entry-login-art .entry-scene {
-      inset-block-end: 1.25rem;
+      height: clamp(4.5rem, 23vw, 9rem);
     }
 
     .entry-login-column {
-      position: relative;
-      z-index: 1;
-      margin-top: -1.25rem;
       padding-block: 0 1.5rem;
     }
   }
@@ -322,12 +331,6 @@
 
     .entry-game-support {
       grid-template-columns: minmax(0, 1fr);
-    }
-  }
-
-  @media (max-width: 22.5rem) {
-    .entry-login-art {
-      height: 6rem;
     }
   }
 
@@ -347,7 +350,6 @@
     }
 
     .entry-login-column {
-      margin-top: 0;
       padding-block: 2rem;
     }
 

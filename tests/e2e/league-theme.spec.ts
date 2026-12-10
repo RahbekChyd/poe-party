@@ -2,9 +2,9 @@ import type { CharacterProfileItem } from '../../src/lib/character-profile'
 import { expect, groupId, test, userId } from './fixture'
 import { groupName, mockApp, profileId, standardWorkspace } from './ui-data'
 
-const canvasColor = 'rgb(10, 10, 11)'
-const actionColor = 'rgb(182, 155, 107)'
-const overlayColor = 'rgb(30, 32, 35)'
+const canvasColor = 'rgb(8, 8, 9)'
+const actionColor = 'rgb(215, 173, 96)'
+const overlayColor = 'rgb(29, 30, 33)'
 
 test('workspaces share the same colors through menus and sign-out', async ({ page }, testInfo) => {
   const savedPreference = JSON.stringify({ state: { theme: 'light' }, version: 0 })
@@ -36,7 +36,10 @@ test('workspaces share the same colors through menus and sign-out', async ({ pag
   await expect(main).toHaveCSS('background-image', 'none')
   await expect.poll(mastheadImage).toBe('none')
   const title = page.getByRole('heading', { name: 'Today', exact: true, level: 1 })
-  await expect(title).toHaveCSS('font-family', /Cinzel/)
+  await expect(title).toHaveCSS('font-family', /system-ui/)
+  if (testInfo.project.name === 'chromium-desktop') {
+    await expect(page.getByRole('link', { name: 'PoE Party dashboard' })).toHaveCSS('font-family', /Cinzel/)
+  }
   await expect.poll(() => page.evaluate(async () => (await document.fonts.load('500 32px Cinzel')).length))
     .toBeGreaterThan(0)
   await expect(primary).toHaveCSS('background-color', actionColor)
@@ -103,12 +106,16 @@ test('the sample labels Covens and shares its palette with live public tools', a
   await expect(root).toHaveAttribute('data-theme', 'dark')
 })
 
-test('entry routes show a decorative CSS scene with no seasonal image requests', async ({ page }, testInfo) => {
+test('entry routes keep a CSS scene and first actions visible without decorative image requests', async ({ page }, testInfo) => {
+  const isMobile = testInfo.project.name === 'chromium-mobile'
+  await page.setViewportSize(isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 })
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
-  const seasonalRequests: string[] = []
+  const decorationRequests: string[] = []
   page.on('request', (request) => {
     const { pathname } = new URL(request.url())
-    if (/\/covens-[^/]+\.webp$/i.test(pathname)) seasonalRequests.push(pathname)
+    if (request.resourceType() === 'image' && !/\/poe-party-logo(?:-[\w-]+)?\.png$/i.test(pathname)) {
+      decorationRequests.push(pathname)
+    }
   })
   await page.goto('/')
   const root = page.locator('html')
@@ -120,11 +127,17 @@ test('entry routes show a decorative CSS scene with no seasonal image requests',
   await expect(page.getByText('Covens of Umbra', { exact: true })).toHaveCount(0)
   await expect(page.getByTestId('home-hero-sample-cta')).toBeInViewport()
   await page.screenshot({ path: testInfo.outputPath('home.png'), animations: 'disabled' })
+  if (isMobile) {
+    await page.setViewportSize({ width: 320, height: 568 })
+    await expect(page.getByTestId('home-hero-connect-cta')).toBeInViewport({ ratio: 1 })
+    await expect(page.getByTestId('home-hero-sample-cta')).toBeInViewport({ ratio: 1 })
+  }
   await page.getByTestId('home-hero-connect-cta').click()
   await expect(root).not.toHaveAttribute('data-league-theme')
   await expect(scene).toBeVisible()
   const connect = page.getByRole('button', { name: 'Connect with PoE Account' })
-  await expect(connect).toBeInViewport()
+  await expect(connect).toBeInViewport({ ratio: 1 })
+  if (isMobile) await page.setViewportSize({ width: 390, height: 844 })
   await page.screenshot({ path: testInfo.outputPath('sign-in.png'), animations: 'disabled' })
 
   await page.emulateMedia({ forcedColors: 'active' })
@@ -137,7 +150,7 @@ test('entry routes show a decorative CSS scene with no seasonal image requests',
   await expect(page).toHaveURL(/\/legal\/privacy\/?$/)
   await expect(root).not.toHaveAttribute('data-league-theme')
   await expect(root).toHaveAttribute('data-theme', 'dark')
-  expect(seasonalRequests).toEqual([])
+  expect(decorationRequests).toEqual([])
 })
 
 test('initial HTML declares dark before scripts run', async ({ request }) => {
@@ -177,7 +190,7 @@ test('the focused chart period stays visible in a short viewport', async ({ page
   await expect(period).toBeFocused()
 })
 
-test('member cards stay compact and equipment details support hover, keyboard, and touch', async ({ page }, testInfo) => {
+test('member roster reflows beside details and equipment works by hover, keyboard, and touch', async ({ page }, testInfo) => {
   await mockApp(page, 'poe1')
   const characterId = '70000000-0000-0000-0000-000000000001'
   const character = {
@@ -213,11 +226,13 @@ test('member cards stay compact and equipment details support hover, keyboard, a
   const trigger = page.getByRole('button', { name: `Helmet: ${item.name}`, exact: true })
   await expect(trigger).toBeVisible()
   const member = page.getByRole('button', { name: 'View Fixture Player', exact: true })
-  const card = page.locator('.card').filter({ has: member })
+  const roster = page.getByRole('list', { name: 'Party roster' })
+  await expect(roster.getByRole('button', { name: 'View Fixture Player', exact: true })).toBeVisible()
   await expect(member).toContainText(character.name)
-  const cardBounds = await card.boundingBox()
-  expect(cardBounds!.width / cardBounds!.height).toBeLessThan(1.85)
-  await page.screenshot({ path: testInfo.outputPath('member-card.png'), animations: 'disabled' })
+  const rosterBounds = (await roster.boundingBox())!
+  const detailBounds = (await page.getByRole('heading', { name: /Fixture Player/ }).boundingBox())!
+  expect(isMobile ? detailBounds.y > rosterBounds.y : detailBounds.x > rosterBounds.x + rosterBounds.width).toBe(true)
+  await page.screenshot({ path: testInfo.outputPath('members.png'), animations: 'disabled' })
 
   if (!isMobile) {
     await trigger.hover()

@@ -3925,13 +3925,13 @@ function AnalysisRunResults({
         </p>
       ) : null}
       <Card role="region" aria-labelledby="analysis-recommendations" className="min-w-0 gap-0 p-0">
-        <Card.Header className="px-4 pt-4 pb-0">
+        <Card.Header className="border-divider border-b px-4 py-4">
           <div className="flex flex-1 flex-wrap items-start justify-between gap-3">
             <div>
               <h2
                 id="analysis-recommendations"
                 tabIndex={-1}
-                className="text-foreground text-base font-semibold"
+                className="text-foreground text-lg font-semibold"
               >
                 Recommendations
               </h2>
@@ -3954,7 +3954,7 @@ function AnalysisRunResults({
               <div className="mt-4 flex flex-col gap-4">
                 <AnalysisPobResultLayouts rows={layoutRows} />
                 {selectedRunMainSkillName ? (
-                  <div className="inline-flex max-w-full min-w-0 flex-wrap items-center gap-2 rounded-full border border-white/10 bg-white/5 px-2.5 py-1">
+                  <div className="border-divider bg-content2 inline-flex max-w-full min-w-0 flex-wrap items-center gap-2 rounded-full border px-2.5 py-1">
                     <span className="text-default-400 text-[11px] font-medium tracking-[0.14em] uppercase">
                       Main skill
                     </span>

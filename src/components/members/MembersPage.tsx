@@ -6,6 +6,7 @@ import { Description } from '@heroui/react/description'
 import { Dropdown } from '@heroui/react/dropdown'
 import { Label } from '@heroui/react/label'
 import { Popover } from '@heroui/react/popover'
+import { Skeleton } from '@heroui/react/skeleton'
 import { Spinner } from '@heroui/react/spinner'
 import { Check, ChevronDown, Copy } from 'lucide-react'
 import {
@@ -21,7 +22,6 @@ import { useActiveCharacters, useLatestSnapshots } from '../../hooks/useSnapshot
 import { useMyCharacters, useSetActiveCharacter } from '../../hooks/useCharacters'
 import { useCharacterSyncFlow } from '../../hooks/useCharacterSyncFlow'
 import { formatRelativeTimestamp, getAscendancyLabel } from '../../lib/character-profile'
-import { getPoePortraitImagePath } from '../../lib/poe-class-art'
 import {
   useCharacterProfileDailySnapshotDetail,
   useCharacterProfileDailySnapshotSummaries,
@@ -32,12 +32,13 @@ import { getAvatarColor, snapshotAge } from '../../lib/utils'
 import { useGroupStore } from '../../store/group-store'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
 import { AVATAR_COLORS, ROLE_CHIP } from '../../lib/constants'
-import { MemberCardsSkeleton } from '../layout/Skeletons'
+import { DetailPageSkeleton } from '../layout/Skeletons'
 import { MemberCharacterDetails } from './MemberCharacterDetails'
-import { AscendancyArt } from '../shared/AscendancyArt'
 import { DropdownCaret, FieldInput, ListBox, SelectField, UserAvatar } from '../ui/heroui-native'
 import { DashboardPage, DashboardPageHeader } from '../ui/dashboard'
 import { QueryStatePanel } from '../ui/QueryStatePanel'
+
+const rosterLayout = 'grid min-w-0 items-start gap-4 @min-[48rem]:grid-cols-[minmax(13rem,16rem)_minmax(0,1fr)]'
 
 function AutosaveMemberField({
   label, placeholder, savedValue, save, maxLength, className,
@@ -356,22 +357,40 @@ export function MembersPage() {
   const formatSnapshotDateUtc = (snapshotDate: string) => `${snapshotDate} UTC`
 
   return (
-    <DashboardPage>
+    <DashboardPage className="@container">
       <DashboardPageHeader
         title="Members"
         description="Party members, active characters, and build history."
       />
 
       {isLoading ? (
-        <MemberCardsSkeleton />
+        <div className={rosterLayout} role="status" aria-busy="true">
+          <span className="sr-only">Loading party members</span>
+          <div className="border-divider bg-content1 rounded-medium divide-divider divide-y border" aria-hidden="true">
+            {[1, 2, 3].map((row) => (
+              <div key={row} className="flex items-center gap-3 p-3">
+                <Skeleton className="size-8 shrink-0 rounded-full" />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <Skeleton className="h-3 w-24 max-w-full rounded" />
+                  <Skeleton className="h-3 w-32 max-w-full rounded" />
+                </div>
+              </div>
+            ))}
+          </div>
+          <DetailPageSkeleton />
+        </div>
       ) : isError && !members ? (
         <QueryStatePanel kind="error" title="Couldn’t load members" description="Try again to view your roster." onRetry={refetch} />
       ) : !members?.length ? (
         <QueryStatePanel kind="empty" title="No members yet" description="Members will appear here once they join." />
       ) : (
-        <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-[repeat(auto-fill,min(100%,15rem))] gap-2">
-              {members?.map((member) => {
+        <div className={rosterLayout}>
+          <section aria-labelledby="party-roster-title" className="border-divider bg-content1 min-w-0 rounded-medium border">
+            <h2 id="party-roster-title" className="border-divider text-foreground border-b px-3 py-2.5 text-sm font-semibold">
+              Party roster
+            </h2>
+            <ul aria-labelledby="party-roster-title" className="divide-divider divide-y">
+              {members.map((member) => {
                 const snap = snapshotByUser[member.user.id]
                 const char = charByUser[member.user.id]
                 const age = snapshotAge(snap?.completed_at ?? null)
@@ -381,77 +400,26 @@ export function MembersPage() {
                 const ascendancy = char
                   ? getAscendancyLabel(char.class, char.ascendancy_class, game ?? 'poe1')
                   : null
-                const portraitImagePath = char
-                  ? getPoePortraitImagePath(char.class, char.ascendancy_class, game ?? 'poe1')
-                  : null
-
                 return (
-                  <Card
+                  <li
                     key={member.user.id}
-                    className={`min-w-0 border p-0 transition-colors ${
-                      isSelected ? 'border-highlight bg-selected' : 'border-divider'
+                    className={`min-w-0 px-3 py-2 ${
+                      isSelected ? 'bg-selected' : 'hover:bg-surface-hover'
                     }`}
                   >
-                    <Card.Content className="gap-2 p-3">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex min-w-0 items-center gap-3">
-                          {isMe || myRole === 'admin' ? (
-                            <Popover
-                              isOpen={colorPickerUserId === member.user.id}
-                              onOpenChange={(open) =>
-                                setColorPickerUserId(open ? member.user.id : null)
-                              }
-                            >
-                              <Popover.Trigger<'button'>
-                                aria-label="Pick avatar color"
-                                render={(props) => <button {...props} type="button" />}
-                                className="hover:ring-default-300 focus-visible:outline-primary rounded-full ring-2 ring-transparent focus-visible:outline-2 focus-visible:outline-offset-2"
-                              >
-                                <UserAvatar
-                                  src={member.user.avatar_url ?? undefined}
-                                  name={member.user.display_name ?? member.user.poe_account_name}
-                                  size="sm"
-                                  style={{
-                                    backgroundColor: getAvatarColor(
-                                      member.user.id,
-                                      member.user.avatar_color,
-                                    ),
-                                  }}
-                                />
-                              </Popover.Trigger>
-                              <Popover.Content placement="bottom start" className="p-3">
-                                <Popover.Dialog>
-                                  <Popover.Heading className="text-foreground mb-2 text-xs font-medium">
-                                    Pick a color
-                                  </Popover.Heading>
-                                  <div className="grid grid-cols-4 gap-2">
-                                    {AVATAR_COLORS.map((color) => (
-                                      <button
-                                        key={color}
-                                        type="button"
-                                        aria-label={`Use avatar color ${color}`}
-                                        className="h-7 w-7 rounded-full border-2 transition-transform hover:scale-110"
-                                        style={{
-                                          backgroundColor: color,
-                                          borderColor:
-                                            getAvatarColor(
-                                              member.user.id,
-                                              member.user.avatar_color,
-                                            ) === color
-                                              ? 'white'
-                                              : 'transparent',
-                                        }}
-                                        onClick={() => {
-                                          updateColor({ userId: member.user.id, color })
-                                          setColorPickerUserId(null)
-                                        }}
-                                      />
-                                    ))}
-                                  </div>
-                                </Popover.Dialog>
-                              </Popover.Content>
-                            </Popover>
-                          ) : (
+                    <div className="flex min-w-0 items-center gap-2">
+                      {isMe || myRole === 'admin' ? (
+                        <Popover
+                          isOpen={colorPickerUserId === member.user.id}
+                          onOpenChange={(open) =>
+                            setColorPickerUserId(open ? member.user.id : null)
+                          }
+                        >
+                          <Popover.Trigger<'button'>
+                            aria-label="Pick avatar color"
+                            render={(props) => <button {...props} type="button" />}
+                            className="hover:bg-surface-hover flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full"
+                          >
                             <UserAvatar
                               src={member.user.avatar_url ?? undefined}
                               name={member.user.display_name ?? member.user.poe_account_name}
@@ -463,75 +431,111 @@ export function MembersPage() {
                                 ),
                               }}
                             />
-                          )}
-
-                          <button
-                            type="button"
-                            className="focus-visible:outline-primary hover:bg-default-50 min-h-10 min-w-0 cursor-pointer rounded-md py-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
-                            aria-label={`View ${member.user.display_name ?? member.user.poe_account_name ?? 'member'}`}
-                            aria-pressed={isSelected}
-                            onClick={() => setSelectedUserId(member.user.id)}
-                          >
-                            <span className="text-foreground block text-sm font-medium wrap-anywhere">
-                              {member.user.display_name ?? member.user.poe_account_name}
-                              {isMe && (
-                                <span className="text-default-400 ml-1.5 text-xs font-normal">
-                                  (you)
-                                </span>
-                              )}
-                            </span>
-                            <span className="text-default-500 block text-xs wrap-anywhere">
-                              {char
-                                ? `${char.name} · Level ${char.level}`
-                                : 'No active character'}
-                            </span>
-                          </button>
-                        </div>
-
-                        {isSelected && (
-                          <Chip size="sm" variant="soft" className="text-highlight">
-                            Selected
-                          </Chip>
-                        )}
-                      </div>
-
-                      <div className="flex flex-col gap-2">
-                        {portraitImagePath && (
-                          <AscendancyArt
-                            ascendancy={ascendancy}
-                            poeClass={char?.class ?? null}
-                            imagePath={portraitImagePath}
+                          </Popover.Trigger>
+                          <Popover.Content placement="bottom start" className="p-3">
+                            <Popover.Dialog>
+                              <Popover.Heading className="text-foreground mb-2 text-xs font-medium">
+                                Pick a color
+                              </Popover.Heading>
+                              <div className="grid grid-cols-4 gap-2">
+                                {AVATAR_COLORS.map((color) => (
+                                  <button
+                                    key={color}
+                                    type="button"
+                                    aria-label={`Use avatar color ${color}`}
+                                    className="h-7 w-7 rounded-full border-2 transition-transform hover:scale-110"
+                                    style={{
+                                      backgroundColor: color,
+                                      borderColor:
+                                        getAvatarColor(
+                                          member.user.id,
+                                          member.user.avatar_color,
+                                        ) === color
+                                          ? 'white'
+                                          : 'transparent',
+                                    }}
+                                    onClick={() => {
+                                      updateColor({ userId: member.user.id, color })
+                                      setColorPickerUserId(null)
+                                    }}
+                                  />
+                                ))}
+                              </div>
+                            </Popover.Dialog>
+                          </Popover.Content>
+                        </Popover>
+                      ) : (
+                        <span className="flex w-11 shrink-0 justify-center">
+                          <UserAvatar
+                            src={member.user.avatar_url ?? undefined}
+                            name={member.user.display_name ?? member.user.poe_account_name}
+                            size="sm"
+                            style={{
+                              backgroundColor: getAvatarColor(
+                                member.user.id,
+                                member.user.avatar_color,
+                              ),
+                            }}
                           />
+                        </span>
+                      )}
+
+                      <button
+                        type="button"
+                        className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-md py-1 text-left"
+                        aria-label={`View ${member.user.display_name ?? member.user.poe_account_name ?? 'member'}`}
+                        aria-pressed={isSelected}
+                        onClick={() => setSelectedUserId(member.user.id)}
+                      >
+                        <span className="min-w-0">
+                          <span className={`block text-sm font-semibold wrap-anywhere ${isSelected ? 'text-highlight' : 'text-foreground'}`}>
+                            {member.user.display_name ?? member.user.poe_account_name}
+                            {isMe && (
+                              <span className="text-default-400 ml-1.5 text-xs font-normal">
+                                (you)
+                              </span>
+                            )}
+                          </span>
+                          <span className="text-default-500 block text-xs wrap-anywhere">
+                            {char
+                              ? `${char.name} · Level ${char.level}`
+                              : 'No active character'}
+                          </span>
+                        </span>
+                        {isSelected && (
+                          <Check size={16} className="text-highlight shrink-0" aria-hidden="true" />
                         )}
+                      </button>
+                    </div>
 
-                        <div className="flex flex-wrap gap-2">
-                          <Chip size="sm" color={age.color} variant="soft">
-                            {age.label}
-                          </Chip>
-                          <Chip size="sm" variant="soft">
-                            {roleChip.label}
-                          </Chip>
-                          {member.gameplay_role && (
-                            <Chip size="sm" variant="soft" className="max-w-full">{member.gameplay_role}</Chip>
-                          )}
-                          {ascendancy && (
-                            <Chip size="sm" variant="soft">
-                              {ascendancy}
-                            </Chip>
-                          )}
-                        </div>
-
-                      </div>
-                    </Card.Content>
-                  </Card>
+                    <div className="mt-1 ml-[3.25rem] flex min-w-0 flex-wrap gap-1">
+                      <Chip size="sm" color={age.color} variant="soft">
+                        {age.label}
+                      </Chip>
+                      <Chip size="sm" variant="soft">
+                        {roleChip.label}
+                      </Chip>
+                      {member.gameplay_role && (
+                        <Chip size="sm" variant="soft" className="max-w-full">
+                          <span className="wrap-anywhere">{member.gameplay_role}</span>
+                        </Chip>
+                      )}
+                      {ascendancy && (
+                        <Chip size="sm" variant="soft">
+                          {ascendancy}
+                        </Chip>
+                      )}
+                    </div>
+                  </li>
                 )
               })}
-          </div>
+            </ul>
+          </section>
 
           {selectedMember && (
-            <Card className="gap-0 p-0">
+            <Card className="min-w-0 gap-0 p-0">
               <Card.Header className="flex flex-col gap-4 px-5 pt-5 pb-0">
-                <div className="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
+                <div className="flex min-w-0 flex-col gap-3">
                   <div className="flex min-w-0 items-start gap-3">
                     <UserAvatar
                       src={selectedMember.user.avatar_url ?? undefined}
@@ -561,7 +565,7 @@ export function MembersPage() {
                     </div>
                   </div>
 
-                  <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between xl:justify-end">
+                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
                       <Chip className="shrink-0" size="sm" color={selectedAge.color} variant="soft">
                         {selectedAge.label}
@@ -592,11 +596,11 @@ export function MembersPage() {
                       )}
                     </div>
 
-                    <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
+                    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
                       {isSelectedMe && (canSync || (myCharacters && myCharacters.length > 0)) && (
                         <Dropdown isOpen={charPickerOpen} onOpenChange={handleCharPickerOpenChange}>
                           <Dropdown.Trigger
-                            className="select__trigger h-10 min-h-10 max-w-full min-w-0 items-center"
+                            className="select__trigger min-h-11 max-w-full min-w-0 items-center"
                             isDisabled={isBusy || selectingCharacter}
                           >
                             <span className="select__value min-w-0 truncate">
@@ -651,7 +655,7 @@ export function MembersPage() {
 
                       {myRole === 'admin' && !isSelectedMe && selectedMember.role !== 'admin' && (
                         <Dropdown>
-                          <Dropdown.Trigger className="select__trigger h-9 min-h-9 min-w-0 items-center" isDisabled={rolePending}>
+                          <Dropdown.Trigger className="select__trigger min-h-11 max-w-full min-w-0 items-center" isDisabled={rolePending}>
                             <span className="select__value min-w-0 truncate">
                               Permissions: {selectedRoleChip?.label ?? 'Permissions'}
                             </span>

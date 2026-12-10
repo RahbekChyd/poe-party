@@ -40,7 +40,7 @@ function SuggestionRow({ s, showTarget = false }: { s: GearSuggestion; showTarge
   const importanceChip = IMPORTANCE_CHIP[s.importance] ?? IMPORTANCE_CHIP.medium
 
   return (
-    <li className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 py-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center">
+    <li className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-2 @min-[42rem]:grid-cols-[auto_minmax(0,1fr)_11rem_6rem]">
       {s.item_data?.icon_url ? (
         <img
           src={s.item_data.icon_url}
@@ -56,31 +56,31 @@ function SuggestionRow({ s, showTarget = false }: { s: GearSuggestion; showTarge
           style={{ backgroundColor: getAvatarColor(s.target_user.id, s.target_user.avatar_color) }}
         />
       )}
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            to="/dashboard/gear/$suggestionId"
-            params={{ suggestionId: s.id }}
-            className="text-foreground decoration-divider rounded-xs min-w-0 text-sm font-semibold wrap-anywhere underline underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          >
-            {s.item_name ?? 'Unnamed suggestion'}
-          </Link>
-          <Chip size="sm" color={STATUS_COLOR[s.status]} variant="soft" className="capitalize">
-            {s.status}
-          </Chip>
-          <Chip size="sm" variant="soft">
-            {importanceChip.label}
-          </Chip>
-          {s.action_type !== 'gear_item' ? (
-            <Chip size="sm" variant="soft">
-              {getActionLabel(s.action_type)}
-            </Chip>
-          ) : null}
-        </div>
-        <p className="text-default-500 mt-1 text-xs wrap-anywhere">
+      <div className="col-span-2 min-w-0 @min-[42rem]:col-span-1">
+        <Link
+          to="/dashboard/gear/$suggestionId"
+          params={{ suggestionId: s.id }}
+          className="text-brand-readable inline-flex min-h-11 max-w-full items-center rounded-xs py-1 text-sm font-semibold wrap-anywhere underline underline-offset-4"
+        >
+          <span className="min-w-0">{s.item_name ?? 'Unnamed suggestion'}</span>
+        </Link>
+        <p className="text-default-500 text-xs wrap-anywhere">
           {showTarget && <>For {s.target_user.display_name ?? s.target_user.poe_account_name} · </>}
           From {s.suggester.display_name ?? s.suggester.poe_account_name}
         </p>
+      </div>
+      <div className={`col-start-2 flex min-w-0 flex-wrap gap-1 @min-[42rem]:col-span-1 @min-[42rem]:col-start-3 ${s.item_trade_link ? '' : 'col-span-2'}`}>
+        <Chip size="sm" variant="soft">
+          {importanceChip.label}
+        </Chip>
+        <Chip size="sm" color={STATUS_COLOR[s.status]} variant="soft" className="capitalize">
+          {s.status}
+        </Chip>
+        {s.action_type !== 'gear_item' ? (
+          <Chip size="sm" variant="soft">
+            {getActionLabel(s.action_type)}
+          </Chip>
+        ) : null}
       </div>
       {s.item_trade_link ? (
         <a
@@ -88,12 +88,39 @@ function SuggestionRow({ s, showTarget = false }: { s: GearSuggestion; showTarge
           target="_blank"
           rel="noopener noreferrer"
           aria-label={s.item_name ? `Trade link for ${s.item_name}` : undefined}
-          className="button button--sm button--tertiary col-start-2 justify-self-start sm:col-start-3"
+          className="button button--sm button--tertiary col-start-3 min-h-11 justify-self-end @min-[42rem]:col-start-4"
         >
           Trade link
         </a>
       ) : null}
     </li>
+  )
+}
+
+function SuggestionList({ headingId, title, suggestions, showTarget }: {
+  headingId: string
+  title: string
+  suggestions: GearSuggestion[]
+  showTarget?: boolean
+}) {
+  return (
+    <section aria-labelledby={headingId} className="border-divider bg-content1 rounded-medium border">
+      <h2 id={headingId} className="border-divider text-foreground border-b px-4 py-3 text-sm font-semibold">
+        {title}
+        {suggestions.length > 0 && (
+          <span className="text-default-500 ml-2 font-normal tabular-nums">({suggestions.length})</span>
+        )}
+      </h2>
+      {suggestions.length === 0 ? (
+        <p className="text-default-500 px-4 py-3 text-sm">No suggestions for you yet.</p>
+      ) : (
+        <ul className="divide-divider divide-y">
+          {suggestions.map((suggestion) => (
+            <SuggestionRow key={suggestion.id} s={suggestion} showTarget={showTarget} />
+          ))}
+        </ul>
+      )}
+    </section>
   )
 }
 
@@ -118,20 +145,20 @@ export function GearPage() {
   const forOthers = sortedSuggestions.filter((s) => s.target_user_id !== currentUserId)
 
   return (
-    <DashboardPage>
+    <DashboardPage className="@container">
       <DashboardPageHeader
         title="Gear Planning"
         description="Track suggested upgrades and builds from Analysis."
         actions={
           <>
-            <Link to="/dashboard/analysis" className="button button--sm button--tertiary">
-              Open Analysis
-            </Link>
             {activeGroupId && (myRole === 'admin' || myRole === 'editor') ? (
-              <Button size="sm" onPress={() => setCreateOpen(true)}>
+              <Button size="sm" className="min-h-11" onPress={() => setCreateOpen(true)}>
                 Suggest upgrade
               </Button>
             ) : null}
+            <Link to="/dashboard/analysis" className="button button--sm button--tertiary min-h-11">
+              Open Analysis
+            </Link>
           </>
         }
       />
@@ -146,31 +173,9 @@ export function GearPage() {
         </DashboardEmptyState>
       ) : (
         <>
-          <section aria-labelledby="suggestions-for-you">
-            <h2 id="suggestions-for-you" className="text-foreground mb-2 text-base font-semibold">
-              Suggestions for you
-              {forMe.length > 0 && (
-                <span className="text-default-400 ml-2 font-normal">({forMe.length})</span>
-              )}
-            </h2>
-            {forMe.length === 0 ? (
-              <p className="text-default-500 text-sm">No suggestions for you yet.</p>
-            ) : (
-              <ul className="divide-divider border-divider divide-y border-y">
-                {forMe.map((s) => <SuggestionRow key={s.id} s={s} />)}
-              </ul>
-            )}
-          </section>
+          <SuggestionList headingId="suggestions-for-you" title="Suggestions for you" suggestions={forMe} />
           {forOthers.length > 0 ? (
-            <section aria-labelledby="suggestions-for-others">
-              <h2 id="suggestions-for-others" className="text-foreground mb-2 text-base font-semibold">
-                Suggestions for others
-                <span className="text-default-400 ml-2 font-normal">({forOthers.length})</span>
-              </h2>
-              <ul className="divide-divider border-divider divide-y border-y">
-                {forOthers.map((s) => <SuggestionRow key={s.id} s={s} showTarget />)}
-              </ul>
-            </section>
+            <SuggestionList headingId="suggestions-for-others" title="Suggestions for others" suggestions={forOthers} showTarget />
           ) : null}
         </>
       )}

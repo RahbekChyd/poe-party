@@ -17,6 +17,7 @@ Use existing nearby patterns first. This app is a product workspace, so favor de
 - Run route generation if route files change and generated route output is stale.
 - Use the semantic roles in `src/index.css`. HeroUI `--accent` supplies the primary action, `text-brand-readable` is for links, and `bg-selected` with `text-highlight` identifies selection. Use neutral or informational badges for metadata and amber for actual cautions. Use `border-divider` for structure, `border-control` for control edges, and `--wealth-series` for wealth charts.
 - The HTML declares dark on every route. Set theme colors through the shared document-root tokens in `src/index.css` so workspace, entry, public tools, and HeroUI portals use the same palette across games and leagues. Keep feedback and data colors distinct from the brand accent. Home and sign-in share the decorative CSS entry scene described in `DESIGN.md`.
+- Use the shared dashboard headings, panels, and navigation shell for workspace layouts. Page headings use system sans-serif. Reserve Cinzel for the wordmark and prominent strategy titles. Put each screen's primary action and current state ahead of history and secondary detail.
 
 ## HeroUI Trigger Styling
 
