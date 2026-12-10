@@ -2,6 +2,16 @@
   "detector": {
     "ignoreRules": [],
     "ignoreFiles": [],
-    "ignoreValues": []
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "src/components/layout/workspace-frame.css"
+        ],
+        "createdAt": "2026-12-10T18:56:10.797Z",
+        "reason": "User confirmed the redesign plan with a slim gold marker for the active workspace destination. The marker accompanies a selected fill and aria-current."
+      }
+    ]
   }
 }
