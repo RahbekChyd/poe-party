@@ -290,6 +290,15 @@ test('the focused chart period stays visible in a short viewport', async ({ page
 
 test('member roster reflows beside details and equipment works by hover, keyboard, and touch', async ({ page }, testInfo) => {
   await mockApp(page, 'poe1')
+  const accountName = 'VeryLongAccountNameForRosterCheck#1234'
+  await page.route('**/rest/v1/group_members?*', (route) => {
+    const select = new URL(route.request().url()).searchParams.get('select')
+    if (!select?.includes('user:users')) return route.fallback()
+    return route.fulfill({ json: [{
+      role: 'admin',
+      user: { id: userId, display_name: null, poe_account_name: accountName },
+    }] })
+  })
   const characterId = '70000000-0000-0000-0000-000000000001'
   const character = {
     id: characterId, user_id: userId, name: 'Fixture Witch', class: 'Witch',
@@ -317,21 +326,30 @@ test('member roster reflows beside details and equipment works by hover, keyboar
   }] }))
 
   const isMobile = testInfo.project.name === 'chromium-mobile'
-  await page.setViewportSize(isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 })
+  await page.setViewportSize(isMobile ? { width: 320, height: 844 } : { width: 1440, height: 900 })
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto('/dashboard/members')
   const trigger = page.getByRole('button', { name: `Helmet: ${item.name}`, exact: true })
   await expect(trigger).toBeVisible()
-  const member = page.getByRole('button', { name: 'View Fixture Player', exact: true })
   const roster = page.getByRole('list', { name: 'Party roster' })
-  await expect(roster.getByRole('button', { name: 'View Fixture Player', exact: true })).toBeVisible()
+  const member = roster.getByRole('button', { name: `View ${accountName}`, exact: true })
+  await expect(member).toBeVisible()
   await expect(member).toContainText(character.name)
+  const account = member.getByText(accountName, { exact: true })
+  await expect(account).toHaveAttribute('title', accountName)
+  await expect(account).toHaveCSS('text-overflow', 'ellipsis')
+  expect(await account.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true)
+  const marker = member.getByText('(you)', { exact: true })
+  await expect(marker).toHaveCSS('white-space', 'nowrap')
+  const markerBounds = (await marker.boundingBox())!
+  const accountBounds = (await account.boundingBox())!
+  expect(markerBounds.y).toBeLessThan(accountBounds.y + accountBounds.height)
   const portrait = roster.getByRole('img', { name: 'Necromancer', exact: true })
   await expect(portrait).toHaveAttribute('src', /\/class-art\/ascendancies\/Necromancer\.png$/)
   await expect.poll(() => portrait.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
   const rosterBounds = (await roster.boundingBox())!
-  const detailBounds = (await page.getByRole('heading', { name: /Fixture Player/ }).boundingBox())!
+  const detailBounds = (await page.getByRole('heading', { name: accountName }).boundingBox())!
   expect(isMobile ? detailBounds.y > rosterBounds.y : detailBounds.x > rosterBounds.x + rosterBounds.width).toBe(true)
   await page.screenshot({ path: testInfo.outputPath('members.png'), animations: 'disabled' })
 

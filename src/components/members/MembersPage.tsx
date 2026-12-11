@@ -398,6 +398,7 @@ export function MembersPage() {
                 const age = snapshotAge(snap?.completed_at ?? null)
                 const isMe = member.user.id === currentUserId
                 const isSelected = member.user.id === selectedUserId
+                const memberName = member.user.display_name ?? member.user.poe_account_name
                 const roleChip = ROLE_CHIP[member.role] ?? ROLE_CHIP.viewer
                 return (
                   <li
@@ -482,15 +483,15 @@ export function MembersPage() {
                       <button
                         type="button"
                         className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-md py-1 text-left"
-                        aria-label={`View ${member.user.display_name ?? member.user.poe_account_name ?? 'member'}`}
+                        aria-label={`View ${memberName ?? 'member'}`}
                         aria-pressed={isSelected}
                         onClick={() => setSelectedUserId(member.user.id)}
                       >
                         <span className="min-w-0">
-                          <span className={`block text-sm font-semibold wrap-anywhere ${isSelected ? 'text-highlight' : 'text-foreground'}`}>
-                            {member.user.display_name ?? member.user.poe_account_name}
+                          <span className={`flex min-w-0 items-baseline gap-1.5 text-sm font-semibold ${isSelected ? 'text-highlight' : 'text-foreground'}`}>
+                            <span className="truncate" title={memberName ?? undefined}>{memberName}</span>
                             {isMe && (
-                              <span className="text-default-400 ml-1.5 text-xs font-normal">
+                              <span className="text-default-400 shrink-0 text-xs font-normal whitespace-nowrap">
                                 (you)
                               </span>
                             )}
@@ -559,7 +560,7 @@ export function MembersPage() {
                       <h2 className="text-foreground wrap-anywhere text-lg font-semibold">
                         {selectedMember.user.display_name ?? selectedMember.user.poe_account_name}
                         {isSelectedMe && (
-                          <span className="text-default-400 ml-2 text-sm font-normal">(you)</span>
+                          <span className="text-default-400 ml-2 text-sm font-normal whitespace-nowrap">(you)</span>
                         )}
                       </h2>
                       <p className="text-default-500 wrap-anywhere mt-1 text-sm">

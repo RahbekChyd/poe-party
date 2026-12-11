@@ -1,4 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises'
+import type { PoeRealm } from './poe-game.ts'
 
 const POE_API_BASE = 'https://api.pathofexile.com'
 const MAX_RETRIES = 3
@@ -6,6 +7,12 @@ const DEFAULT_RETRY_DELAY_MS = 1500
 const MIN_REQUEST_GAP_MS = 500
 
 let nextAvailableRequestAt = 0
+
+type CharacterRealm = PoeRealm | 'xbox' | 'sony'
+
+function characterPath(realm?: CharacterRealm): string {
+  return realm && realm !== 'pc' ? `/character/${realm}` : '/character'
+}
 
 export class PoeApiClient {
   private accessToken: string
@@ -106,15 +113,15 @@ export class PoeApiClient {
     return this.fetch('/profile')
   }
 
-  async getCharacters(realm?: string): Promise<{ characters: PoeCharacter[] }> {
-    return this.fetch('/character', realm ? { realm } : undefined)
+  async getCharacters(realm?: CharacterRealm): Promise<{ characters: PoeCharacter[] }> {
+    return this.fetch(characterPath(realm))
   }
 
   async getCharacter(
     name: string,
-    realm?: string,
+    realm?: CharacterRealm,
   ): Promise<{ character: PoeCharacterDetail | null }> {
-    return this.fetch(`/character/${encodeURIComponent(name)}`, realm ? { realm } : undefined)
+    return this.fetch(`${characterPath(realm)}/${encodeURIComponent(name)}`)
   }
 
   async getAccountLeagues(signal?: AbortSignal): Promise<{ leagues: PoeLeague[] }> {
