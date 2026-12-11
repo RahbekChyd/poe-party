@@ -1,25 +1,18 @@
 import { useEffect } from 'react'
 import { usePoeLeagues } from './usePoeLeagues'
 import { usePreviewStore } from '../store/preview-store'
-import type { PoeGame } from '../lib/poe-game'
-export function usePreviewLeague(canUsePoe2 = false) {
+export function usePreviewLeague() {
   const selectedGame = usePreviewStore((state) => state.selectedGame)
   const setSelectedGame = usePreviewStore((state) => state.setSelectedGame)
-  const effectiveGame: PoeGame = canUsePoe2 && selectedGame === 'poe2' ? 'poe2' : 'poe1'
   const {
     data: leagues = [],
     isLoading,
     isError,
     isFetching,
     refetch,
-  } = usePoeLeagues(effectiveGame)
+  } = usePoeLeagues(selectedGame)
   const selectedLeague = usePreviewStore((state) => state.selectedLeague)
   const setSelectedLeague = usePreviewStore((state) => state.setSelectedLeague)
-
-  useEffect(() => {
-    if (selectedGame === effectiveGame) return
-    setSelectedGame(effectiveGame)
-  }, [effectiveGame, selectedGame, setSelectedGame])
 
   useEffect(() => {
     if (!leagues.length) return
@@ -33,7 +26,7 @@ export function usePreviewLeague(canUsePoe2 = false) {
   }, [leagues, selectedLeague, setSelectedLeague])
 
   return {
-    selectedGame: effectiveGame,
+    selectedGame,
     setSelectedGame,
     leagues,
     selectedLeague:

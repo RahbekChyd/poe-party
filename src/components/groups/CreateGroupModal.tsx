@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -7,10 +7,9 @@ import { Header } from '@heroui/react/header'
 import { Modal } from '@heroui/react/modal'
 import { Spinner } from '@heroui/react/spinner'
 import { useCreateGroup } from '../../hooks/useGroups'
-import { usePoeGameAccess } from '../../hooks/usePoeGameAccess'
 import { usePoeLeagues, type PoeLeagueOption } from '../../hooks/usePoeLeagues'
 import { CharacterPickerStep } from './CharacterPickerStep'
-import type { PoeGame } from '../../lib/poe-game'
+import { POE_GAME_OPTIONS } from '../../lib/poe-game'
 import { FieldInput, FieldTextArea, ListBox, SelectField } from '../ui/heroui-native'
 const schema = z.object({
   name: z.string().min(1, 'Party name is required').max(64, 'Name must be 64 characters or less'),
@@ -33,7 +32,6 @@ interface CreateGroupModalProps {
 
 export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
   const createGroup = useCreateGroup()
-  const { canUsePoe2, availableGames } = usePoeGameAccess()
   const [createdGroupId, setCreatedGroupId] = useState<string | null>(null)
   const {
     register,
@@ -50,18 +48,12 @@ export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
       game: 'poe1',
     },
   })
-  const selectedGame = watch('game') as PoeGame
+  const selectedGame = watch('game')
   const {
     data: leagues,
     isLoading: leaguesLoading,
     isError: leaguesFailed,
   } = usePoeLeagues(selectedGame)
-
-  useEffect(() => {
-    if (canUsePoe2 || selectedGame !== 'poe2') return
-    setValue('game', 'poe1', { shouldValidate: true })
-    setValue('league', '', { shouldValidate: true })
-  }, [canUsePoe2, selectedGame, setValue])
 
   const handleClose = () => {
     reset()
@@ -137,7 +129,7 @@ export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
                         isInvalid={!!errors.game}
                         errorMessage={errors.game?.message}
                       >
-                        {availableGames.map((game) => (
+                        {POE_GAME_OPTIONS.map((game) => (
                           <ListBox.Item key={game.id} id={game.id} textValue={game.label}>
                             {game.label}
                           </ListBox.Item>

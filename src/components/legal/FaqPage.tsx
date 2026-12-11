@@ -65,7 +65,7 @@ const FAQ_ITEMS: FaqItem[] = [
       <>
         <p>
           Both games support party workspaces, character sync, shared strategies, gear suggestions,
-          and public-league recruitment. PoE2 workspace availability follows the current rollout.
+          and public-league recruitment.
           When Party Runs is enabled, both games support private timers and manual recaps.
         </p>
         <p>

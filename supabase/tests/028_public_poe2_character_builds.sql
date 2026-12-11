@@ -7,7 +7,6 @@ INSERT INTO auth.users (id, email)
 VALUES ('28100000-0000-0000-0000-000000000001', 'poe2-build-owner@example.invalid');
 INSERT INTO public.users (id, poe_account_name)
 VALUES ('28100000-0000-0000-0000-000000000001', 'BuildOwner#2222');
-SELECT set_config('app.allowed_poe2_accounts', '*', true);
 INSERT INTO public.groups (id, name, invite_code, game, league, created_by) VALUES
   ('28200000-0000-0000-0000-000000000001', 'PoE2 builds', 'build-poe2', 'poe2', 'Standard',
     '28100000-0000-0000-0000-000000000001'),

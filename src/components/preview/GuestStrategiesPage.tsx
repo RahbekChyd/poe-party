@@ -5,13 +5,12 @@ import { Globe } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
 import { useThreadData } from '../../hooks/useThreadData'
 import { useGuestPublicStrategies } from '../../hooks/useGuestPreview'
-import { usePoeGameAccess } from '../../hooks/usePoeGameAccess'
 import { usePreviewLeague } from '../../hooks/usePreviewLeague'
 import { DIFFICULTY_CHIP } from '../../lib/constants'
 import { formatCurrencyAmount } from '../../lib/utils'
 import { PreviewPageIntro } from './PreviewShared'
 import { DiscoveryScope } from './DiscoveryFilters'
-import { getPoeGameCapabilities, getPoeGameShortLabel } from '../../lib/poe-game'
+import { getPoeGameCapabilities, getPoeGameShortLabel, POE_GAME_OPTIONS } from '../../lib/poe-game'
 import { trackPublicEvent } from '../../lib/analytics'
 import { StrategyInfoSection } from '../strategies/StrategyInfoSection'
 import { StrategyMetadataBadges } from '../strategies/StrategyMetadataBadges'
@@ -31,7 +30,6 @@ type StageFilter = StrategyContentStage | 'all'
 export function GuestStrategiesPage() {
   const [stageFilter, setStageFilter] = useState<StageFilter>('all')
   const [search, setSearch] = useState('')
-  const { canUsePoe2, availableGames } = usePoeGameAccess({ publicDiscovery: true })
   const {
     leagues,
     selectedGame,
@@ -42,7 +40,7 @@ export function GuestStrategiesPage() {
     isError: leagueError,
     isFetching: leagueFetching,
     refetch: refetchLeagues,
-  } = usePreviewLeague(canUsePoe2)
+  } = usePreviewLeague()
   const {
     data: strategies = [],
     isLoading,
@@ -85,7 +83,7 @@ export function GuestStrategiesPage() {
             <DiscoveryScope
               game={selectedGame}
               league={selectedLeague}
-              games={availableGames}
+              games={POE_GAME_OPTIONS}
               leagues={leagues}
               onGameChange={setSelectedGame}
               onLeagueChange={setSelectedLeague}

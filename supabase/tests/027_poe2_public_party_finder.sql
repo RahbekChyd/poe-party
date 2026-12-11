@@ -11,7 +11,6 @@ INSERT INTO public.users (id, poe_account_name, poe_account_sub) VALUES
   ('27100000-0000-0000-0000-000000000001', 'Organizer#1111', '27200000-0000-0000-0000-000000000001'),
   ('27100000-0000-0000-0000-000000000002', 'Applicant#2222', '27200000-0000-0000-0000-000000000002'),
   ('27100000-0000-0000-0000-000000000003', 'Outsider#3333', '27200000-0000-0000-0000-000000000003');
-SELECT set_config('app.allowed_poe2_accounts', '*', true);
 INSERT INTO public.groups (id, name, invite_code, game, league, created_by) VALUES
   ('27300000-0000-0000-0000-000000000001', 'PoE1 party', 'dual-finder-1', 'poe1', 'Shared Name',
     '27100000-0000-0000-0000-000000000001'),

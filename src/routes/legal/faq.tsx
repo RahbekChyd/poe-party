@@ -28,7 +28,7 @@ const faqJsonLd = {
       name: 'Does PoE Party support PoE 1 and Path of Exile 2?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'Both games support party workspaces, character sync, shared strategies, gear suggestions, and public-league recruitment. PoE2 workspace availability follows the current rollout. When Party Runs is enabled, both games support private timers and manual recaps. PoE1 also supports automatic stash snapshots, group wealth history, Atlas and Thread planning, and upgrade analysis.',
+        text: 'Both games support party workspaces, character sync, shared strategies, gear suggestions, and public-league recruitment. When Party Runs is enabled, both games support private timers and manual recaps. PoE1 also supports automatic stash snapshots, group wealth history, Atlas and Thread planning, and upgrade analysis.',
       },
     },
     {

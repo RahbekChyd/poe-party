@@ -15,7 +15,6 @@ INSERT INTO public.users (id, poe_account_name) VALUES
   ('17000000-0000-0000-0000-000000000002', 'RoleMember#0002'),
   ('17000000-0000-0000-0000-000000000003', 'RoleOutsider#0003');
 
-SELECT set_config('app.allowed_poe2_accounts', '*', true);
 INSERT INTO public.groups (id, name, invite_code, created_by, game, league, is_solo) VALUES
   ('27000000-0000-0000-0000-000000000001', 'PoE 1 group', 'role0001', '17000000-0000-0000-0000-000000000001', 'poe1', 'Test League', false),
   ('27000000-0000-0000-0000-000000000002', 'PoE 2 group', 'role0002', '17000000-0000-0000-0000-000000000003', 'poe2', 'Test League', false),

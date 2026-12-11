@@ -165,7 +165,6 @@ Configure Vercel with browser-safe values only:
 
 - `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_SUPABASE_FUNCTIONS_KEY`;
 - `VITE_POE_CLIENT_ID` and exact `VITE_POE_REDIRECT_URI`;
-- the reviewed `VITE_POE2_ALLOWED_ACCOUNT_NAMES`, consistent with the database/product gate;
 - `VITE_BILLING_ALLOWED_POE_ACCOUNTS` only for an intentional billing canary.
 
 Deploy the recorded SHA to Preview/staging and recheck project/domain before testing.
@@ -191,13 +190,9 @@ For Vercel PR validation with the approved PoE callback:
 A single branch domain follows one branch/latest deployment. Reassign it deliberately or promote
 the PR commit to the dedicated preview branch before testing another PR.
 
-Privately verify the database setting `app.allowed_poe2_accounts` matches the intended normalized
-account list (or `*`) before accepting PoE2 workspace creation. The public repo does not currently
-provide a hosted-setting operator; treat any frontend/database mismatch as a release blocker.
-
-For PoE2, apply the reviewed migrations before deploying the matching `poe-public-leagues`,
-`poe-account-leagues`, and `poe-sync-character-profile` functions and frontend. Start with two
-allowlisted staging accounts. Verify GGG returns the active PoE2 public league, create and join a
+For PoE2, apply the reviewed migrations through `0112` before deploying the matching
+`poe-public-leagues`, `poe-account-leagues`, and `poe-sync-character-profile` functions and frontend.
+Use two staging test accounts. Verify GGG returns the active PoE2 public league, create and join a
 PoE2 party, sync a character with skills, publish and apply to a Finder listing, and complete a
 manual run with `VITE_PARTY_RUNS_ENABLED=true`. Check gear, skill, and support artwork on the synced
 character. After poe.ninja publishes prices for the release league, look up an exchange item in
@@ -205,8 +200,7 @@ Economy, toggle between Exalted and Divines, and check a gear suggestion against
 Check that a PoE1 workspace with the same league name keeps its own listings. With a staging
 account known to belong to a PoE2 private league, call `poe-account-leagues` using
 `{ "game": "poe2" }` to check the OAuth response before enabling
-account-specific PoE2 league choices. Use `*` in both workspace gates for broad rollout after
-staging acceptance and production approval.
+account-specific PoE2 league choices.
 
 ## 9. Run staging acceptance
 
@@ -318,8 +312,8 @@ every gate in `docs/poe-token-encryption-rollout.md` is green and no old Edge bu
 plaintext. Make that a separate reviewed release after the observation window.
 
 Before production, also resolve or explicitly accept these operational gaps: no automated
-authenticated staging browser suite, no CSP report collector, no documented hosted PoE2-setting
-operator, no provider-specific worker image promote command, and no one-command OAuth/optimizer
+authenticated staging browser suite, no CSP report collector, no provider-specific worker image
+promote command, and no one-command OAuth/optimizer
 kill switch. Rehearse the maintenance/flow-disable release used if a canary must stop.
 
 ## Completion record

@@ -18,7 +18,6 @@ INSERT INTO public.groups (id, name, invite_code, created_by, league, is_solo) V
   ('13300000-0000-0000-0000-000000000002', 'Wrong league', 'finder22', '13100000-0000-0000-0000-000000000001', 'Standard', false),
   ('13300000-0000-0000-0000-000000000003', 'Founder-only workspace', 'finder33', '13100000-0000-0000-0000-000000000003', 'Recruitment League', true),
   ('13300000-0000-0000-0000-000000000004', 'Unverified admin workspace', 'finder44', '13100000-0000-0000-0000-000000000004', 'Recruitment League', false);
-SELECT set_config('app.allowed_poe2_accounts', '*', true);
 INSERT INTO public.groups (id, name, invite_code, created_by, game, league) VALUES
   ('13300000-0000-0000-0000-000000000005', 'PoE2 workspace', 'finder55', '13100000-0000-0000-0000-000000000001', 'poe2', 'Recruitment League');
 INSERT INTO public.group_members (group_id, user_id, role) VALUES

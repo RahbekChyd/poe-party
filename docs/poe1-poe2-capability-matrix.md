@@ -1,6 +1,6 @@
 # PoE1 / PoE2 Capability Matrix
 
-This document tracks workspace capabilities by game. PoE2 uses the official `poe2` realm for leagues and characters. Staged environments can open PoE2 workspace creation by configuring the frontend and database allowlists together.
+This document tracks workspace capabilities by game. Signed-in players can create workspaces for either game. PoE2 uses the official `poe2` realm for leagues and characters.
 
 | Area | Status | Notes |
 | --- | --- | --- |

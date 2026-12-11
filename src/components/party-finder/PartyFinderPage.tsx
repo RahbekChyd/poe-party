@@ -3,7 +3,6 @@ import { Button } from '@heroui/react/button'
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import { ArrowLeft, ChevronRight, LockKeyhole, Plus, Search, Users } from 'lucide-react'
 import { getLoginHref } from '../../lib/auth-redirect'
-import { usePoeGameAccess } from '../../hooks/usePoeGameAccess'
 import { getPoeGameShortLabel, isPoeGame, POE_GAME_OPTIONS, type PoeGame } from '../../lib/poe-game'
 import { DISCORD_URL } from '../../lib/seo'
 import { useGroupStore } from '../../store/group-store'
@@ -95,30 +94,27 @@ export function PartyFinderPage({ game: requestedGame, view, tab, inWorkspace = 
   const userId = usePartyFinderUser()
   const activeGroupId = useGroupStore(state => state.activeGroupId)
   const workspace = usePartyFinderWorkspace(userId, activeGroupId)
-  const { availableGames } = usePoeGameAccess({ publicDiscovery: true })
   const workspaceGame = isPoeGame(workspace.data?.game) ? workspace.data.game : undefined
-  const gameOptions = workspaceGame === 'poe2' ? POE_GAME_OPTIONS : availableGames
-  const searchGame = gameOptions.some(option => option.id === requestedGame) ? requestedGame : undefined
+  const searchGame = isPoeGame(requestedGame) ? requestedGame : undefined
   const game = searchGame ?? workspaceGame ?? 'poe1'
   if (userId === undefined) {
     return <FinderLayout inWorkspace={inWorkspace}><p role="status">Loading recruiting parties…</p></FinderLayout>
   }
   const key = `${userId ?? 'guest'}:${inWorkspace ? activeGroupId ?? '' : ''}:${game}`
   return <FinderBoard key={key} userId={userId} activeGroupId={activeGroupId} inWorkspace={inWorkspace}
-    game={game} searchGame={searchGame} gameOptions={gameOptions}
+    game={game} searchGame={searchGame}
     activeLeague={workspaceGame === game ? workspace.data?.league : undefined}
     workspaceReady={!userId || !activeGroupId || !workspace.isPending} view={view} tab={tab} />
 }
 
 function FinderBoard({
-  userId, activeGroupId, inWorkspace, game, searchGame, gameOptions, activeLeague, workspaceReady, view, tab,
+  userId, activeGroupId, inWorkspace, game, searchGame, activeLeague, workspaceReady, view, tab,
 }: {
   userId: string | null
   activeGroupId: string | null
   inWorkspace: boolean
   game: PoeGame
   searchGame?: PoeGame
-  gameOptions: { id: PoeGame; label: string }[]
   activeLeague?: string
   workspaceReady: boolean
 } & Pick<FinderSearch, 'view' | 'tab'>) {
@@ -200,8 +196,8 @@ function FinderBoard({
     setFilters(current => ({ ...current, [key]: value }))
   }
 
-  const gamePicker = gameOptions.length > 1 && (
-    <FinderChoice id="finder-game" label="Game" value={game} options={gameOptions} onChange={choice => {
+  const gamePicker = (
+    <FinderChoice id="finder-game" label="Game" value={game} options={POE_GAME_OPTIONS} onChange={choice => {
       if (!isPoeGame(choice) || choice === game) return
       void navigate({
         to: routes.board, search: { game: choice, view, tab }, replace: true,

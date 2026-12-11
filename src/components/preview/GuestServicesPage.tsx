@@ -4,7 +4,6 @@ import { ListBox } from '@heroui/react/list-box'
 import { Handshake, Search } from 'lucide-react'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import { useGuestPublicServices } from '../../hooks/useGuestServices'
-import { usePoeGameAccess } from '../../hooks/usePoeGameAccess'
 import { usePreviewLeague } from '../../hooks/usePreviewLeague'
 import { PreviewPageIntro } from './PreviewShared'
 import { DiscoveryScope, FilterDisclosure } from './DiscoveryFilters'
@@ -15,14 +14,13 @@ import {
   type ServiceType,
 } from '../../lib/service-types'
 import { ServiceCard } from '../services/ServiceCard'
-import { getPoeGameShortLabel } from '../../lib/poe-game'
+import { getPoeGameShortLabel, POE_GAME_OPTIONS } from '../../lib/poe-game'
 import { FieldInput, SelectField } from '../ui/heroui-native'
 import { QueryFreshnessNotice, QueryStatePanel } from '../ui/QueryStatePanel'
 import { ResponsiveFilter } from '../ui/ResponsiveFilter'
 type TypeFilter = ServiceType | 'all'
 
 export function GuestServicesPage() {
-  const { canUsePoe2, availableGames } = usePoeGameAccess({ publicDiscovery: true })
   const {
     leagues,
     selectedGame,
@@ -33,7 +31,7 @@ export function GuestServicesPage() {
     isError: leagueError,
     isFetching: leagueFetching,
     refetch: refetchLeagues,
-  } = usePreviewLeague(canUsePoe2)
+  } = usePreviewLeague()
 
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all')
   const [region, setRegion] = useState<string>('Any')
@@ -99,7 +97,7 @@ export function GuestServicesPage() {
             <DiscoveryScope
               game={selectedGame}
               league={selectedLeague}
-              games={availableGames}
+              games={POE_GAME_OPTIONS}
               leagues={leagues}
               onGameChange={setSelectedGame}
               onLeagueChange={setSelectedLeague}

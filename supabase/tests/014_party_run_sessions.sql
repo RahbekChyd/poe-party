@@ -17,7 +17,6 @@ INSERT INTO public.users (id, poe_account_name) VALUES
   ('16000000-0000-0000-0000-000000000003', 'RunObserver#0003'),
   ('16000000-0000-0000-0000-000000000004', 'RunOutsider#0004');
 
-SELECT set_config('app.allowed_poe2_accounts', '*', true);
 INSERT INTO public.groups (id, name, invite_code, created_by, game, league, is_solo) VALUES
   ('26000000-0000-0000-0000-000000000001', 'Mapping party', 'run00001', '16000000-0000-0000-0000-000000000001', 'poe1', 'Trade Test', false),
   ('26000000-0000-0000-0000-000000000002', 'One-member party', 'run00002', '16000000-0000-0000-0000-000000000001', 'poe1', 'Trade Test', false),
