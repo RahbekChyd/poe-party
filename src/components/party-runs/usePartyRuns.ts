@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
+import type { PoeGame } from '../../lib/poe-game'
 import { supabase } from '../../lib/supabase'
 import type { PartyRunLogReview, PartyRunLogWindow, PartyRunManualReview } from '../../lib/party-run-log'
 
@@ -8,14 +9,14 @@ export type PartyRunReview = PartyRunLogReview | PartyRunManualReview
 export interface PartyRunSession {
   id: string
   group_id: string
-  game: 'poe1'
+  game: PoeGame
   league: string
   recorder_id: string
   participant_ids: string[]
   strategy_context: {
     id: string
     name: string
-    atlas_tree_url: string | null
+    atlas_tree_url?: string | null
     setup_cutoff_at: string
   } | null
   started_at: string

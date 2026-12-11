@@ -27,7 +27,6 @@ SELECT pg_temp.run_member(n), format('import-member-%s@example.invalid', n) FROM
 INSERT INTO public.users (id, poe_account_name)
 SELECT pg_temp.run_member(n), format('ImportMember#%s', n) FROM generate_series(1, 8) AS n;
 
-SELECT set_config('app.allowed_poe2_accounts', '*', true);
 INSERT INTO public.groups (id, name, invite_code, created_by, game, league, is_solo) VALUES
   ('29000000-0000-0000-0000-000000000001', 'Log import party', 'runimport1', pg_temp.run_member(1), 'poe1', 'Trade Test', false),
   ('29000000-0000-0000-0000-000000000002', 'PoE2 import party', 'runimport2', pg_temp.run_member(1), 'poe2', 'Trade Test', false);

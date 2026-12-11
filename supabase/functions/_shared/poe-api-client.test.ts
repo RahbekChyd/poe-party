@@ -16,6 +16,8 @@ Deno.test('character requests use the PC default and explicit PoE2 realm path', 
     await client.getCharacters('poe2')
     await client.getCharacter('Fixture Character#1', 'pc')
     await client.getCharacter('Fixture Character#1', 'poe2')
+    await client.getAccountLeagues()
+    await client.getAccountLeagues(undefined, 'poe2')
 
     deepStrictEqual(requests, [
       'https://api.pathofexile.com/character',
@@ -23,6 +25,8 @@ Deno.test('character requests use the PC default and explicit PoE2 realm path', 
       'https://api.pathofexile.com/character/poe2',
       'https://api.pathofexile.com/character/Fixture%20Character%231',
       'https://api.pathofexile.com/character/poe2/Fixture%20Character%231',
+      'https://api.pathofexile.com/account/leagues',
+      'https://api.pathofexile.com/account/leagues/poe2',
     ])
   } finally {
     globalThis.fetch = originalFetch

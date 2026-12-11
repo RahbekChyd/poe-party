@@ -9,11 +9,10 @@ import {
   useGuestPublicCharacterSearch,
   useGuestPublicGroupSearch,
 } from '../../hooks/useGuestPreview'
-import { usePoeGameAccess } from '../../hooks/usePoeGameAccess'
 import { usePreviewLeague } from '../../hooks/usePreviewLeague'
 import { PreviewPageIntro } from './PreviewShared'
 import { DiscoveryScope } from './DiscoveryFilters'
-import { getPoeGameShortLabel } from '../../lib/poe-game'
+import { getPoeGameShortLabel, POE_GAME_OPTIONS } from '../../lib/poe-game'
 import { trackPublicEvent } from '../../lib/analytics'
 import { FieldInput } from '../ui/heroui-native'
 import {
@@ -27,7 +26,6 @@ export function GuestDirectoryPage() {
   const [mode, setMode] = useState<Mode>('characters')
   const [query, setQuery] = useState('')
   const debouncedQuery = useDebouncedValue(query, 250)
-  const { canUsePoe2, availableGames } = usePoeGameAccess()
   const {
     leagues,
     selectedGame,
@@ -38,7 +36,7 @@ export function GuestDirectoryPage() {
     isError: leagueError,
     isFetching: leagueFetching,
     refetch: refetchLeagues,
-  } = usePreviewLeague(canUsePoe2)
+  } = usePreviewLeague()
   const characterQuery = useGuestPublicCharacterSearch(selectedGame, selectedLeague, debouncedQuery)
   const groupQuery = useGuestPublicGroupSearch(
     selectedGame,
@@ -105,7 +103,7 @@ export function GuestDirectoryPage() {
             <DiscoveryScope
               game={selectedGame}
               league={selectedLeague}
-              games={availableGames}
+              games={POE_GAME_OPTIONS}
               leagues={leagues}
               onGameChange={setSelectedGame}
               onLeagueChange={setSelectedLeague}

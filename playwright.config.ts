@@ -43,7 +43,6 @@ export default defineConfig({
       VITE_SUPABASE_FUNCTIONS_KEY: 'public-browser-test-key',
       VITE_POE_CLIENT_ID: 'browser-test-client',
       VITE_POE_REDIRECT_URI: `${baseURL}/auth/callback`,
-      VITE_POE2_ALLOWED_ACCOUNT_NAMES: '*',
       VITE_BILLING_ALLOWED_POE_ACCOUNTS: '*',
     },
   },

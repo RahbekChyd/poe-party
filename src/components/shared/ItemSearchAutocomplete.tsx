@@ -5,16 +5,19 @@ import { Input } from '@heroui/react/input'
 import { Label } from '@heroui/react/label'
 import { ListBox } from '@heroui/react/list-box'
 import { useNinjaItems } from '../../hooks/useNinjaItems'
+import type { PoeGame } from '../../lib/poe-game'
+import { PoeItemImage } from './PoeItemImage'
 
 export interface SelectedItem {
   name: string
-  icon: string
-  chaosValue: number
+  icon: string | null
 }
 
 interface Props {
   /** Current text value of the input */
   value: string
+  game: PoeGame | null
+  league: string | null
   /** Called when the text input changes */
   onValueChange: (name: string) => void
   /** Called when an item is selected from the dropdown (null = custom text) */
@@ -29,16 +32,18 @@ interface Props {
 
 export function ItemSearchAutocomplete({
   value,
+  game,
+  league,
   onValueChange,
   onItemSelect,
   label,
-  placeholder = 'e.g. Headhunter',
+  placeholder = game === 'poe2' ? 'e.g. Widowhail' : 'e.g. Headhunter',
   size = 'md',
   isReadOnly,
   isInvalid,
   errorMessage,
 }: Props) {
-  const { data: items = [] } = useNinjaItems()
+  const { data: items = [], isFetching } = useNinjaItems(game, league, !isReadOnly)
   const selectedItem = items.find((item) => item.name === value)
   const filtered = items
     .filter((item) => item.name.toLowerCase().includes((value ?? '').toLowerCase()))
@@ -62,7 +67,7 @@ export function ItemSearchAutocomplete({
         onValueChange(name)
         const match = items.find((item) => item.name === name)
         if (match) {
-          onItemSelect?.({ name: match.name, icon: match.icon, chaosValue: match.chaosValue })
+          onItemSelect?.({ name: match.name, icon: match.icon })
         }
       }}
     >
@@ -72,20 +77,21 @@ export function ItemSearchAutocomplete({
         <ComboBox.Trigger />
       </ComboBox.InputGroup>
       <ComboBox.Popover>
-        <ListBox>
+        <ListBox renderEmptyState={() => isFetching ? 'Loading item catalogue…' : 'Type a custom item name'}>
           {filtered.map((item) => (
             <ListBox.Item key={item.name} id={item.name} textValue={item.name}>
-              <img
+              <PoeItemImage
                 src={item.icon}
-                alt=""
-                className="h-10 w-10 shrink-0 object-contain"
+                className="h-10 w-10 shrink-0"
                 loading="lazy"
               />
               <div className="flex min-w-0 flex-col">
                 <Label>{item.name}</Label>
-                <Description>
-                  {item.baseType} - {Math.round(item.chaosValue).toLocaleString()}c
-                </Description>
+                {item.baseType && (
+                  <Description>
+                    {item.baseType}{item.chaosValue != null && ` - ${Math.round(item.chaosValue).toLocaleString()}c`}
+                  </Description>
+                )}
               </div>
               <ListBox.ItemIndicator />
             </ListBox.Item>

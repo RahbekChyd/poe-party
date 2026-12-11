@@ -511,6 +511,7 @@ export function MembersPage() {
                     {char && (
                       <div className="mt-2">
                         <AscendancyArt
+                          game={game ?? 'poe1'}
                           ascendancy={getAscendancyLabel(char.class, char.ascendancy_class, game ?? 'poe1')}
                           poeClass={char.class}
                           imagePath={getPoePortraitImagePath(char.class, char.ascendancy_class, game ?? 'poe1')}

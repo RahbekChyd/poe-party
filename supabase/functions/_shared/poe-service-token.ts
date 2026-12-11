@@ -31,6 +31,8 @@ export async function getPoeServiceAccessToken(scopes: string[]): Promise<string
 
   const tokenRes = await fetch(POE_TOKEN_URL, {
     method: 'POST',
+    redirect: 'error',
+    signal: AbortSignal.timeout(5_000),
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
       grant_type: 'client_credentials',
@@ -41,24 +43,30 @@ export async function getPoeServiceAccessToken(scopes: string[]): Promise<string
   })
 
   if (!tokenRes.ok) {
-    const detail = await tokenRes.text()
-    throw new Error(`PoE service token request failed: ${detail}`)
+    throw new Error(`PoE service token request failed with ${tokenRes.status}`)
   }
 
-  const tokenData = (await tokenRes.json()) as {
+  const { access_token: accessToken, expires_in: expiresIn } = (await tokenRes.json()) as {
     access_token?: string
-    expires_in?: number
+    expires_in?: number | null
   }
 
-  if (!tokenData.access_token || !Number.isFinite(tokenData.expires_in)) {
+  if (
+    typeof accessToken !== 'string' || !accessToken ||
+    (expiresIn !== null && (typeof expiresIn !== 'number' || !Number.isFinite(expiresIn) || expiresIn <= 0))
+  ) {
     throw new Error('PoE service token response was missing access token metadata')
   }
 
-  const cachedServiceToken: CachedServiceToken = {
-    accessToken: tokenData.access_token,
-    expiresAtMs: Date.now() + Number(tokenData.expires_in) * 1000,
-  }
+  serviceTokenCache.set(normalizedScope, {
+    accessToken,
+    expiresAtMs: expiresIn === null ? Infinity : Date.now() + expiresIn * 1000,
+  })
+  return accessToken
+}
 
-  serviceTokenCache.set(normalizedScope, cachedServiceToken)
-  return cachedServiceToken.accessToken
+export function invalidatePoeServiceAccessToken(accessToken: string): void {
+  for (const [scope, cached] of serviceTokenCache) {
+    if (cached.accessToken === accessToken) serviceTokenCache.delete(scope)
+  }
 }

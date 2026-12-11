@@ -211,6 +211,7 @@ function normalizePassiveTree(
 ): CharacterProfilePassiveTree {
   const passives = asRecord(passiveTree.passives)
   const metadata = asRecord(passiveTree.metadata)
+  const specialisations = asRecord(passiveTree.specialisations ?? passives.specialisations)
   const passivesHashes = readNumberArray(passives, 'hashes', 'passiveSkills')
   const passivesHashesEx = readNumberArray(passives, 'hashes_ex', 'hashesEx')
   const treeMasteryPairs = readNumberArray(
@@ -252,6 +253,12 @@ function normalizePassiveTree(
             ],
     ),
     jewelData: normalizePassiveTreeJewelData(passiveTree, passives),
+    ...(Object.keys(specialisations).length > 0 && {
+      specialisations: Object.fromEntries(['set1', 'set2', 'set3'].map((set) => [
+        set,
+        sortNumberArray(readNumberArray(specialisations, set)),
+      ])),
+    }),
     classId: activeCharacter.class ? (CLASS_IDS[activeCharacter.class] ?? null) : null,
     ascendancyId: activeCharacter.ascendancy_class ?? null,
   }

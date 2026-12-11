@@ -174,6 +174,7 @@ export function PublicGroupDetailView({
                         onClick={() => setSelectedCharacterId(character.profile_id)}
                       >
                         <AscendancyArt
+                          game={groupGame}
                           ascendancy={ascendancy}
                           poeClass={character.class}
                           imagePath={portraitImagePath}
@@ -255,6 +256,7 @@ export function PublicGroupDetailView({
                   <QueryStatePanel kind="error" title="Could not load profile" description="Try again or choose another character." onRetry={selectedQuery.refetch} />
                 ) : (
                   <MemberCharacterDetails
+                    profileGame={groupGame}
                     profile={selectedProfile ?? null}
                     isPending={selectedQuery.isLoading}
                     isMe={false}

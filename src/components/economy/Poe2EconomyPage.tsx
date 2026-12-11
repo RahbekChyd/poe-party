@@ -1,27 +1,43 @@
+import { useState } from 'react'
+import { Button } from '@heroui/react/button'
 import { Chip } from '@heroui/react/chip'
-import { Coins } from 'lucide-react'
+import { Coins, Search } from 'lucide-react'
 import { useNinjaMarketOverview } from '../../hooks/useNinjaMarketOverview'
-import { useNinjaPrices } from '../../hooks/useNinjaPrices'
 import { useCurrencyStore } from '../../store/currency-store'
-import { formatCurrencyAmount } from '../../lib/utils'
+import { formatNinjaMarketPrice, getNinjaConversionRate, POE2_EXCHANGE_CATEGORIES } from '../../lib/poe-ninja-client'
+import { PoeItemImage } from '../shared/PoeItemImage'
 import { DashboardEmptyState, DashboardPage, DashboardPageHeader } from '../ui/dashboard'
+import { FieldInput } from '../ui/heroui-native'
 import { QueryFreshnessNotice, QueryStatePanel } from '../ui/QueryStatePanel'
+
 interface Poe2EconomyPageProps {
   league: string | null
 }
 
 export function Poe2EconomyPage({ league }: Poe2EconomyPageProps) {
+  const [search, setSearch] = useState('')
   const display = useCurrencyStore((state) => state.display)
-  const { data: ninjaData } = useNinjaPrices(league, 'poe2')
-  const { data: sections = [], isLoading, isError, isFetching, refetch } = useNinjaMarketOverview(league, 'poe2')
-  const divinePrice = ninjaData?.divinePrice
-  const fmt = (chaos: number) => formatCurrencyAmount(chaos, display, divinePrice ?? Number.NaN)
+  const displayUnit = display === 'divine' ? 'divine' : 'exalted'
+  const { data, isLoading, isError, isFetching, isUnlisted, refetch } = useNinjaMarketOverview(league)
+  const sections = data?.sections ?? []
+  const query = search.trim().toLowerCase()
+  const visibleSections = sections.map((section) => ({
+    ...section,
+    entries: query
+      ? section.entries.filter((entry) => entry.name.toLowerCase().includes(query))
+      : section.entries.slice(0, 10),
+  })).filter((section) => section.entries.length > 0)
+  const currency = sections.find(({ type }) => type === 'Currency')
+  const divineRate = currency && getNinjaConversionRate(currency, 'divine')
+  const divinePrice = currency && divineRate && getNinjaConversionRate(currency, 'exalted')
+    ? formatNinjaMarketPrice(1 / divineRate, currency, 'exalted')
+    : null
 
   return (
     <DashboardPage className="@container">
       <DashboardPageHeader
         title="Economy"
-        description="Follow PoE2 market prices. Stash snapshots are available in PoE1."
+        description="Look up currency exchange prices for your PoE2 league."
       />
 
       <section aria-labelledby="market-prices-heading" className="min-w-0 space-y-3">
@@ -30,13 +46,30 @@ export function Poe2EconomyPage({ league }: Poe2EconomyPageProps) {
           {league && (
             <div className="flex flex-wrap gap-2">
               <Chip variant="soft" className="h-auto max-w-full whitespace-normal">{league}</Chip>
-              {divinePrice && <Chip variant="soft">1 div = {divinePrice.toFixed(1)}c</Chip>}
+              {divinePrice && <Chip variant="soft">1 div = {divinePrice}</Chip>}
             </div>
           )}
         </header>
         {sections.length > 0 ? (
           <QueryFreshnessNotice refreshFailed={isError} isRefreshing={isFetching} onRetry={refetch} />
         ) : null}
+        {!!data?.failedCategories.length && !isError && (
+          <div role="status" className="text-default-600 flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span>Some market categories could not load.</span>
+            <Button size="sm" variant="tertiary" isDisabled={isFetching} onPress={() => void refetch()}>
+              Retry prices
+            </Button>
+          </div>
+        )}
+        {sections.length > 0 && (
+          <FieldInput
+            label="Find a currency or exchange item"
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.currentTarget.value)}
+            startContent={<Search size={16} aria-hidden="true" />}
+          />
+        )}
         {!league ? (
           <DashboardEmptyState icon={Coins} tone="currency">
             Choose a league to load PoE2 market data.
@@ -45,36 +78,38 @@ export function Poe2EconomyPage({ league }: Poe2EconomyPageProps) {
           <QueryStatePanel kind="loading" title="Loading market prices" description={league} />
         ) : isError && sections.length === 0 ? (
           <QueryStatePanel kind="error" title="Couldn’t load market prices" description="Try again to refresh prices for this league." onRetry={refetch} />
+        ) : isUnlisted ? (
+          <DashboardEmptyState icon={Coins} tone="currency" action={
+            <Button size="sm" variant="tertiary" isDisabled={isFetching} onPress={() => void refetch()}>
+              Check again
+            </Button>
+          }>
+            poe.ninja hasn’t published market prices for {league} yet.
+          </DashboardEmptyState>
         ) : sections.length === 0 ? (
           <DashboardEmptyState icon={Coins} tone="currency">
             No market prices available for {league}.
           </DashboardEmptyState>
+        ) : visibleSections.length === 0 ? (
+          <QueryStatePanel kind="empty" title="No matching items" description="Try another item name." />
         ) : (
           <div className="grid gap-3 @min-[46rem]:grid-cols-2">
-            {sections.map((section) => (
+            {visibleSections.map((section) => (
               <section key={section.type} className="border-divider bg-content1 rounded-medium min-w-0 self-start border only:col-span-full">
                 <h3 className="border-divider text-foreground flex items-center gap-2 border-b px-4 py-3 text-sm font-semibold">
                   <Coins size={16} className="text-currency shrink-0" aria-hidden="true" />
-                  {section.type}
+                  {POE2_EXCHANGE_CATEGORIES[section.type]}
                 </h3>
                 <ul className="divide-divider divide-y">
-                  {section.entries.slice(0, 10).map((entry) => (
+                  {section.entries.map((entry) => (
                     <li
                       key={`${section.type}:${entry.id}`}
                       className="flex items-center gap-3 px-4 py-2"
                     >
-                      {entry.icon ? (
-                        <img
-                          src={entry.icon}
-                          alt=""
-                          className="h-8 w-8 shrink-0 bg-transparent object-contain"
-                        />
-                      ) : (
-                        <Coins size={20} className="text-default-400 mx-1.5 shrink-0" aria-hidden="true" />
-                      )}
+                      <PoeItemImage src={entry.icon} className="size-8 shrink-0" loading="lazy" fallback={<Coins size={20} />} />
                       <p className="text-foreground min-w-0 flex-1 text-sm font-medium wrap-anywhere">{entry.name}</p>
                       <p className="text-foreground shrink-0 text-sm font-semibold tabular-nums">
-                        {fmt(entry.primaryValue)}
+                        {formatNinjaMarketPrice(entry.primaryValue, section, displayUnit) ?? 'Price unavailable'}
                       </p>
                     </li>
                   ))}

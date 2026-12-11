@@ -17,7 +17,6 @@ INSERT INTO public.users (id, poe_account_name) VALUES
   ('16000000-0000-0000-0000-000000000003', 'RunObserver#0003'),
   ('16000000-0000-0000-0000-000000000004', 'RunOutsider#0004');
 
-SELECT set_config('app.allowed_poe2_accounts', '*', true);
 INSERT INTO public.groups (id, name, invite_code, created_by, game, league, is_solo) VALUES
   ('26000000-0000-0000-0000-000000000001', 'Mapping party', 'run00001', '16000000-0000-0000-0000-000000000001', 'poe1', 'Trade Test', false),
   ('26000000-0000-0000-0000-000000000002', 'One-member party', 'run00002', '16000000-0000-0000-0000-000000000001', 'poe1', 'Trade Test', false),
@@ -58,11 +57,28 @@ $$, '42501', 'Party run tracking is unavailable', 'A viewer cannot start a run')
 SELECT set_config('request.jwt.claim.sub', '16000000-0000-0000-0000-000000000001', true);
 SELECT ok(public.party_run_pilot_enabled('26000000-0000-0000-0000-000000000002'), 'The preview RPC works for a one-member party');
 SELECT ok(public.party_run_pilot_enabled('26000000-0000-0000-0000-000000000003'), 'The preview RPC works for a legacy solo workspace');
-SELECT ok(NOT public.party_run_pilot_enabled('26000000-0000-0000-0000-000000000004'), 'Party runs are unavailable in PoE2');
+SELECT ok(NOT public.party_run_pilot_enabled('26000000-0000-0000-0000-000000000004'), 'Log-based pilot features require PoE1');
+SELECT is((public.start_party_run_session('26000000-0000-0000-0000-000000000004', '46000000-0000-0000-0000-000000000005',
+  '16000000-0000-0000-0000-000000000001', ARRAY['16000000-0000-0000-0000-000000000001']::uuid[])).game,
+  'poe2', 'A PoE2 admin can start a timed run');
+SELECT is((public.finish_party_run_session('46000000-0000-0000-0000-000000000005')).status,
+  'review', 'A PoE2 timed run can be finished');
 SELECT throws_ok($$
-  SELECT public.start_party_run_session('26000000-0000-0000-0000-000000000004', '46000000-0000-0000-0000-000000000004',
-    '16000000-0000-0000-0000-000000000001', ARRAY['16000000-0000-0000-0000-000000000001']::uuid[])
-$$, '42501', 'Party run tracking is unavailable', 'A PoE2 admin cannot start a run');
+  SELECT public.save_party_run_review('46000000-0000-0000-0000-000000000005', '{"version":1,"source":"client_log","maps":[]}')
+$$, '22023', 'PoE2 party runs require a manual recap', 'A PoE2 recorder cannot submit a client log as a timed review');
+SELECT throws_ok($$
+  SELECT public.import_party_run_session('26000000-0000-0000-0000-000000000004', '46000000-0000-0000-0000-000000000006',
+    '2026-11-07 10:00:00Z', '2026-11-07 12:00:00Z', '{"version":1,"source":"client_log","maps":[]}')
+$$, '42501', 'Party run tracking is unavailable', 'PoE2 direct imports remain gated');
+SELECT is((public.save_party_run_review('46000000-0000-0000-0000-000000000005',
+  '{"version":1,"source":"manual","reported_map_count":4,"reported_minutes":18}')).status,
+  'completed', 'A PoE2 recorder can save a manual recap');
+SELECT is(public.get_party_run_session('46000000-0000-0000-0000-000000000005')->'review_summary'->>'source',
+  'manual', 'The PoE2 detail RPC returns the manual recap to current members');
+SELECT is((SELECT count(*) FROM public.list_party_run_sessions('26000000-0000-0000-0000-000000000004')),
+  1::bigint, 'The PoE2 history RPC includes the completed run');
+SELECT is((SELECT count(*) FROM public.list_party_run_sessions('26000000-0000-0000-0000-000000000001')),
+  0::bigint, 'Same-named leagues do not share run history across games');
 SELECT throws_ok($$
   SELECT public.start_party_run_session('26000000-0000-0000-0000-000000000002', '46000000-0000-0000-0000-000000000004',
     '16000000-0000-0000-0000-000000000001', ARRAY[]::uuid[])
@@ -111,6 +127,10 @@ SELECT set_config('request.jwt.claim.sub', '16000000-0000-0000-0000-000000000004
 SELECT ok(NOT public.party_run_pilot_enabled('26000000-0000-0000-0000-000000000001'), 'The preview RPC denies access to an outsider');
 SELECT is((SELECT count(*) FROM public.list_party_run_sessions('26000000-0000-0000-0000-000000000001')), 0::bigint, 'An outsider cannot see sessions');
 SELECT is((SELECT count(*) FROM public.list_party_run_sessions('26000000-0000-0000-0000-000000000003')), 0::bigint, 'An outsider cannot see a completed one-person recap');
+SELECT is(public.get_party_run_session('46000000-0000-0000-0000-000000000005'), NULL::jsonb,
+  'An outsider cannot see a known PoE2 run');
+SELECT is((SELECT count(*) FROM public.list_party_run_sessions('26000000-0000-0000-0000-000000000004')),
+  0::bigint, 'An outsider cannot see PoE2 session history');
 SELECT throws_ok($$ SELECT public.finish_party_run_session('46000000-0000-0000-0000-000000000001') $$,
   '42501', 'Party run tracking is unavailable', 'An outsider cannot finish a known session ID');
 
@@ -182,6 +202,60 @@ DELETE FROM public.group_members WHERE group_id = '26000000-0000-0000-0000-00000
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '16000000-0000-0000-0000-000000000002', true);
 SELECT is((SELECT count(*) FROM public.list_party_run_sessions('26000000-0000-0000-0000-000000000001')), 0::bigint, 'A departed recorder loses access to history');
+
+SELECT set_config('request.jwt.claim.sub', '16000000-0000-0000-0000-000000000001', true);
+SELECT is((public.start_party_run_session('26000000-0000-0000-0000-000000000001', '46000000-0000-0000-0000-000000000006',
+  '16000000-0000-0000-0000-000000000001', ARRAY['16000000-0000-0000-0000-000000000001']::uuid[])).status,
+  'active', 'An organizer can start another PoE1 run before changing workspace game');
+RESET ROLE;
+SELECT throws_ok($$
+  UPDATE public.groups SET game = 'poe2' WHERE id = '26000000-0000-0000-0000-000000000001'
+$$, '55000', 'Save or discard the current party run before changing games', 'A workspace with an active run cannot change games');
+
+SET LOCAL ROLE authenticated;
+SELECT is((public.finish_party_run_session('46000000-0000-0000-0000-000000000006')).status,
+  'review', 'A blocked workspace game change leaves the run operable');
+RESET ROLE;
+SELECT throws_ok($$
+  UPDATE public.groups SET game = 'poe2' WHERE id = '26000000-0000-0000-0000-000000000001'
+$$, '55000', 'Save or discard the current party run before changing games', 'A workspace with a recap pending cannot change games');
+SELECT lives_ok($$
+  UPDATE public.groups SET league = 'Next League' WHERE id = '26000000-0000-0000-0000-000000000001'
+$$, 'An unfinished run does not block a same-game league change');
+
+SET LOCAL ROLE authenticated;
+SELECT is(public.get_party_run_session('46000000-0000-0000-0000-000000000001')->>'league',
+  'Trade Test', 'Same-game history retains the league recorded on each run');
+SELECT is((public.discard_party_run_session('46000000-0000-0000-0000-000000000006')).status,
+  'discarded', 'An organizer can discard the open run before changing the workspace game');
+RESET ROLE;
+SELECT lives_ok($$
+  UPDATE public.groups SET game = 'poe2' WHERE id = '26000000-0000-0000-0000-000000000001'
+$$, 'A workspace can change games once all runs are closed');
+
+SET LOCAL ROLE authenticated;
+SELECT is((SELECT count(*) FROM public.list_party_run_sessions('26000000-0000-0000-0000-000000000001')),
+  0::bigint, 'Prior-game runs are hidden from workspace history after a game change');
+SELECT is(public.get_party_run_session('46000000-0000-0000-0000-000000000001'), NULL::jsonb,
+  'A known PoE1 log recap ID is hidden after changing the workspace to PoE2');
+SELECT throws_ok($$ SELECT public.finish_party_run_session('46000000-0000-0000-0000-000000000001') $$,
+  '42501', 'Party run tracking is unavailable', 'A finish retry cannot return a prior-game log recap');
+SELECT throws_ok($$
+  SELECT public.start_party_run_session('26000000-0000-0000-0000-000000000001', '46000000-0000-0000-0000-000000000002',
+    '16000000-0000-0000-0000-000000000001', ARRAY['16000000-0000-0000-0000-000000000001', '16000000-0000-0000-0000-000000000002']::uuid[])
+$$, '22023', 'This session ID has already been used', 'A start retry cannot return a prior-game recap');
+
+RESET ROLE;
+-- Reproduce the state left behind when an older release changed games during an open run.
+INSERT INTO public.party_run_sessions (id, group_id, game, league, recorder_id, participant_ids, started_at, status)
+VALUES ('46000000-0000-0000-0000-000000000007', '26000000-0000-0000-0000-000000000001', 'poe1', 'Trade Test',
+  '16000000-0000-0000-0000-000000000001', ARRAY['16000000-0000-0000-0000-000000000001']::uuid[], now(), 'active');
+SELECT lives_ok($$
+  UPDATE public.groups SET game = 'poe1' WHERE id = '26000000-0000-0000-0000-000000000001'
+$$, 'A workspace can restore the recorded game for a legacy detached run');
+SET LOCAL ROLE authenticated;
+SELECT is((public.discard_party_run_session('46000000-0000-0000-0000-000000000007')).status,
+  'discarded', 'An organizer can discard the detached run after restoring its game');
 
 SELECT * FROM finish();
 ROLLBACK;

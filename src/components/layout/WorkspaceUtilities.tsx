@@ -14,18 +14,14 @@ import { useCurrentUser, useMyProfile } from '../../hooks/useCurrentUser'
 import { useEarlyAccessNoticeStore } from '../../store/early-access-notice-store'
 import { hasActiveProAccess, isBillingAvailableForProfile } from '../../lib/billing'
 import { cn } from '../../lib/utils'
+import { getCurrencyOrb } from '../../lib/currency-orbs'
+import type { PoeGame } from '../../lib/poe-game'
 import { AnalysisNotificationsMenu } from './AnalysisNotificationsMenu'
 import type { WorkspaceMenuPlacement } from './WorkspaceFrame'
 
 const utilityIconButton = 'button button--sm button--tertiary button--icon-only grid size-11 shrink-0 place-items-center p-0'
-const currencyOrbs = {
-  chaos: { label: 'Chaos', url: 'https://web.poecdn.com/image/Art/2DItems/Currency/CurrencyRerollRare.png' },
-  divine: { label: 'Divine', url: 'https://web.poecdn.com/image/Art/2DItems/Currency/CurrencyModValues.png' },
-}
-
-function CurrencyOrb({ currency }: { currency: keyof typeof currencyOrbs }) {
+function CurrencyOrb({ label, url }: { label: string; url: string }) {
   const [loaded, setLoaded] = useState(false)
-  const { label, url } = currencyOrbs[currency]
 
   return (
     <>
@@ -44,9 +40,10 @@ function CurrencyOrb({ currency }: { currency: keyof typeof currencyOrbs }) {
   )
 }
 
-function CurrencyDisplaySwitch() {
+function CurrencyDisplaySwitch({ game }: { game: PoeGame | null }) {
   const { display, toggle } = useCurrencyStore()
   const usesDivine = display === 'divine'
+  const orb = getCurrencyOrb(game, display)
 
   return (
     <button
@@ -54,11 +51,11 @@ function CurrencyDisplaySwitch() {
       role="switch"
       aria-label="Display amounts in Divine Orbs"
       aria-checked={usesDivine}
-      title={usesDivine ? 'Use Chaos Orbs' : 'Use Divine Orbs'}
+      title={usesDivine ? `Use ${getCurrencyOrb(game, 'chaos').label} Orbs` : 'Use Divine Orbs'}
       className={utilityIconButton}
       onClick={toggle}
     >
-      <CurrencyOrb key={display} currency={display} />
+      <CurrencyOrb key={orb.url} {...orb} />
     </button>
   )
 }
@@ -69,8 +66,8 @@ export function WorkspaceUtilities({ placement }: { placement: WorkspaceMenuPlac
   const [isSigningOut, setIsSigningOut] = useState(false)
 
   const activeGroupId = useGroupStore((s) => s.activeGroupId)
-  const { capabilities } = useActiveGroupContext(activeGroupId)
-  const { data: snapshots } = useLatestSnapshots(activeGroupId)
+  const { capabilities, game } = useActiveGroupContext(activeGroupId)
+  const { data: snapshots } = useLatestSnapshots(capabilities?.supportsStashSnapshots ? activeGroupId : null)
   const { isBusy } = useCharacterSyncFlow()
   const { progress } = useSnapshotStore()
   const { countdownLabel, isEligible, mode } = useSnapshotSchedule(activeGroupId)
@@ -120,7 +117,7 @@ export function WorkspaceUtilities({ placement }: { placement: WorkspaceMenuPlac
 
   return (
     <div role="group" aria-label="Workspace utilities" className="relative flex min-w-0 items-center gap-1">
-      <CurrencyDisplaySwitch />
+      <CurrencyDisplaySwitch game={game} />
       {capabilities?.supportsOptimizer ? (
         <AnalysisNotificationsMenu groupId={activeGroupId} userId={currentUserId} placement={placement} />
       ) : null}

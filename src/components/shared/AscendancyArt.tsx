@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { PoeGame } from '../../lib/poe-game'
 const ASCENDANCY_ART_THEMES: Record<string, { background: string; glow: string }> = {
   Juggernaut: { background: 'from-rose-900 via-orange-700 to-amber-300', glow: 'rgba(251, 146, 60, 0.45)' },
   Berserker: { background: 'from-red-950 via-red-700 to-orange-400', glow: 'rgba(248, 113, 113, 0.5)' },
@@ -37,11 +38,13 @@ export function AscendancyArt({
   ascendancy,
   poeClass,
   imagePath,
+  game = 'poe1',
   heightClass = 'h-28',
 }: {
   ascendancy: string | null
   poeClass: string | null
   imagePath: string | null
+  game?: PoeGame
   heightClass?: string
 }) {
   const [imageVisible, setImageVisible] = useState(Boolean(imagePath))
@@ -76,9 +79,11 @@ export function AscendancyArt({
           <p className="truncate text-[11px] font-semibold uppercase tracking-[0.22em] text-white/70">
             {poeClass ?? 'No Class'}
           </p>
-          <p className="truncate text-sm font-semibold text-white">
-            {ascendancy ?? 'Unascended'}
-          </p>
+          {(ascendancy || game === 'poe1') && (
+            <p className="truncate text-sm font-semibold text-white">
+              {ascendancy ?? 'Unascended'}
+            </p>
+          )}
         </div>
         <div className="shrink-0 text-3xl font-black tracking-tight text-white/90">
           {getAscendancyInitials(ascendancy, poeClass)}

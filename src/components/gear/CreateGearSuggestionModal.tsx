@@ -6,7 +6,7 @@ import { Controller, useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useCreateGearSuggestion } from '../../hooks/useGear'
-import { type GroupMember } from '../../hooks/useGroups'
+import { useActiveGroupContext, type GroupMember } from '../../hooks/useGroups'
 import { useGroupStore } from '../../store/group-store'
 import { IMPORTANCE_OPTIONS } from '../../lib/constants'
 import { ItemSearchAutocomplete, type SelectedItem } from '../shared/ItemSearchAutocomplete'
@@ -31,6 +31,7 @@ interface Props {
 
 export function CreateGearSuggestionModal({ isOpen, onClose, members, membersLoading }: Props) {
   const activeGroupId = useGroupStore((s) => s.activeGroupId)
+  const { game, league } = useActiveGroupContext(activeGroupId)
   const { mutate: create, isPending, isError, reset: resetCreate } = useCreateGearSuggestion()
   const [selectedItem, setSelectedItem] = useState<SelectedItem | null>(null)
 
@@ -59,7 +60,9 @@ export function CreateGearSuggestionModal({ isOpen, onClose, members, membersLoa
         group_id: activeGroupId,
         target_user_id: values.target_user_id,
         item_name: values.item_name || undefined,
-        item_data: selectedItem ? { icon_url: selectedItem.icon } : undefined,
+        item_data: selectedItem?.name === values.item_name && selectedItem?.icon
+          ? { icon_url: selectedItem.icon }
+          : undefined,
         item_trade_link: values.item_trade_link || undefined,
         notes: values.notes || undefined,
         importance: values.importance,
@@ -119,6 +122,8 @@ export function CreateGearSuggestionModal({ isOpen, onClose, members, membersLoa
                 render={({ field }) => (
                   <ItemSearchAutocomplete
                     label="Item name"
+                    game={game}
+                    league={league}
                     value={field.value ?? ''}
                     onValueChange={field.onChange}
                     onItemSelect={setSelectedItem}
@@ -129,7 +134,7 @@ export function CreateGearSuggestionModal({ isOpen, onClose, members, membersLoa
               />
               <FieldInput
                 label="Trade link"
-                placeholder="https://www.pathofexile.com/trade/..."
+                placeholder={game === 'poe2' ? 'https://www.pathofexile.com/trade2/...' : 'https://www.pathofexile.com/trade/...'}
                 isInvalid={!!errors.item_trade_link}
                 errorMessage={errors.item_trade_link?.message}
                 {...register('item_trade_link')}

@@ -9,11 +9,12 @@ import { DashboardNotice, DashboardPage, DashboardPageHeader } from '../ui/dashb
 import { RunComparison } from './RunComparison'
 import { RunLogReview } from './RunLogReview'
 import { RunLootEstimate } from './RunLootEstimate'
+import { RunManualReview } from './RunManualReview'
 import { RunSharedSetupPanel } from './RunSharedSetupPanel'
 import { RunDetailsPanel, RunPerformanceComparison } from './RunPerformanceComparison'
 import { WeeklyMapsPanel } from './RunPilotPanels'
 import { RunRecap } from './RunRecap'
-import { usePartyRunAction, usePartyRuns, usePartyRunSession, type PartyRunSession } from './usePartyRuns'
+import { usePartyRunAction, usePartyRuns, usePartyRunSession, type PartyRunReview, type PartyRunSession } from './usePartyRuns'
 import './party-runs.css'
 
 const runListDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -170,7 +171,7 @@ function RunHistory({ history, selectedId, compare, compareRuns, comparisonId, s
           <Route size={22} className="text-brand-readable shrink-0" aria-hidden="true" />
           <div className="min-w-0">
             <p className="text-foreground font-semibold">No saved runs yet</p>
-            <p className="text-default-600 mt-1 text-sm">Saved recaps will appear here with their map visits and run times.</p>
+            <p className="text-default-600 mt-1 text-sm">Saved recaps will appear here with their mapping totals and run times.</p>
           </div>
         </div>
       ) : (
@@ -263,7 +264,8 @@ function RunHistory({ history, selectedId, compare, compareRuns, comparisonId, s
 
 function PartyRunWorkspace({ groupId, selectedId, compare, compareRuns, comparisonId }: RunView & { groupId: string }) {
   const { data: user } = useCurrentUser()
-  const { group, role } = useActiveGroupContext(groupId)
+  const { group, role, capabilities } = useActiveGroupContext(groupId)
+  const canImportLogs = !!capabilities?.supportsPartyRunLogImport
   const roster = useGroupMembers(groupId)
   const members = roster.data
   const sessions = usePartyRuns(groupId)
@@ -325,16 +327,20 @@ function PartyRunWorkspace({ groupId, selectedId, compare, compareRuns, comparis
     requestAnimationFrame(() => currentHeading.current?.focus())
   }
 
+  function saveReview(id: string, summary: PartyRunReview) {
+    action.mutate({ kind: 'save', id, summary }, { onSuccess: () => showSavedRun(id) })
+  }
+
   return (
     <DashboardPage className="@container">
       {isMobileDetail && <h1 className="sr-only @min-[48rem]:hidden">Party runs</h1>}
       <DashboardPageHeader title="Party runs" className={isMobileDetail ? 'hidden @min-[48rem]:flex' : undefined}
-        description="Review mapping sessions and compare teammate logs."
+        description={canImportLogs ? 'Review mapping sessions and compare teammate logs.' : 'Time mapping sessions and save recaps for your party.'}
         actions={canCompose && !showComposer && sessions.isSuccess && (
           <>
-            <button type="button" ref={composerTrigger} className="button button--primary min-h-11"
-              onClick={() => openComposer('import')}><FileUp size={16} aria-hidden="true" /> Import log</button>
-            <button type="button" ref={timedTrigger} className="button button--secondary min-h-11"
+            {canImportLogs && <button type="button" ref={composerTrigger} className="button button--primary min-h-11"
+              onClick={() => openComposer('import')}><FileUp size={16} aria-hidden="true" /> Import log</button>}
+            <button type="button" ref={timedTrigger} className={cn('button min-h-11', canImportLogs ? 'button--secondary' : 'button--primary')}
               onClick={() => openComposer('timed')}><Clock3 size={16} aria-hidden="true" /> Start timed run</button>
           </>
         )} />
@@ -355,7 +361,7 @@ function PartyRunWorkspace({ groupId, selectedId, compare, compareRuns, comparis
             <button type="button" className="button button--ghost min-h-11" disabled={action.isPending}
               onClick={closeComposer}>Cancel {composer === 'timed' ? 'setup' : 'import'}</button>
           </header>
-          {composer === 'import' ? <RunLogReview mode="import" ownerId={user.id} busy={action.isPending} saveError={errorMessage}
+          {composer === 'import' && canImportLogs ? <RunLogReview mode="import" ownerId={user.id} busy={action.isPending} saveError={errorMessage}
             onSave={(summary, window) => {
               if (summary.source !== 'client_log' || !window) return
               const attempt = importAttempt.current
@@ -371,7 +377,7 @@ function PartyRunWorkspace({ groupId, selectedId, compare, compareRuns, comparis
             <>
               <p className="max-w-prose text-sm text-default-600">
                 Start before entering the first map. {group?.current_strategy_id ? 'The timed run uses your active strategy. ' : ''}
-                Afterward, review the recorder’s log or enter a manual recap.
+                {canImportLogs ? 'Afterward, review the recorder’s log or enter a manual recap.' : 'Afterward, enter the party’s map count and time in maps.'}
               </p>
               {members ? <StartPartyRun userId={user.id} members={members} busy={action.isPending}
                 onStart={(recorderId, participants) => {
@@ -415,17 +421,21 @@ function PartyRunWorkspace({ groupId, selectedId, compare, compareRuns, comparis
               {action.isPending && action.variables?.kind === 'finish' ? 'Finishing…' : 'Finish run'}
             </button>}
           </div>
-          {current.status === 'active' && canLeadRun && (
+          {current.status === 'active' && canLeadRun && canImportLogs && (
             <p className="text-sm text-default-600">Have the recorder leave the last map before finishing the run.</p>
           )}
           {current.status === 'review' && (
-            recorder && current.finished_at ? (
+            !recorder || !current.finished_at ? (
+              <p className="text-sm text-default-600">Waiting for the recorder to save the run recap.</p>
+            ) : canImportLogs ? (
               <RunLogReview key={current.id} mode="timed" ownerId={current.recorder_id} run={current} busy={action.isPending}
                 saveError={action.variables?.kind === 'save' ? errorMessage : undefined}
-                onSave={summary => action.mutate({ kind: 'save', id: current.id, summary }, {
-                  onSuccess: () => showSavedRun(current.id),
-                })} />
-            ) : <p className="text-sm text-default-600">Waiting for the recorder to save the run recap.</p>
+                onSave={summary => saveReview(current.id, summary)} />
+            ) : (
+              <RunManualReview key={current.id} busy={action.isPending}
+                saveError={action.variables?.kind === 'save' ? errorMessage : undefined}
+                onSave={summary => saveReview(current.id, summary)} />
+            )
           )}
           {canLeadRun && (
             <div className="flex flex-wrap items-center gap-2">
@@ -436,7 +446,7 @@ function PartyRunWorkspace({ groupId, selectedId, compare, compareRuns, comparis
                     onClick={() => action.mutate({ kind: 'discard', id: current.id }, {
                       onSuccess: () => {
                         setDiscardRunId(undefined)
-                        requestAnimationFrame(() => composerTrigger.current?.focus())
+                        requestAnimationFrame(() => (canImportLogs ? composerTrigger : timedTrigger).current?.focus())
                       },
                     })}>Confirm discard</button>
                   <button type="button" className="button button--ghost min-h-11" disabled={action.isPending}
@@ -452,11 +462,11 @@ function PartyRunWorkspace({ groupId, selectedId, compare, compareRuns, comparis
       {sessions.isSuccess && !showComposer && (
         <>
           {!current && !history.length && !canOrganize && <p className="text-sm text-default-600">
-            An admin or editor can record a run. You can add your log to a saved recap.
+            An admin or editor can record a run.{canImportLogs && ' You can add your log to a saved recap.'}
           </p>}
           <RunHistory history={history} selectedId={selectedId} compare={compare} compareRuns={compareRuns} comparisonId={comparisonId}
             savedId={savedId} members={members} userId={user?.id} canOrganize={canOrganize} lookup={selectedLookup} />
-          {!!user && <div hidden={inRecap}>
+          {!!user && canImportLogs && <div hidden={inRecap}>
             <WeeklyMapsPanel groupId={groupId} isAdmin={role === 'admin'}
               runNames={new Map(history.map(run => [run.id, runTitle(run)]))} />
           </div>}
@@ -477,9 +487,7 @@ export function PartyRunsPage(view: RunView) {
     <DashboardPage>
       <DashboardPageHeader title="Party runs" />
       {capabilities?.supportsPartyRuns === false && (
-        <DashboardNotice title="Run recording currently supports PoE1">
-          Use the workspace switcher to choose a PoE1 workspace.
-        </DashboardNotice>
+        <DashboardNotice>Run recording is unavailable for this workspace.</DashboardNotice>
       )}
     </DashboardPage>
   )

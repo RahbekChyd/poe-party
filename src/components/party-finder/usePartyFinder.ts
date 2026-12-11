@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabase'
+import type { PoeGame } from '../../lib/poe-game'
 import type { FinderListingDetails } from './finderListingDetails'
 
 export interface FinderFields {
@@ -14,7 +15,7 @@ export interface FinderFields {
 
 export interface FinderListing extends FinderFields {
   id: string
-  game: 'poe1'
+  game: PoeGame
   league: string
   is_private: boolean
   expires_at: string
@@ -58,7 +59,7 @@ interface FinderLeagueDirectory {
 }
 
 function finderQueryScope(userId: FinderUserId) {
-  return userId ? [...privateKey, userId, 'poe1'] as const : [...publicKey, 'poe1'] as const
+  return userId ? [...privateKey, userId] as const : publicKey
 }
 
 async function finderRpc<T>(name: string, args?: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
@@ -125,9 +126,10 @@ export function usePartyFinderWorkspace(userId: FinderUserId, groupId: string | 
 
 export function usePartyFinderLeagueDirectory(
   userId: FinderUserId,
-  { enabled = true, suggestCharacter = false }: { enabled?: boolean; suggestCharacter?: boolean } = {},
+  { game = 'poe1', enabled = true, suggestCharacter = false }:
+    { game?: PoeGame; enabled?: boolean; suggestCharacter?: boolean } = {},
 ) {
-  const queryKey = [...finderQueryScope(userId), 'leagues', suggestCharacter] as const
+  const queryKey = [...finderQueryScope(userId), game, 'leagues', suggestCharacter] as const
   return useQuery({
     queryKey,
     queryFn: async ({ signal, client }) => {
@@ -135,7 +137,7 @@ export function usePartyFinderLeagueDirectory(
       const fetchSuggestion = !!userId && suggestCharacter && (!previous || previous.account_unavailable)
       const { data, error } = await supabase.functions.invoke<FinderLeagueDirectory>('poe-public-leagues', {
         body: {
-          game: 'poe1',
+          game,
           purpose: 'party-finder',
           include_account: !!userId,
           suggest_character: !!fetchSuggestion,
@@ -158,12 +160,15 @@ export function usePartyFinderLeagueDirectory(
   })
 }
 
-export function usePartyFinderListings(league: string | undefined, userId: FinderUserId) {
+export function usePartyFinderListings(game: PoeGame, league: string | undefined, userId: FinderUserId) {
   return useQuery({
-    queryKey: [...finderQueryScope(userId), 'listings', league],
+    queryKey: [...finderQueryScope(userId), game, 'listings', league],
     queryFn: async ({ signal }) => {
-      const listings = await finderRpc<FinderListing[]>('list_party_finder_listings', { p_league: league }, signal)
-      return userId ? listings : listings.filter((listing) => !listing.is_private)
+      const listings = await finderRpc<FinderListing[]>('list_party_finder_listings', {
+        p_league: league,
+        ...(game === 'poe2' && { p_game: game }),
+      }, signal)
+      return listings.filter(listing => listing.game === game && (!listing.is_private || (userId && game === 'poe1')))
     },
     enabled: userId !== undefined && !!league,
     staleTime: 30_000,
@@ -185,20 +190,24 @@ export function usePartyFinderListing(listingId: string, userId: FinderUserId, e
   })
 }
 
-export function usePartyFinderGroups(userId: FinderUserId, league: string | undefined) {
+export function usePartyFinderGroups(userId: FinderUserId, game: PoeGame, league: string | undefined) {
   return useQuery({
-    queryKey: [...finderQueryScope(userId), 'groups', league],
-    queryFn: ({ signal }) => finderRpc<FinderGroup[]>('my_party_finder_groups', { p_league: league }, signal),
+    queryKey: [...finderQueryScope(userId), game, 'groups', league],
+    queryFn: ({ signal }) => finderRpc<FinderGroup[]>('my_party_finder_groups', {
+      p_league: league,
+      ...(game === 'poe2' && { p_game: game }),
+    }, signal),
     enabled: !!userId && !!league,
     refetchInterval: userId ? 60_000 : false,
     gcTime: 0,
   })
 }
 
-export function usePartyFinderApplications(userId: FinderUserId, enabled: boolean) {
+export function usePartyFinderApplications(userId: FinderUserId, game: PoeGame, enabled: boolean) {
   return useQuery({
-    queryKey: [...finderQueryScope(userId), 'applications'],
-    queryFn: ({ signal }) => finderRpc<FinderApplication[]>('my_party_finder_applications', undefined, signal),
+    queryKey: [...finderQueryScope(userId), game, 'applications'],
+    queryFn: ({ signal }) => finderRpc<FinderApplication[]>('my_party_finder_applications',
+      game === 'poe2' ? { p_game: game } : undefined, signal),
     enabled: !!userId && enabled,
     refetchInterval: userId ? 60_000 : false,
     gcTime: 0,
