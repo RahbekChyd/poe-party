@@ -64,14 +64,13 @@ const FAQ_ITEMS: FaqItem[] = [
     answer: (
       <>
         <p>
-          PoE Party supports Path of Exile 1 and has a capability-limited Path of Exile 2 beta for
-          accounts included in the current rollout. PoE2 workspaces support character sync, market
-          overview, public discovery, strategy basics, and shared planning.
+          Both games support party workspaces, character sync, shared strategies, gear suggestions,
+          and public-league recruitment. PoE2 workspace availability follows the current rollout.
+          When Party Runs is enabled, both games support private timers and manual recaps.
         </p>
         <p>
-          PoE2 does not currently support PoE1 stash snapshots, group wealth history, atlas and
-          scarab planning, or optimizer and trade-analysis workflows. Those features remain PoE1
-          only unless upstream integrations are separately validated.
+          PoE1 also supports automatic stash snapshots, group wealth history, Atlas and Thread
+          planning, and upgrade analysis.
         </p>
       </>
     ),

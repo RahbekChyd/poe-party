@@ -27,7 +27,7 @@ export function GuestDirectoryPage() {
   const [mode, setMode] = useState<Mode>('characters')
   const [query, setQuery] = useState('')
   const debouncedQuery = useDebouncedValue(query, 250)
-  const { canUsePoe2, availableGames } = usePoeGameAccess()
+  const { canUsePoe2, availableGames } = usePoeGameAccess({ publicDiscovery: true })
   const {
     leagues,
     selectedGame,

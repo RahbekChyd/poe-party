@@ -31,7 +31,7 @@ type StageFilter = StrategyContentStage | 'all'
 export function GuestStrategiesPage() {
   const [stageFilter, setStageFilter] = useState<StageFilter>('all')
   const [search, setSearch] = useState('')
-  const { canUsePoe2, availableGames } = usePoeGameAccess()
+  const { canUsePoe2, availableGames } = usePoeGameAccess({ publicDiscovery: true })
   const {
     leagues,
     selectedGame,

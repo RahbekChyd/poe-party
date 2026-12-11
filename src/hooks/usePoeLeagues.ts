@@ -49,8 +49,8 @@ async function fetchPoeLeagues(game: PoeGame): Promise<PoeLeagueOption[]> {
   ]
 }
 
-async function fetchAccountLeagues(): Promise<PoeLeagueOption[]> {
-  const { data, error } = await supabase.functions.invoke('poe-account-leagues')
+async function fetchAccountLeagues(game: PoeGame): Promise<PoeLeagueOption[]> {
+  const { data, error } = await supabase.functions.invoke('poe-account-leagues', { body: { game } })
   if (error) throw error
 
   const leagues = Array.isArray(data?.leagues) ? (data.leagues as PoeApiLeague[]) : []
@@ -88,7 +88,7 @@ async function fetchPreferredLeagues(game: PoeGame, hasOAuthAccess: boolean): Pr
   }
 
   try {
-    const accountLeagues = await fetchAccountLeagues()
+    const accountLeagues = await fetchAccountLeagues(game)
     if (accountLeagues.length > 0) {
       return accountLeagues
     }

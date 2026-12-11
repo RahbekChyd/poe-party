@@ -94,7 +94,7 @@ function TeammateActions({ inviteCode, showFinder }: { inviteCode?: string; show
   )
 }
 
-function Poe1TeammateActions({ inviteCode }: { inviteCode?: string }) {
+function WorkspaceTeammateActions({ inviteCode }: { inviteCode?: string }) {
   const eligibility = useSingleMemberWorkspaces()
   const showFinder = eligibility.isSuccess && eligibility.isFetchedAfterMount && eligibility.data
   return <TeammateActions inviteCode={inviteCode} showFinder={showFinder} />
@@ -348,8 +348,8 @@ export function OverviewPage() {
         )}
       />
 
-      {game === 'poe1'
-        ? <Poe1TeammateActions key={group?.id} inviteCode={inviteCode} />
+      {game
+        ? <WorkspaceTeammateActions key={group?.id} inviteCode={inviteCode} />
         : <TeammateActions key={group?.id} inviteCode={inviteCode} />}
 
       {!isMarketOnly && valuationPartial && (

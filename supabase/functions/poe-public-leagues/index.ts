@@ -97,8 +97,8 @@ Deno.serve(async (req) => {
   const game = normalizePoeGame(body?.game)
 
   if (body?.purpose === 'party-finder') {
-    if (game !== 'poe1' || req.method !== 'POST') {
-      return new Response(JSON.stringify({ error: 'Finder uses a PoE1 league' }), {
+    if (req.method !== 'POST' || (body.game != null && body.game !== 'poe1' && body.game !== 'poe2')) {
+      return new Response(JSON.stringify({ error: 'Choose a supported game for Finder' }), {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
@@ -107,9 +107,10 @@ Deno.serve(async (req) => {
     try {
       return await finderLeagueDirectory(
         req,
+        game,
         body.include_account === true,
         body.suggest_character === true,
-        async () => (await getPublicLeagues('poe1')).leagues,
+        async () => (await getPublicLeagues(game)).leagues,
       )
     } catch {
       console.error('Finder league directory failed')

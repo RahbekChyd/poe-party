@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Button } from '@heroui/react/button'
 import { Link } from '@tanstack/react-router'
 import { Copy } from 'lucide-react'
+import { getPoeGameShortLabel } from '../../lib/poe-game'
 import logo from '../../assets/poe-party-logo.png'
 import { DashboardPage } from '../ui/dashboard'
 import { finderListingFacts } from './finderListingDetails'
@@ -55,14 +56,15 @@ export function ListingFacts({ listing }: { listing: FinderListing }) {
 
 export function ShareListingButton({ listing }: { listing: FinderListing }) {
   const [copyStatus, setCopyStatus] = useState<'copied' | 'failed'>()
+  const canCopyDiscordPost = listing.game === 'poe1' && !listing.is_private
 
   async function copyPost() {
     const url = new URL(listingPath(listing.id), window.location.origin)
-    const post = listing.is_private ? url.href : [
-      `${listing.title} — PoE1 · ${listing.league}`,
+    const post = canCopyDiscordPost ? [
+      `${listing.title} — ${getPoeGameShortLabel(listing.game)} · ${listing.league}`,
       ...finderListingFacts(listing).map(({ label, value }) => `${label}: ${value}`),
       url.href,
-    ].join('\n')
+    ].join('\n') : url.href
     try {
       await navigator.clipboard.writeText(post)
       setCopyStatus('copied')
@@ -75,11 +77,11 @@ export function ShareListingButton({ listing }: { listing: FinderListing }) {
     <div className="flex flex-wrap items-center gap-3">
       <Button variant="secondary" className="min-h-11" onPress={() => void copyPost()}>
         <Copy size={16} aria-hidden="true" />
-        {listing.is_private ? 'Copy listing link' : 'Copy Discord post'}
+        {canCopyDiscordPost ? 'Copy Discord post' : 'Copy listing link'}
       </Button>
       <span role="status" className="text-sm text-default-600">
         {copyStatus === 'copied'
-          ? (listing.is_private ? 'Listing link copied.' : 'Discord post copied.')
+          ? (canCopyDiscordPost ? 'Discord post copied.' : 'Listing link copied.')
           : copyStatus === 'failed' ? 'Couldn’t copy the listing.' : ''}
       </span>
       {copyStatus === 'failed' && (

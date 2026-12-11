@@ -7,6 +7,7 @@ export interface PoeGameCapabilities {
   supportsStashSnapshots: boolean
   supportsGroupEconomy: boolean
   supportsPartyRuns: boolean
+  supportsPartyRunLogImport: boolean
   supportsAtlasTree: boolean
   supportsMapInvestmentPlanning: boolean
   supportsOptimizer: boolean
@@ -21,6 +22,7 @@ const POE_GAME_CAPABILITIES: Record<PoeGame, PoeGameCapabilities> = {
     supportsStashSnapshots: true,
     supportsGroupEconomy: true,
     supportsPartyRuns: true,
+    supportsPartyRunLogImport: true,
     supportsAtlasTree: true,
     supportsMapInvestmentPlanning: true,
     supportsOptimizer: true,
@@ -32,7 +34,8 @@ const POE_GAME_CAPABILITIES: Record<PoeGame, PoeGameCapabilities> = {
     supportsAccountLeagues: false,
     supportsStashSnapshots: false,
     supportsGroupEconomy: false,
-    supportsPartyRuns: false,
+    supportsPartyRuns: true,
+    supportsPartyRunLogImport: false,
     supportsAtlasTree: false,
     supportsMapInvestmentPlanning: false,
     supportsOptimizer: false,
@@ -55,7 +58,7 @@ export const POE_GAME_OPTIONS: Array<{
   {
     id: 'poe2',
     label: 'Path of Exile 2',
-    description: 'Character sync, shared planning, and market overview without PoE1-only systems.',
+    description: 'Sync characters, share strategies, and follow the currency market.',
   },
 ]
 
@@ -82,8 +85,11 @@ export function canUsePoe2FromAccountName(value: string | null | undefined): boo
   )
 }
 
-export function getAvailablePoeGameOptions(poeAccountName: string | null | undefined) {
-  return canUsePoe2FromAccountName(poeAccountName)
+export function getAvailablePoeGameOptions(
+  poeAccountName: string | null | undefined,
+  publicDiscovery = false,
+) {
+  return ((publicDiscovery && ALLOW_ALL_POE2_ACCOUNTS) || canUsePoe2FromAccountName(poeAccountName))
     ? POE_GAME_OPTIONS
     : POE_GAME_OPTIONS.filter((game) => game.id === 'poe1')
 }

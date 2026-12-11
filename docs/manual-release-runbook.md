@@ -195,6 +195,16 @@ Privately verify the database setting `app.allowed_poe2_accounts` matches the in
 account list (or `*`) before accepting PoE2 workspace creation. The public repo does not currently
 provide a hosted-setting operator; treat any frontend/database mismatch as a release blocker.
 
+For PoE2, apply the reviewed migrations before deploying the matching `poe-public-leagues`,
+`poe-account-leagues`, and `poe-sync-character-profile` functions and frontend. Start with two
+allowlisted staging accounts. Verify GGG returns the active PoE2 public league, create and join a
+PoE2 party, sync a character with skills, publish and apply to a Finder listing, and complete a
+manual run with `VITE_PARTY_RUNS_ENABLED=true`. Check that a PoE1 workspace with the same league
+name keeps its own listings. With a staging account known to belong to a PoE2 private league,
+call `poe-account-leagues` using `{ "game": "poe2" }` to check the OAuth response before enabling
+account-specific PoE2 league choices. Use `*` in both workspace gates for broad rollout after
+staging acceptance and production approval.
+
 ## 9. Run staging acceptance
 
 Use anonymous browsing plus at least two accounts in different workspaces. Test desktop, 768 px,

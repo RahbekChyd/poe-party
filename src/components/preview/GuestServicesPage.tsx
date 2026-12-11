@@ -22,7 +22,7 @@ import { ResponsiveFilter } from '../ui/ResponsiveFilter'
 type TypeFilter = ServiceType | 'all'
 
 export function GuestServicesPage() {
-  const { canUsePoe2, availableGames } = usePoeGameAccess()
+  const { canUsePoe2, availableGames } = usePoeGameAccess({ publicDiscovery: true })
   const {
     leagues,
     selectedGame,

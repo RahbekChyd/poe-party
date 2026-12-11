@@ -10,7 +10,8 @@ import { corsHeaders, handleCors } from '../_shared/cors.ts'
 import { ensureFreshPoeAccessToken } from '../_shared/poe-token-store.ts'
 import { requireAuthenticatedUser } from '../_shared/request-auth.ts'
 import { normalizeCharacterClassInfo } from '../_shared/poe-character-class.ts'
-import { getPoeRealm, normalizePoeGame } from '../_shared/poe-game.ts'
+import { getPoeRealm, normalizePoeGame, type PoeGame } from '../_shared/poe-game.ts'
+import { getPoe2EquipmentSlot } from '../_shared/poe2-character-profile.ts'
 import { normalizePoeItemModLines, getPoeItemModLinesByFlag } from '../_shared/poe-item-mods.ts'
 
 const EQUIPMENT_SLOTS = new Set([
@@ -31,7 +32,6 @@ const EQUIPMENT_SLOTS = new Set([
 ])
 
 const JEWEL_SLOT_MARKERS = ['Passive', 'Jewel']
-const INVENTORY_SLOT_MARKERS = ['MainInventory', 'Flask', 'Map', 'Sanctum', 'Relic']
 const CLASS_IDS: Record<string, number> = {
   Scion: 0,
   Marauder: 1,
@@ -297,6 +297,9 @@ function mapProperty(property: { name: string; values?: [string, number][] }) {
 }
 
 function mapSockets(item: PoeItem) {
+  if (item.gemSockets?.length) {
+    return item.gemSockets.map((color) => ({ group: 0, color }))
+  }
   return (item.sockets ?? []).map((socket) => ({
     group: socket.group,
     color: socket.sColour ?? socket.attr ?? null,
@@ -332,7 +335,7 @@ function mapItem(item: PoeItem) {
     icon: item.icon ?? null,
     rarity: item.rarity ?? null,
     frameType: typeof item.frameType === 'number' ? item.frameType : null,
-    itemLevel: typeof item.itemLevel === 'number' ? item.itemLevel : null,
+    itemLevel: item.itemLevel ?? item.ilvl ?? null,
     identified: !!item.identified,
     corrupted: !!item.corrupted,
     fractured: !!item.fractured,
@@ -354,14 +357,23 @@ function mapItem(item: PoeItem) {
     explicitMods: normalizeModifierLines(item.explicitMods?.filter((mod) => typeof mod === 'string' || (!mod.flags?.crafted && !mod.flags?.fractured))),
     craftedMods: [...normalizeModifierLines(item.craftedMods), ...getPoeItemModLinesByFlag(item.explicitMods, 'crafted')],
     fracturedMods: [...normalizeModifierLines(item.fracturedMods), ...getPoeItemModLinesByFlag(item.explicitMods, 'fractured')],
-    enchantMods: normalizeModifierLines(item.enchantMods),
+    enchantMods: normalizeModifierLines([
+      ...(item.enchantMods ?? []),
+      ...(item.runeMods ?? []),
+      ...(item.bondedMods ?? []),
+    ]),
     veiledMods: mapVeiledMods(item),
     modifiers: collectModifierLines(item),
   }
 }
 
-function extractItems(character: PoeCharacterDetail): PoeItem[] {
-  const candidateArrays = [
+function extractItems(character: PoeCharacterDetail, game: PoeGame): PoeItem[] {
+  const candidateArrays = game === 'poe2' ? [
+    character.equipment,
+    character.jewels,
+    character.items,
+    character.inventory,
+  ] : [
     character.items,
     character.equipment,
     character.inventory,
@@ -372,7 +384,8 @@ function extractItems(character: PoeCharacterDetail): PoeItem[] {
 
   for (const candidate of candidateArrays) {
     for (const item of candidate ?? []) {
-      const key = item.id ?? `${item.inventoryId ?? 'unknown'}:${item.name}:${item.typeLine}`
+      const position = game === 'poe2' ? `:${item.x ?? ''}:${item.y ?? ''}` : ''
+      const key = item.id ?? `${item.inventoryId ?? 'unknown'}:${item.name}:${item.typeLine}${position}`
       if (!itemMap.has(key)) itemMap.set(key, item)
     }
   }
@@ -380,31 +393,38 @@ function extractItems(character: PoeCharacterDetail): PoeItem[] {
   return [...itemMap.values()]
 }
 
-function normalizeItemGroups(character: PoeCharacterDetail) {
+function normalizeItemGroups(character: PoeCharacterDetail, game: PoeGame) {
   const gear = []
   const inventory = []
   const jewels = []
+  const poe2Equipped = new Set(game === 'poe2' ? character.equipment : undefined)
+  const poe2Jewels = new Set(game === 'poe2' ? character.jewels : undefined)
 
-  for (const item of extractItems(character)) {
+  for (const item of extractItems(character, game)) {
     const slot = item.inventoryId ?? ''
     const normalized = mapItem(item)
 
+    if (poe2Jewels.has(item) || JEWEL_SLOT_MARKERS.some((marker) => slot.includes(marker))) {
+      jewels.push(normalized)
+      continue
+    }
+    if (poe2Equipped.has(item)) {
+      gear.push({ ...normalized, slot: getPoe2EquipmentSlot(item.inventoryId, item.x) })
+      continue
+    }
     if (slot && EQUIPMENT_SLOTS.has(slot)) {
       gear.push(normalized)
       continue
     }
 
-    if (JEWEL_SLOT_MARKERS.some((marker) => slot.includes(marker))) {
-      jewels.push(normalized)
-      continue
-    }
-
-    if (!slot || INVENTORY_SLOT_MARKERS.some((marker) => slot.includes(marker))) {
-      inventory.push(normalized)
-      continue
-    }
-
     inventory.push(normalized)
+  }
+
+  if (game === 'poe2') {
+    // Skills are part of the equipped build projection and share its visibility and history.
+    for (const item of Array.isArray(character.skills) ? character.skills : []) {
+      gear.push({ ...mapItem(item), slot: 'Skill' })
+    }
   }
 
   return {
@@ -418,6 +438,7 @@ function normalizePassiveTree(
   character: PoeCharacterDetail,
   activeCharacter: Record<string, unknown>,
   activeCharacterClass: string | null,
+  game: PoeGame,
 ) {
   const characterRecord: Record<string, unknown> = { ...character }
   const passives = asRecord(characterRecord.passives)
@@ -467,6 +488,12 @@ function normalizePassiveTree(
             ],
     ),
     jewelData: normalizePassiveTreeJewelData(characterRecord, passives),
+    ...(game === 'poe2' && {
+      specialisations: Object.fromEntries(['set1', 'set2', 'set3'].map((set) => [
+        set,
+        sortNumberArray(readNumberArray(asRecord(passives.specialisations), set)),
+      ])),
+    }),
     classId:
       readNumber(characterRecord, 'classId', 'class_id') ??
       (activeCharacterClass ? (CLASS_IDS[activeCharacterClass] ?? null) : null),
@@ -589,14 +616,6 @@ Deno.serve(async (req) => {
       })
     }
 
-    const { data: existingProfile } = await adminClient
-      .from('character_profile_snapshots')
-      .select('visibility')
-      .eq('user_id', authenticatedUser.id)
-      .eq('group_id', group_id)
-      .eq('character_id', activeCharacter.id)
-      .maybeSingle()
-
     const accessToken = await ensureFreshPoeAccessToken(authenticatedUser.id)
     const poeClient = new PoeApiClient(accessToken)
     const realm = getPoeRealm(game)
@@ -682,11 +701,12 @@ Deno.serve(async (req) => {
       refreshedCharacter.class ?? null,
       refreshedCharacter.ascendancy_class ?? 0,
     )
-    const { gear, inventory, jewels } = normalizeItemGroups(character)
+    const { gear, inventory, jewels } = normalizeItemGroups(character, game)
     const passiveTree = normalizePassiveTree(
       character,
       activeCharacterRecord,
       normalizedCharacter.className,
+      game,
     )
     const atlasTree =
       game === 'poe1'
@@ -703,7 +723,6 @@ Deno.serve(async (req) => {
         class: normalizedCharacter.className,
         ascendancy_class: normalizedCharacter.ascendancyClass,
         level: refreshedCharacter.level,
-        visibility: existingProfile?.visibility === 'public' ? 'public' : 'group_only',
         gear,
         inventory,
         jewels,

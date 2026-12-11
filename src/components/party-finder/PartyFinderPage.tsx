@@ -1,8 +1,10 @@
 import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { Button } from '@heroui/react/button'
-import { Link, useRouterState } from '@tanstack/react-router'
+import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import { ArrowLeft, ChevronRight, LockKeyhole, Plus, Search, Users } from 'lucide-react'
 import { getLoginHref } from '../../lib/auth-redirect'
+import { usePoeGameAccess } from '../../hooks/usePoeGameAccess'
+import { getPoeGameShortLabel, isPoeGame, POE_GAME_OPTIONS, type PoeGame } from '../../lib/poe-game'
 import { DISCORD_URL } from '../../lib/seo'
 import { useGroupStore } from '../../store/group-store'
 import { usePartyRunRankingBoards } from '../party-runs/usePartyRunRankings'
@@ -11,7 +13,7 @@ import { ListBox, SelectField } from '../ui/heroui-native'
 import { ApplicationRow, FinderOrganizer } from './FinderRecruitment'
 import { FinderLayout, ListingFacts, ShareListingButton, finderFieldClass, finderLinkClass, finderPanelClass } from './FinderShared'
 import {
-  finderLanguages, finderListingFacts, finderRegions, initialFinderListingDetails, listingRoles,
+  finderLanguages, finderListingFacts, finderRegions, finderRoleOptions, initialFinderListingDetails,
 } from './finderListingDetails'
 import {
   blankFinderFilters, finderBase, finderRoutes, listingIdPattern, listingPath, readFinderBrowseState, saveFinderBrowseState,
@@ -22,7 +24,8 @@ import {
   usePartyFinderListings, usePartyFinderUser, usePartyFinderWorkspace, type FinderListing,
 } from './usePartyFinder'
 
-function FinderChoice({ label, all, value, options, onChange }: {
+function FinderChoice({ label, all, value, options, onChange, id }: {
+  id?: string
   label: string
   all?: string
   value?: string
@@ -31,9 +34,10 @@ function FinderChoice({ label, all, value, options, onChange }: {
 }) {
   return (
     <SelectField
+      id={id}
       className="min-w-0 [&_[data-slot=select-trigger]]:min-h-11 [&_[data-slot=select-value]]:min-w-0 [&_[data-slot=select-value]]:truncate"
       label={label}
-      placeholder={all ?? 'Choose a league'}
+      placeholder={all ?? `Choose a ${label.toLowerCase()}`}
       selectedKey={value || (all ? 'all' : null)}
       isDisabled={options.length === 0}
       onSelectionChange={key => { if (typeof key === 'string') onChange(key === 'all' && all ? '' : key) }}
@@ -67,7 +71,7 @@ function FinderListingRow({ listing, userId, inWorkspace, onOpen, linkRef }: {
     <article className="min-w-0 border-b border-divider">
       <Link to={routes.detail} params={{ listingId: listing.id }} state={prev => ({
         finderFromWorkspace: prev.finderFromWorkspace,
-        finderFromBoard: { userId, board: routes.board },
+        finderFromBoard: { userId, board: routes.board, game: listing.game },
       })}
         onClick={event => onOpen(event, listing.id)} ref={linkRef} aria-labelledby={titleId}
         className="group grid min-h-24 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-md px-2 py-4 hover:bg-content1 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-primary sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_auto] sm:gap-x-5 sm:px-4"
@@ -87,25 +91,42 @@ function FinderListingRow({ listing, userId, inWorkspace, onOpen, linkRef }: {
   )
 }
 
-export function PartyFinderPage({ view, tab, inWorkspace = false }: FinderSearch & { inWorkspace?: boolean }) {
+export function PartyFinderPage({ game: requestedGame, view, tab, inWorkspace = false }: FinderSearch & { inWorkspace?: boolean }) {
   const userId = usePartyFinderUser()
   const activeGroupId = useGroupStore(state => state.activeGroupId)
+  const workspace = usePartyFinderWorkspace(userId, activeGroupId)
+  const { availableGames } = usePoeGameAccess({ publicDiscovery: true })
+  const workspaceGame = isPoeGame(workspace.data?.game) ? workspace.data.game : undefined
+  const gameOptions = workspaceGame === 'poe2' ? POE_GAME_OPTIONS : availableGames
+  const searchGame = gameOptions.some(option => option.id === requestedGame) ? requestedGame : undefined
+  const game = searchGame ?? workspaceGame ?? 'poe1'
   if (userId === undefined) {
     return <FinderLayout inWorkspace={inWorkspace}><p role="status">Loading recruiting parties…</p></FinderLayout>
   }
-  const key = `${userId ?? 'guest'}:${inWorkspace ? activeGroupId ?? '' : ''}`
-  return <FinderBoard key={key} userId={userId} activeGroupId={activeGroupId} inWorkspace={inWorkspace} view={view} tab={tab} />
+  const key = `${userId ?? 'guest'}:${inWorkspace ? activeGroupId ?? '' : ''}:${game}`
+  return <FinderBoard key={key} userId={userId} activeGroupId={activeGroupId} inWorkspace={inWorkspace}
+    game={game} searchGame={searchGame} gameOptions={gameOptions}
+    activeLeague={workspaceGame === game ? workspace.data?.league : undefined}
+    workspaceReady={!userId || !activeGroupId || !workspace.isPending} view={view} tab={tab} />
 }
 
-function FinderBoard({ userId, activeGroupId, inWorkspace, view, tab }: FinderSearch & {
+function FinderBoard({
+  userId, activeGroupId, inWorkspace, game, searchGame, gameOptions, activeLeague, workspaceReady, view, tab,
+}: {
   userId: string | null
   activeGroupId: string | null
   inWorkspace: boolean
-}) {
+  game: PoeGame
+  searchGame?: PoeGame
+  gameOptions: { id: PoeGame; label: string }[]
+  activeLeague?: string
+  workspaceReady: boolean
+} & Pick<FinderSearch, 'view' | 'tab'>) {
   const locationState = useRouterState({ select: state => state.location.state })
+  const navigate = useNavigate()
   const routes = finderRoutes(inWorkspace)
   const browseGroupId = inWorkspace ? activeGroupId : undefined
-  const [restored] = useState(() => readFinderBrowseState(userId, browseGroupId))
+  const [restored] = useState(() => readFinderBrowseState(userId, game, browseGroupId))
   const recruitmentState = locationState.finderRecruitment?.userId === userId ? locationState.finderRecruitment : undefined
   const [filters, setFilters] = useState(restored?.filters ?? blankFinderFilters)
   const [selectedLeague, setSelectedLeague] = useState(recruitmentState?.league ?? restored?.league)
@@ -115,20 +136,19 @@ function FinderBoard({ userId, activeGroupId, inWorkspace, view, tab }: FinderSe
   const didRestore = useRef(false)
   const recruitment = view === 'recruitment'
   const applicationsTab = tab ?? 'sent'
-  const workspace = usePartyFinderWorkspace(userId, activeGroupId)
-  const workspaceReady = !userId || !activeGroupId || !workspace.isPending
-  const activeLeague = workspace.data?.game === 'poe1' ? workspace.data.league : undefined
-  const directory = usePartyFinderLeagueDirectory(userId, { enabled: workspaceReady, suggestCharacter: !!userId && !workspace.data })
-  const rankingBoards = usePartyRunRankingBoards(!recruitment && directory.isSuccess)
+  const directory = usePartyFinderLeagueDirectory(userId, {
+    game, enabled: workspaceReady, suggestCharacter: !!userId && !activeLeague,
+  })
+  const rankingBoards = usePartyRunRankingBoards(game === 'poe1' && !recruitment && directory.isSuccess)
   const leagues = directory.isSuccess ? directory.data.leagues : []
   const board = leagues.find(league => league.id === selectedLeague)
     ?? leagues.find(league => league.id === activeLeague)
     ?? leagues.find(league => league.id === directory.data?.suggested_league)
     ?? leagues.find(league => !league.is_private)
     ?? leagues[0]
-  const listings = usePartyFinderListings(recruitment ? undefined : board?.id, userId)
-  const groups = usePartyFinderGroups(userId, board?.id)
-  const applications = usePartyFinderApplications(userId, directory.isSuccess && recruitment)
+  const listings = usePartyFinderListings(game, recruitment ? undefined : board?.id, userId)
+  const groups = usePartyFinderGroups(userId, game, board?.id)
+  const applications = usePartyFinderApplications(userId, game, directory.isSuccess && recruitment)
   const visibleApplications = applications.isSuccess ? applications.data.filter(application =>
     (!application.is_private || leagues.some(league => league.id === application.league))
     && (applicationsTab === 'sent' ? application.is_applicant : !application.is_applicant),
@@ -170,7 +190,7 @@ function FinderBoard({ userId, activeGroupId, inWorkspace, view, tab }: FinderSe
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return
     const scroller = event.currentTarget.closest<HTMLElement>('.workspace-reading')
     saveFinderBrowseState({
-      userId, groupId: browseGroupId, league: board?.id, filters, listingId,
+      userId, groupId: browseGroupId, game, league: board?.id, filters, listingId,
       scrollTop: scroller?.scrollTop ?? window.scrollY,
       rowTop: event.currentTarget.getBoundingClientRect().top,
     })
@@ -180,15 +200,27 @@ function FinderBoard({ userId, activeGroupId, inWorkspace, view, tab }: FinderSe
     setFilters(current => ({ ...current, [key]: value }))
   }
 
+  const gamePicker = gameOptions.length > 1 && (
+    <FinderChoice id="finder-game" label="Game" value={game} options={gameOptions} onChange={choice => {
+      if (!isPoeGame(choice) || choice === game) return
+      void navigate({
+        to: routes.board, search: { game: choice, view, tab }, replace: true,
+        state: prev => ({ finderFromWorkspace: prev.finderFromWorkspace }),
+      }).then(() => {
+        requestAnimationFrame(() => document.getElementById('finder-game')?.focus())
+      })
+    }} />
+  )
+
   return (
     <FinderLayout inWorkspace={inWorkspace} signedIn={!!userId} fromWorkspace={locationState.finderFromWorkspace}>
       <DashboardPageHeader
         title={recruitment ? 'Recruitment' : 'Find a party'}
-        description={recruitment ? undefined : 'Find a PoE1 farming party by league and open role.'}
-        actions={!recruitment && (!!rankingBoards.data?.length || postingGroup) && (
+        description={recruitment ? undefined : 'Find a farming party by league and open role.'}
+        actions={!recruitment && ((game === 'poe1' && !!rankingBoards.data?.length) || postingGroup) && (
           <div className="flex flex-wrap gap-2">
-            {!!rankingBoards.data?.length && <Link to="/party-rankings" className="button button--secondary min-h-11">Weekly rankings</Link>}
-            {postingGroup && <Link to={routes.board} search={{ view: 'recruitment' }}
+            {game === 'poe1' && !!rankingBoards.data?.length && <Link to="/party-rankings" className="button button--secondary min-h-11">Weekly rankings</Link>}
+            {postingGroup && <Link to={routes.board} search={{ game: searchGame, view: 'recruitment' }}
               state={prev => ({ finderFromWorkspace: prev.finderFromWorkspace })} className="button button--primary min-h-11"
               onClick={() => setPostingGroupId(postingGroup.id)}>
               {!postingGroup.listing_open && <Plus size={16} aria-hidden="true" />}
@@ -199,11 +231,11 @@ function FinderBoard({ userId, activeGroupId, inWorkspace, view, tab }: FinderSe
       />
       {userId && (
         <nav aria-label="Finder" className="flex gap-2 border-b border-divider">
-          <Link to={routes.board} search={{ view: undefined, tab: undefined }} activeOptions={{ exact: true, explicitUndefined: true }} aria-current={!recruitment ? 'page' : undefined}
+          <Link to={routes.board} search={{ game: searchGame, view: undefined, tab: undefined }} activeOptions={{ exact: true, explicitUndefined: true }} aria-current={!recruitment ? 'page' : undefined}
             className="inline-flex min-h-11 items-center border-b-2 border-transparent px-3 text-sm font-medium text-default-600 hover:text-foreground aria-[current=page]:border-accent aria-[current=page]:text-brand-readable"
             state={prev => ({ finderFromWorkspace: prev.finderFromWorkspace })}
             onClick={() => setPostingGroupId(undefined)}>Browse parties</Link>
-          <Link to={routes.board} search={{ view: 'recruitment' }} aria-current={recruitment ? 'page' : undefined}
+          <Link to={routes.board} search={{ game: searchGame, view: 'recruitment' }} aria-current={recruitment ? 'page' : undefined}
             className="inline-flex min-h-11 items-center border-b-2 border-transparent px-3 text-sm font-medium text-default-600 hover:text-foreground aria-[current=page]:border-accent aria-[current=page]:text-brand-readable"
             state={prev => ({ finderFromWorkspace: prev.finderFromWorkspace })}
             onClick={() => setPostingGroupId(undefined)}>Recruitment</Link>
@@ -225,6 +257,7 @@ function FinderBoard({ userId, activeGroupId, inWorkspace, view, tab }: FinderSe
           <div className="grid min-w-0 gap-7 @min-[54rem]:grid-cols-2">
             <section aria-labelledby="finder-listing-heading" className="min-w-0 space-y-4">
               <h2 id="finder-listing-heading" className="text-xl font-semibold">Your listings</h2>
+              {gamePicker}
               <FinderChoice label="League" value={board?.id} onChange={league => {
                 setSelectedLeague(league)
                 setPostingGroupId(undefined)
@@ -233,13 +266,13 @@ function FinderBoard({ userId, activeGroupId, inWorkspace, view, tab }: FinderSe
               {groups.isPending && board && <p role="status">Loading your listings…</p>}
               {groups.isError && <FinderRetry message="Couldn’t load your listings." retry={() => void groups.refetch()} />}
               {groups.isSuccess && !finderGroups.length && <p className="text-sm text-default-600">You don’t manage a party in this league.</p>}
-              {finderGroups.map(group => <FinderOrganizer key={group.id} group={group} inWorkspace={inWorkspace} startEditing={postingGroupId === group.id} />)}
+              {finderGroups.map(group => <FinderOrganizer key={group.id} game={game} group={group} inWorkspace={inWorkspace} startEditing={postingGroupId === group.id} />)}
             </section>
             <section aria-labelledby="finder-applications" className="min-w-0">
               <h2 id="finder-applications" className="text-xl font-semibold">Applications</h2>
               <nav className="mt-3 flex gap-2 border-b border-divider" aria-label="Applications">
                 {(['sent', 'received'] as const).map(item =>
-                  <Link key={item} to={routes.board} search={{ view: 'recruitment', tab: item === 'sent' ? undefined : item }}
+                  <Link key={item} to={routes.board} search={{ game: searchGame, view: 'recruitment', tab: item === 'sent' ? undefined : item }}
                     activeOptions={{ exact: true, explicitUndefined: true }}
                     state={prev => ({ finderFromWorkspace: prev.finderFromWorkspace })}
                     aria-current={applicationsTab === item ? 'page' : undefined}
@@ -258,10 +291,13 @@ function FinderBoard({ userId, activeGroupId, inWorkspace, view, tab }: FinderSe
               ))}
             </section>
           </div>
-        ) : <a className={finderLinkClass} href={getLoginHref(`${routes.board}?view=recruitment`)}>Sign in with PoE to manage recruitment</a>
+        ) : <a className={finderLinkClass} href={getLoginHref(`${routes.board}?view=recruitment${searchGame ? `&game=${searchGame}` : ''}`)}>Sign in with PoE to manage recruitment</a>
       ) : (
         <>
-          <div className="grid min-w-0 grid-cols-1 items-end gap-3 @min-[36rem]:grid-cols-[minmax(10rem,1fr)_minmax(0,1.5fr)] @min-[54rem]:grid-cols-[minmax(10rem,1fr)_minmax(0,1.5fr)_repeat(3,minmax(0,0.8fr))]">
+          <div className={`grid min-w-0 grid-cols-1 items-end gap-3 ${gamePicker
+            ? '@min-[36rem]:grid-cols-[minmax(8rem,0.8fr)_minmax(10rem,1fr)_minmax(0,1.4fr)]'
+            : '@min-[36rem]:grid-cols-[minmax(10rem,1fr)_minmax(0,1.5fr)] @min-[54rem]:grid-cols-[minmax(10rem,1fr)_minmax(0,1.5fr)_repeat(3,minmax(0,0.8fr))]'}`}>
+            {gamePicker}
             <FinderChoice label="League" value={board?.id} onChange={setSelectedLeague}
               options={leagues.map(({ id, is_private }) => ({ id, label: is_private ? `${id} · Private league` : id }))} />
             <label className="min-w-0 space-y-1 text-sm font-medium">
@@ -272,8 +308,8 @@ function FinderBoard({ userId, activeGroupId, inWorkspace, view, tab }: FinderSe
                   value={filters.term} placeholder="Search title or notes" onChange={event => changeFilter('term', event.target.value)} />
               </span>
             </label>
-            <div className="grid grid-cols-3 gap-3 @min-[36rem]:col-span-2 @min-[54rem]:col-span-3">
-              <FinderChoice label="Role" all="Any" value={filters.role} options={listingRoles} onChange={value => changeFilter('role', value)} />
+            <div className={`grid grid-cols-3 gap-3 ${gamePicker ? '@min-[36rem]:col-span-3' : '@min-[36rem]:col-span-2 @min-[54rem]:col-span-3'}`}>
+              <FinderChoice label="Role" all="Any" value={filters.role} options={finderRoleOptions(game, true)} onChange={value => changeFilter('role', value)} />
               <FinderChoice label="Region" all="Any" value={filters.region} options={finderRegions} onChange={value => changeFilter('region', value)} />
               <FinderChoice label="Language" all="Any" value={filters.language} options={finderLanguages} onChange={value => changeFilter('language', value)} />
             </div>
@@ -287,7 +323,7 @@ function FinderBoard({ userId, activeGroupId, inWorkspace, view, tab }: FinderSe
                 <Users size={20} className="text-brand-readable" aria-hidden="true" />
                 <h2 className="text-lg font-semibold">No parties recruiting yet</h2>
                 <p className="text-sm text-default-600 wrap-anywhere">{board.id}</p>
-                {!postingGroup && !board.is_private && (
+                {game === 'poe1' && !postingGroup && !board.is_private && (
                   <a className={`inline-flex min-h-11 items-center ${finderLinkClass}`} href={DISCORD_URL} target="_blank" rel="noreferrer">PoE Party Discord</a>
                 )}
               </div>
@@ -337,13 +373,25 @@ function ListingDetail({ listingId, userId, inWorkspace }: { listingId: string; 
   const validId = listingIdPattern.test(listingId)
   const locationState = useRouterState({ select: state => state.location.state })
   const routes = finderRoutes(inWorkspace)
-  const directory = usePartyFinderLeagueDirectory(userId, { enabled: validId })
-  const listingQuery = usePartyFinderListing(listingId, userId, validId && directory.isSuccess)
+  const historyBoard = locationState.finderFromBoard
+  const returnToBoard = historyBoard?.userId === userId && (historyBoard.board ?? finderBase) === routes.board
+  const verifyPrivateLeagues = validId && !!userId && !(returnToBoard && historyBoard.game === 'poe2')
+  const directory = usePartyFinderLeagueDirectory(userId, { enabled: verifyPrivateLeagues })
+  const listingEnabled = validId && (!verifyPrivateLeagues || directory.isSuccess || directory.isError)
+  const listingQuery = usePartyFinderListing(listingId, userId, listingEnabled)
   const candidate = listingQuery.data
-  const listing = listingQuery.isSuccess && directory.isSuccess && candidate &&
-    (!candidate.is_private || directory.data.leagues.some(league => league.id === candidate.league)) ? candidate : null
-  const groups = usePartyFinderGroups(userId, listing?.league)
-  const applications = usePartyFinderApplications(userId, !!listing)
+  const listing = listingQuery.isSuccess && candidate && (
+    !candidate.is_private ||
+    (candidate.game === 'poe1' && verifyPrivateLeagues && directory.isSuccess &&
+      directory.data.leagues.some(league => league.is_private && league.id === candidate.league))
+  ) ? candidate : null
+  const listingGame = listing?.game ?? 'poe1'
+  const activeGroupId = useGroupStore(state => state.activeGroupId)
+  const workspace = usePartyFinderWorkspace(userId, activeGroupId)
+  const searchGame = listing && (listingGame === 'poe2' || workspace.data?.game === 'poe2') ? listingGame : undefined
+  const groups = usePartyFinderGroups(userId, listingGame, listing?.league)
+  const applications = usePartyFinderApplications(userId, listingGame, !!listing)
+  const leagueAccessUnavailable = verifyPrivateLeagues && (directory.isError || directory.data?.account_unavailable)
   const existingApplication = applications.data?.find(item => item.is_applicant && item.listing_id === listingId)
   const managesListing = groups.data?.some(group => group.listing_id === listingId)
   const action = usePartyFinderAction()
@@ -364,16 +412,13 @@ function ListingDetail({ listingId, userId, inWorkspace }: { listingId: string; 
   }, [submitted])
 
   async function retryListing() {
-    const refreshedDirectory = await directory.refetch()
-    if (refreshedDirectory.isSuccess && directory.isSuccess) await listingQuery.refetch()
+    if (verifyPrivateLeagues) await directory.refetch()
+    await listingQuery.refetch()
   }
-
-  const historyBoard = locationState.finderFromBoard
-  const returnToBoard = historyBoard?.userId === userId && (historyBoard.board ?? finderBase) === routes.board
 
   return (
     <FinderLayout inWorkspace={inWorkspace} signedIn={!!userId} fromWorkspace={locationState.finderFromWorkspace}>
-      <Link to={routes.board} search={{}} state={prev => ({ finderFromWorkspace: prev.finderFromWorkspace })}
+      <Link to={routes.board} search={{ game: searchGame }} state={prev => ({ finderFromWorkspace: prev.finderFromWorkspace })}
         className={`inline-flex min-h-11 items-center gap-2 text-sm font-medium ${finderLinkClass}`}
         onClick={event => {
           if (!returnToBoard || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return
@@ -381,12 +426,12 @@ function ListingDetail({ listingId, userId, inWorkspace }: { listingId: string; 
           window.history.back()
         }}
       ><ArrowLeft size={16} aria-hidden="true" />Find a party</Link>
-      {validId && (directory.isPending || (directory.isSuccess && listingQuery.isPending)) && <p role="status">Loading listing…</p>}
-      {(directory.isError || listingQuery.isError || (!listing && directory.data?.account_unavailable)) && (
-        <FinderRetry message={directory.data?.account_unavailable ? 'Couldn’t verify your league access.' : 'Couldn’t load this listing.'}
+      {validId && listingQuery.isPending && <p role="status">Loading listing…</p>}
+      {!listing && (listingQuery.isError || (listingQuery.isSuccess && leagueAccessUnavailable)) && (
+        <FinderRetry message={leagueAccessUnavailable ? 'Couldn’t verify your league access.' : 'Couldn’t load this listing.'}
           retry={() => void retryListing()} />
       )}
-      {(!validId || (directory.isSuccess && !directory.data.account_unavailable && listingQuery.isSuccess && !listing)) && (
+      {(!validId || (listingQuery.isSuccess && !listing && !leagueAccessUnavailable)) && (
         <div className="space-y-2">
           <h1 className="text-xl font-semibold">This listing is no longer available.</h1>
           {validId && userId === null && (
@@ -400,7 +445,7 @@ function ListingDetail({ listingId, userId, inWorkspace }: { listingId: string; 
             <h1 ref={heading} tabIndex={-1} className="dashboard-page-title wrap-anywhere">{listing.title}</h1>
             <p className="flex items-start gap-2 text-sm text-default-600 wrap-anywhere">
               {listing.is_private && <LockKeyhole size={15} className="mt-0.5 shrink-0" aria-hidden="true" />}
-              <span className="min-w-0">PoE1 · {listing.league}{listing.is_private ? ' · Private league' : ''}</span>
+              <span className="min-w-0">{getPoeGameShortLabel(listing.game)} · {listing.league}{listing.is_private ? ' · Private league' : ''}</span>
             </p>
             {longListing && <Button variant="secondary" className="mt-1 min-h-11 @min-[54rem]:hidden" onPress={() => {
               trialPanel.current?.focus({ preventScroll: true })
@@ -418,7 +463,7 @@ function ListingDetail({ listingId, userId, inWorkspace }: { listingId: string; 
               <section ref={trialPanel} tabIndex={-1} className={`${finderPanelClass} space-y-3`} aria-label="Trial application">
                 <h2 className="text-xl font-semibold">{managesListing ? 'You manage this listing' : 'Apply for a trial run'}</h2>
                 {managesListing && userId ? (
-                  <Link to={routes.board} search={{ view: 'recruitment' }} className={finderLinkClass}
+                  <Link to={routes.board} search={{ game: searchGame, view: 'recruitment' }} className={finderLinkClass}
                     state={prev => ({ finderFromWorkspace: prev.finderFromWorkspace, finderRecruitment: { userId, league: listing.league } })}
                   >View Finder activity</Link>
                 ) : !userId ? (
@@ -433,7 +478,7 @@ function ListingDetail({ listingId, userId, inWorkspace }: { listingId: string; 
                       {submitted ? 'Application sent.' : 'Your application'}
                     </p>
                     {existingApplication && <p className="text-sm capitalize text-default-600">{existingApplication.status}</p>}
-                    <Link to={routes.board} search={{ view: 'recruitment', tab: 'sent' }} className={finderLinkClass}
+                    <Link to={routes.board} search={{ game: searchGame, view: 'recruitment', tab: 'sent' }} className={finderLinkClass}
                       state={prev => ({
                         finderFromWorkspace: prev.finderFromWorkspace,
                         finderRecruitment: { userId, applicationListingId: listingId },

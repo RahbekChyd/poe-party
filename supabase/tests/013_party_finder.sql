@@ -66,7 +66,7 @@ SELECT throws_ok($$ SELECT public.publish_party_finder_listing(
 SELECT throws_ok($$ SELECT public.publish_party_finder_listing(
   '13300000-0000-0000-0000-000000000005', 'Forbidden', 'Support', 'T16 maps',
   '20:00 CET', 'Frankfurt', 'English', 'Even split'
-) $$, '42501', 'This party cannot publish a Finder listing', 'PoE2 parties cannot publish');
+) $$, '42501', 'This party cannot publish a Finder listing', 'PoE1 league verification cannot qualify a PoE2 party');
 SELECT throws_ok($$ SELECT public.apply_to_party_finder_listing(
   '13400000-0000-0000-0000-000000000001', 'My own group'
 ) $$, '42501', 'This listing is unavailable for applications', 'Current group members cannot apply');

@@ -10,6 +10,20 @@ const standardListing = {
   title: 'Standard map party',
   league: standardWorkspace.league,
 }
+const poe2Listing = {
+  ...standardListing,
+  id: '550e8400-e29b-41d4-a716-446655440003',
+  title: 'PoE2 Waystone party',
+  game: 'poe2',
+  details: {
+    roles: ['mapper', 'debuff_support'],
+    play_times: [],
+    time_zone: 'UTC',
+    region: 'europe',
+    languages: ['en', 'de'],
+    other: '',
+  },
+}
 const privateWorkspace = {
   ...covensWorkspace,
   name: 'Fixture private party',
@@ -147,6 +161,99 @@ test('anonymous players can switch between public league boards', async ({ page 
   await expect(page.getByRole('link', { name: standardListing.title })).toBeVisible()
   await expect(page.getByRole('link', { name: listing.title })).toHaveCount(0)
   await expect(page.getByText(privateListing.title)).toHaveCount(0)
+})
+
+test('switching games isolates same-name Finder leagues and preserves PoE2 share links', async ({ page }) => {
+  await page.route('**/functions/v1/poe-public-leagues', route => {
+    const body = route.request().postDataJSON()
+    if (body?.purpose !== 'party-finder') return route.fallback()
+    return route.fulfill({ json: {
+      leagues: [{ id: 'Standard', is_private: false }],
+      suggested_league: null,
+    } })
+  })
+  await page.route('**/rest/v1/rpc/list_party_finder_listings', route => {
+    const { p_game = 'poe1', p_league } = route.request().postDataJSON()
+    expect(p_league).toBe('Standard')
+    return route.fulfill({ json: p_game === 'poe2' ? [poe2Listing] : [standardListing] })
+  })
+  await page.route('**/rest/v1/rpc/get_party_finder_listing', route => {
+    expect(route.request().postDataJSON()).toEqual({ p_listing_id: poe2Listing.id })
+    return route.fulfill({ json: poe2Listing })
+  })
+  await page.goto('/party-finder')
+  await expect(page.getByRole('link', { name: standardListing.title, exact: true })).toBeVisible()
+  await page.getByRole('button', { name: /\bGame$/ }).click()
+  await page.getByRole('option', { name: 'Path of Exile 2', exact: true }).click()
+  const poe2Link = page.getByRole('link', { name: poe2Listing.title, exact: true })
+  await expect(poe2Link).toBeVisible()
+  await expect(page.getByRole('link', { name: standardListing.title, exact: true })).toHaveCount(0)
+  await expect(leaguePicker(page)).toContainText('Standard')
+  await expect(page.getByRole('button', { name: /\bGame$/ })).toContainText('Path of Exile 2')
+  await expect(page.getByRole('button', { name: /\bGame$/ })).toBeFocused()
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+  }
+  await poe2Link.click()
+  await expect(page).toHaveURL(`/party-finder/${poe2Listing.id}`)
+  await expect(page.getByText('PoE2 · Standard', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Copy listing link' })).toBeVisible()
+  await page.getByRole('link', { name: 'Find a party', exact: true }).click()
+  await expect(page).toHaveURL('/party-finder?game=poe2')
+  await expect(poe2Link).toBeFocused()
+  await page.goto(`/party-finder/${poe2Listing.id}`)
+  await expect(page.getByRole('heading', { name: poe2Listing.title, level: 1 })).toBeVisible()
+})
+
+test('a PoE2 workspace can publish a public listing with its own roles', async ({ page }) => {
+  const workspace = { ...standardWorkspace, id: groupId, game: 'poe2', name: 'Waystone Workspace' }
+  await mockApp(page, 'poe1', [], { workspaces: [workspace] })
+  await page.route('**/functions/v1/poe-public-leagues', route => {
+    const body = route.request().postDataJSON()
+    if (body?.purpose !== 'party-finder') return route.fallback()
+    expect(body.game).toBe('poe2')
+    return route.fulfill({ json: {
+      leagues: [{ id: 'Standard', is_private: false }],
+      suggested_league: null,
+    } })
+  })
+  let published = false
+  await page.route('**/rest/v1/rpc/my_party_finder_groups', route => {
+    expect(route.request().postDataJSON()).toEqual({ p_game: 'poe2', p_league: 'Standard' })
+    return route.fulfill({ json: [{
+      ...workspace,
+      is_private: false,
+      listing: published ? poe2Listing : null,
+      listing_id: published ? poe2Listing.id : null,
+      listing_open: published,
+    }] })
+  })
+  await page.route('**/rest/v1/rpc/publish_party_finder_listing_details', route => {
+    expect(route.request().postDataJSON()).toEqual({
+      p_group_id: groupId,
+      p_title: poe2Listing.title,
+      p_details: poe2Listing.details,
+    })
+    published = true
+    return route.fulfill({ json: poe2Listing.id })
+  })
+  await page.goto('/dashboard/party-finder?view=recruitment')
+  await expect(page.getByRole('button', { name: /\bGame$/ })).toContainText('Path of Exile 2')
+  await page.getByRole('button', { name: 'Post a listing' }).click()
+  const name = page.getByRole('textbox', { name: 'Public listing name' })
+  const editor = editorFor(page, name)
+  await editor.getByRole('button', { name: openRoles }).click()
+  await expect(page.getByRole('option', { name: 'Map clear', exact: true })).toBeVisible()
+  await expect(page.getByRole('option', { name: 'Aurabot', exact: true })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('option', { name: 'Map clear', exact: true })).not.toBeVisible()
+  await fillListing(page, name, poe2Listing.title, ['Map clear', 'Debuff support'])
+  await expect(name).toHaveValue(poe2Listing.title)
+  await editor.getByRole('button', { name: 'Publish for seven days' }).click()
+  await expect(page.getByText('Listing published.', { exact: true })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Copy listing link' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Discord/ })).toHaveCount(0)
 })
 
 for (const surface of ['public', 'workspace'] as const) {

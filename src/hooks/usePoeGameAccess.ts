@@ -1,16 +1,17 @@
 import { useMemo } from 'react'
 import { useMyProfile } from './useCurrentUser'
-import { canUsePoe2FromAccountName, getAvailablePoeGameOptions } from '../lib/poe-game'
-export function usePoeGameAccess() {
+import { getAvailablePoeGameOptions } from '../lib/poe-game'
+
+export function usePoeGameAccess({ publicDiscovery = false } = {}) {
   const { data: profile } = useMyProfile()
 
   return useMemo(() => {
     const poeAccountName = profile?.poe_account_name ?? null
-    const canUsePoe2 = canUsePoe2FromAccountName(poeAccountName)
+    const availableGames = getAvailablePoeGameOptions(poeAccountName, publicDiscovery)
 
     return {
-      canUsePoe2,
-      availableGames: getAvailablePoeGameOptions(poeAccountName),
+      canUsePoe2: availableGames.some(({ id }) => id === 'poe2'),
+      availableGames,
     }
-  }, [profile?.poe_account_name])
+  }, [profile?.poe_account_name, publicDiscovery])
 }

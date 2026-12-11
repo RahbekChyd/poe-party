@@ -1,6 +1,6 @@
 # PoE Party
 
-PoE Party is an independent, open-source workspace for Path of Exile parties. Bring your characters into a shared roster, choose a strategy for the next run, and plan upgrades together. PoE1 parties can link stash snapshots to strategies and track group wealth. PoE2 beta workspaces support shared strategy notes, character sync, and gear suggestions.
+PoE Party is an independent, open-source workspace for Path of Exile parties. Bring your characters into a shared roster, find teammates, choose a strategy for the next run, and plan upgrades together in either game. PoE1 parties can also link stash snapshots to strategies and track group wealth.
 
 Use **Create a party** to start a workspace with just you, **Redeem invitation** to join an existing workspace, or **Find a party** to look for teammates. You can invite members to a party you started on your own.
 
@@ -55,7 +55,7 @@ Important frontend variables:
 - `VITE_SUPABASE_FUNCTIONS_KEY`
 - `VITE_POE_CLIENT_ID`
 - `VITE_POE_REDIRECT_URI`
-- `VITE_POE2_ALLOWED_ACCOUNT_NAMES`: optional comma-separated PoE2 early-access account gate, or `*`.
+- `VITE_POE2_ALLOWED_ACCOUNT_NAMES`: comma-separated PoE2 rollout allowlist, or `*` for broad access. Keep it aligned with the database `app.allowed_poe2_accounts` setting for workspace creation.
 - `VITE_PARTY_RUNS_ENABLED`: set to `true` to show Party Runs in a review build. Defaults to on in Vite development and off in built deployments.
 - `VITE_BILLING_ALLOWED_POE_ACCOUNTS`: optional temporary billing rollout gate.
 
