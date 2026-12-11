@@ -16,7 +16,9 @@ export interface PoeLeagueOption {
   group: 'current' | 'recent' | 'permanent'
 }
 
-const PERMANENT_IDS = new Set(['Standard', 'Hardcore', 'SSF Standard', 'SSF Hardcore'])
+const PUBLIC_PERMANENT_IDS = new Set(['Standard', 'Hardcore'])
+const POE2_PUBLIC_PERMANENT_IDS = new Set([...PUBLIC_PERMANENT_IDS, 'Early Access', 'HC Early Access'])
+const PERMANENT_IDS = new Set([...PUBLIC_PERMANENT_IDS, 'SSF Standard', 'SSF Hardcore'])
 
 async function fetchPoeLeagues(game: PoeGame): Promise<PoeLeagueOption[]> {
   const { data, error } = await supabase.functions.invoke('poe-public-leagues', {
@@ -27,8 +29,11 @@ async function fetchPoeLeagues(game: PoeGame): Promise<PoeLeagueOption[]> {
   const leagues = Array.isArray(data?.leagues) ? (data.leagues as PoeApiLeague[]) : []
   const now = Date.now()
 
-  const permanent = leagues.filter((league) => PERMANENT_IDS.has(league.id))
-  const temp = leagues.filter((league) => !PERMANENT_IDS.has(league.id))
+  const publicPermanentIds = game === 'poe2' ? POE2_PUBLIC_PERMANENT_IDS : PUBLIC_PERMANENT_IDS
+  const permanent = leagues.filter((league) => publicPermanentIds.has(league.id))
+  const temp = leagues.filter(
+    (league) => !PERMANENT_IDS.has(league.id) && !publicPermanentIds.has(league.id),
+  )
 
   temp.sort(
     (left, right) =>
@@ -43,9 +48,7 @@ async function fetchPoeLeagues(game: PoeGame): Promise<PoeLeagueOption[]> {
     ...past
       .slice(0, 1)
       .map((league) => ({ id: league.id, label: league.id, group: 'recent' as const })),
-    ...permanent
-      .filter((league) => league.id === 'Standard' || league.id === 'Hardcore')
-      .map((league) => ({ id: league.id, label: league.id, group: 'permanent' as const })),
+    ...permanent.map((league) => ({ id: league.id, label: league.id, group: 'permanent' as const })),
   ]
 }
 

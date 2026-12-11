@@ -89,6 +89,12 @@ jobs:
           supabase/functions/_shared/poe-api-client.test.ts
           supabase/functions/_shared/poe2-character-profile.test.ts
 
+      - name: Test public league providers
+        run: >-
+          deno test --node-modules-dir=none
+          --allow-env=POE_CLIENT_ID,POE_CLIENT_SECRET,POE_CONTACT
+          supabase/functions/_shared/poe-public-leagues.test.ts
+
       - name: Test Finder league eligibility
         run: deno test --node-modules-dir=none supabase/functions/_shared/party-finder-leagues.test.ts
 

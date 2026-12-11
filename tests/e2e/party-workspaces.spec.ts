@@ -112,8 +112,17 @@ test('Runs and Party navigation remain useful outside the Today prompt', async (
 for (const game of ['poe1', 'poe2'] as const) {
   test(`a founder can create a ${game} party and redeem an invitation through the party switcher`, async ({ page }) => {
     await mockApp(page, 'none')
-    const founded = { ...covensWorkspace, name: 'First Party', game, league: game === 'poe2' ? 'Fixture League 2' : covensWorkspace.league }
+    const founded = { ...covensWorkspace, name: 'First Party', game, league: game === 'poe2' ? 'Conquerors of Wraeclast' : covensWorkspace.league }
     const joined = { ...standardWorkspace, name: 'Joined Party', game }
+    if (game === 'poe2') {
+      await page.route('**/functions/v1/poe-public-leagues', route => {
+        if (route.request().postDataJSON()?.game !== 'poe2') return route.fallback()
+        return route.fulfill({ json: {
+          source: 'poe-ninja-poe2-fallback',
+          leagues: [founded.league, 'Standard', 'Early Access', 'HC Early Access'].map(id => ({ id, realm: 'poe2' })),
+        } })
+      })
+    }
     let created = false
     let accepted = false
     await page.route('**/rest/v1/group_members?*', route => {
@@ -148,6 +157,13 @@ for (const game of ['poe1', 'poe2'] as const) {
       await page.getByRole('option', { name: 'Path of Exile 2', exact: true }).click()
     }
     await create.getByRole('button', { name: /league/i }).click()
+    if (game === 'poe2') {
+      const current = page.getByRole('group', { name: 'Current', exact: true })
+      const permanent = page.getByRole('group', { name: 'Permanent', exact: true })
+      await expect(current.getByRole('option', { name: founded.league, exact: true })).toBeVisible()
+      await expect(permanent.getByRole('option', { name: 'Early Access', exact: true })).toBeVisible()
+      await expect(permanent.getByRole('option', { name: 'HC Early Access', exact: true })).toBeVisible()
+    }
     await page.getByRole('option', { name: founded.league, exact: true }).click()
     await create.getByRole('button', { name: 'Create a party', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'First Party is ready' })).toBeFocused()

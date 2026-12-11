@@ -192,7 +192,9 @@ the PR commit to the dedicated preview branch before testing another PR.
 
 For PoE2, apply the reviewed migrations through `0112` before deploying the matching
 `poe-public-leagues`, `poe-account-leagues`, and `poe-sync-character-profile` functions and frontend.
-Use two staging test accounts. Verify GGG returns the active PoE2 public league, create and join a
+Use two staging test accounts. Verify the public league function returns the active PoE2 league.
+Its source is `official` when GGG grants `client_credentials` with `service:leagues`, or
+`poe-ninja-poe2-fallback` when it serves the documented PoE2 economy catalog. Then create and join a
 PoE2 party, sync a character with skills, publish and apply to a Finder listing, and complete a
 manual run with `VITE_PARTY_RUNS_ENABLED=true`. Check gear, skill, and support artwork on the synced
 character. After poe.ninja publishes prices for the release league, look up an exchange item in

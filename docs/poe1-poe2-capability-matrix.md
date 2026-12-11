@@ -10,7 +10,7 @@ This document tracks workspace capabilities by game. Signed-in players can creat
 | Party runs | `both` | With Party Runs enabled, both games support private timers, manual recaps, and workspace history. PoE1 also supports log imports, teammate log comparison, and snapshot-backed valuation. |
 | Find a party | `both` | Verified admins can recruit in eligible public leagues in either game. PoE1 additionally supports verified private league listings. Players redeem a workspace invitation to join after a trial. |
 | OAuth-based account access | `both` | OAuth character sync and profile sync are shared across both games. |
-| League selection | `both` | PoE1 can enrich the picker with account leagues. PoE2 uses GGG's public league catalog. Authenticated PoE2 private league discovery requires a live OAuth confirmation before enabling it in the picker. |
+| League selection | `both` | PoE1 can enrich the picker with account leagues. PoE2 uses GGG's public league catalog when available and the public poe.ninja PoE2 economy catalog as a fallback. Authenticated PoE2 private league discovery requires a live OAuth confirmation before enabling it in the picker. |
 | Character sync | `both` | Character sync uses game-aware realms and class normalization for both games. |
 | Character profiles and public profile views | `both` | Both games show equipped items and passive allocations. PoE2 also shows its dedicated skill gems, linked supports, and weapon-set passives when present on the synced profile. |
 | Atlas tree handling | `poe1-only` | Atlas tree URLs, atlas profile rendering, and atlas planning remain PoE1-only. |
@@ -28,6 +28,8 @@ This document tracks workspace capabilities by game. Signed-in players can creat
 | Future PoE2 expansion | `planned` | Account stash and wealth tracking, Atlas planning, and a PoE2 optimizer each require upstream validation. |
 
 GGG documents the PoE2 Character API, public leagues, and historical Currency Exchange data. The Account Leagues endpoint lists the `poe2` realm even though its navigation label still says PoE1 only. GGG lists Account Stashes as PoE1 only. [GGG API reference](https://www.pathofexile.com/developer/docs/reference)
+
+GGG's public league catalog requires an OAuth client with the `client_credentials` grant and `service:leagues` scope. The poe.ninja fallback lists public PoE2 economy leagues and may omit leagues outside its coverage. PoE2's playable Early Access leagues appear under Permanent in the party picker. [GGG OAuth scopes](https://www.pathofexile.com/developer/docs/authorization#scopes) · [poe.ninja economy leagues](https://poe.ninja/docs/api#economy-leagues)
 
 PoE2 Economy uses poe.ninja’s published exchange categories. `primaryValue` is quoted in `core.primary`, and `core.rates` supplies conversion multipliers. Item images use the provider’s artwork paths, with placeholders for missing images. [poe.ninja API reference](https://poe.ninja/docs/api)
 

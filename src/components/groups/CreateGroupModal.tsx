@@ -141,11 +141,7 @@ export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
                   {leaguesFailed ? (
                     <FieldInput
                       label="League"
-                      placeholder={
-                        selectedGame === 'poe2'
-                          ? 'e.g. Dawn of the Hunt, Standard'
-                          : 'e.g. Mercenaries, Standard'
-                      }
+                      placeholder="Enter the league name"
                       isInvalid={!!errors.league}
                       errorMessage={errors.league?.message}
                       {...register('league')}
