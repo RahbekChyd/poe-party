@@ -52,6 +52,10 @@ for (const [status, label] of [
     await expect(notification).toBeVisible()
     await page.reload()
     await expect(notification).toBeVisible()
+    const triggerBounds = (await notification.boundingBox())!
+    const iconBounds = (await notification.locator('svg').boundingBox())!
+    expect(Math.abs(iconBounds.x + iconBounds.width / 2 - triggerBounds.x - triggerBounds.width / 2)).toBeLessThanOrEqual(1)
+    expect(Math.abs(iconBounds.y + iconBounds.height / 2 - triggerBounds.y - triggerBounds.height / 2)).toBeLessThanOrEqual(1)
     if (multipleResults) await expect(notification).toContainText('2')
     await notification.click()
     await expect(page.getByRole('menuitem', { name: /Analysis running/ })).toBeVisible()

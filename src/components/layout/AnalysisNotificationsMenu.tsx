@@ -45,7 +45,7 @@ export function AnalysisNotificationsMenu({
         <Dropdown>
           <Dropdown.Trigger
             aria-label={label}
-            className={`button button--sm button--tertiary button--icon-only relative min-h-11 min-w-11 ${count ? 'text-success' : 'text-info'}`}
+            className={`button button--sm button--tertiary button--icon-only relative grid size-11 shrink-0 place-items-center p-0 ${count ? 'text-success' : 'text-info'}`}
           >
             <Icon size={18} aria-hidden="true" />
             {count ? (
