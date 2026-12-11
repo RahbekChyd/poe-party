@@ -7,18 +7,19 @@ import { Header } from '@heroui/react/header'
 import { Modal } from '@heroui/react/modal'
 import { Spinner } from '@heroui/react/spinner'
 import { useCreateGroup } from '../../hooks/useGroups'
-import { usePoeLeagues, type PoeLeagueOption } from '../../hooks/usePoeLeagues'
+import { getPermanentPoeLeagueOptions, usePoeLeagues, type PoeLeagueOption } from '../../hooks/usePoeLeagues'
 import { CharacterPickerStep } from './CharacterPickerStep'
 import { POE_GAME_OPTIONS } from '../../lib/poe-game'
 import { FieldInput, FieldTextArea, ListBox, SelectField } from '../ui/heroui-native'
 const schema = z.object({
   name: z.string().min(1, 'Party name is required').max(64, 'Name must be 64 characters or less'),
   game: z.enum(['poe1', 'poe2']),
-  league: z.string().min(1, 'League is required'),
+  league: z.string().trim().min(1, 'League is required').max(120, 'League name must be 120 characters or less'),
   description: z.string().max(256, 'Description must be 256 characters or less').optional(),
 })
 
 type FormValues = z.infer<typeof schema>
+const OTHER_LEAGUE_KEY = '__other_league__'
 
 interface LeagueSection {
   title: string
@@ -33,10 +34,12 @@ interface CreateGroupModalProps {
 export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
   const createGroup = useCreateGroup()
   const [createdGroupId, setCreatedGroupId] = useState<string | null>(null)
+  const [isCustomLeague, setIsCustomLeague] = useState(false)
   const {
     register,
     handleSubmit,
     reset,
+    resetField,
     control,
     watch,
     setValue,
@@ -46,19 +49,21 @@ export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
     resolver: zodResolver(schema),
     defaultValues: {
       game: 'poe1',
+      league: '',
     },
   })
   const selectedGame = watch('game')
   const {
-    data: leagues,
+    data: fetchedLeagues,
     isLoading: leaguesLoading,
-    isError: leaguesFailed,
   } = usePoeLeagues(selectedGame)
+  const leagues = fetchedLeagues ?? getPermanentPoeLeagueOptions(selectedGame)
 
   const handleClose = () => {
     reset()
     createGroup.reset()
     setCreatedGroupId(null)
+    setIsCustomLeague(false)
     onClose()
   }
 
@@ -67,13 +72,11 @@ export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
     createGroup.mutate(values, { onSuccess: (group) => setCreatedGroupId(group.id) })
   }
 
-  const leagueSections: LeagueSection[] = leagues
-    ? [
-        { title: 'Current', items: leagues.filter((league) => league.group === 'current') },
-        { title: 'Previous', items: leagues.filter((league) => league.group === 'recent') },
-        { title: 'Permanent', items: leagues.filter((league) => league.group === 'permanent') },
-      ].filter((section) => section.items.length > 0)
-    : []
+  const leagueSections: LeagueSection[] = [
+    { title: 'Current', items: leagues.filter((league) => league.group === 'current') },
+    { title: 'Previous', items: leagues.filter((league) => league.group === 'recent') },
+    { title: 'Permanent', items: leagues.filter((league) => league.group === 'permanent') },
+  ].filter((section) => section.items.length > 0)
 
   return (
     <>
@@ -119,11 +122,8 @@ export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
                         onSelectionChange={(key) => {
                           if (key !== 'poe1' && key !== 'poe2') return
                           onChange(key)
-                          setValue('league', '', {
-                            shouldDirty: true,
-                            shouldTouch: true,
-                            shouldValidate: true,
-                          })
+                          resetField('league')
+                          setIsCustomLeague(false)
                         }}
                         onBlur={onBlur}
                         isInvalid={!!errors.game}
@@ -138,37 +138,28 @@ export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
                     )}
                   />
 
-                  {leaguesFailed ? (
-                    <FieldInput
-                      label="League"
-                      placeholder="Enter the league name"
-                      isInvalid={!!errors.league}
-                      errorMessage={errors.league?.message}
-                      {...register('league')}
-                    />
-                  ) : (
-                    <Controller
-                      name="league"
-                      control={control}
-                      render={({ field: { value, onChange, onBlur } }) => (
+                  <Controller
+                    name="league"
+                    control={control}
+                    render={({ field: { value, onChange, onBlur, ref } }) => (
+                      <>
                         <SelectField
                           label="League"
-                          selectedKey={value || undefined}
+                          selectedKey={isCustomLeague ? OTHER_LEAGUE_KEY : value || null}
                           onSelectionChange={(key) => {
                             if (typeof key !== 'string') return
-                            const league = key ?? ''
-                            onChange(league)
-                            setValue('league', league, {
+                            const custom = key === OTHER_LEAGUE_KEY
+                            setIsCustomLeague(custom)
+                            setValue('league', custom ? '' : key, {
                               shouldDirty: true,
                               shouldTouch: true,
-                              shouldValidate: true,
                             })
-                            if (league) clearErrors('league')
+                            clearErrors('league')
                           }}
                           onBlur={onBlur}
                           isDisabled={leaguesLoading}
-                          isInvalid={!!errors.league}
-                          errorMessage={errors.league?.message}
+                          isInvalid={!isCustomLeague && !!errors.league}
+                          errorMessage={isCustomLeague ? undefined : errors.league?.message}
                           popoverClassName="!max-h-64 overflow-y-auto overscroll-contain"
                           popoverProps={{ shouldFlip: false }}
                         >
@@ -186,10 +177,25 @@ export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
                               ))}
                             </ListBox.Section>
                           ))}
+                          <ListBox.Item id={OTHER_LEAGUE_KEY} textValue="Other league…">
+                            Other league…
+                          </ListBox.Item>
                         </SelectField>
-                      )}
-                    />
-                  )}
+                        {isCustomLeague && (
+                          <FieldInput
+                            ref={ref}
+                            label="League name"
+                            placeholder="Enter the exact league name"
+                            value={value}
+                            onValueChange={onChange}
+                            onBlur={onBlur}
+                            isInvalid={!!errors.league}
+                            errorMessage={errors.league?.message}
+                          />
+                        )}
+                      </>
+                    )}
+                  />
 
                   <FieldTextArea
                     label="Description"

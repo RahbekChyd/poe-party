@@ -2,10 +2,12 @@ import { useQuery } from '@tanstack/react-query'
 import { supabase } from '../lib/supabase'
 import { queryKeys } from '../lib/queryKeys'
 import { useMyProfile } from './useCurrentUser'
-import { getPoeGameCapabilities, type PoeGame } from '../lib/poe-game'
+import { getPoeGameCapabilities, getPoeRealm, type PoeGame } from '../lib/poe-game'
+import { fetchNinjaEconomyLeagueIds } from '../lib/poe-ninja-client'
+
 interface PoeApiLeague {
   id: string
-  realm: string
+  realm?: string | null
   startAt?: string
   endAt?: string | null
 }
@@ -20,16 +22,21 @@ const PUBLIC_PERMANENT_IDS = new Set(['Standard', 'Hardcore'])
 const POE2_PUBLIC_PERMANENT_IDS = new Set([...PUBLIC_PERMANENT_IDS, 'Early Access', 'HC Early Access'])
 const PERMANENT_IDS = new Set([...PUBLIC_PERMANENT_IDS, 'SSF Standard', 'SSF Hardcore'])
 
-async function fetchPoeLeagues(game: PoeGame): Promise<PoeLeagueOption[]> {
-  const { data, error } = await supabase.functions.invoke('poe-public-leagues', {
-    body: { game },
-  })
-  if (error) throw error
+function publicPermanentLeagueIds(game: PoeGame) {
+  return game === 'poe2' ? POE2_PUBLIC_PERMANENT_IDS : PUBLIC_PERMANENT_IDS
+}
 
-  const leagues = Array.isArray(data?.leagues) ? (data.leagues as PoeApiLeague[]) : []
+export function getPermanentPoeLeagueOptions(game: PoeGame): PoeLeagueOption[] {
+  return Array.from(publicPermanentLeagueIds(game), (id) => ({ id, label: id, group: 'permanent' }))
+}
+
+function isLeagueId(id: unknown): id is string {
+  return typeof id === 'string' && id.length > 0 && id === id.trim()
+}
+
+function formatPublicLeagues(leagues: PoeApiLeague[], game: PoeGame): PoeLeagueOption[] {
   const now = Date.now()
-
-  const publicPermanentIds = game === 'poe2' ? POE2_PUBLIC_PERMANENT_IDS : PUBLIC_PERMANENT_IDS
+  const publicPermanentIds = publicPermanentLeagueIds(game)
   const permanent = leagues.filter((league) => publicPermanentIds.has(league.id))
   const temp = leagues.filter(
     (league) => !PERMANENT_IDS.has(league.id) && !publicPermanentIds.has(league.id),
@@ -50,6 +57,32 @@ async function fetchPoeLeagues(game: PoeGame): Promise<PoeLeagueOption[]> {
       .map((league) => ({ id: league.id, label: league.id, group: 'recent' as const })),
     ...permanent.map((league) => ({ id: league.id, label: league.id, group: 'permanent' as const })),
   ]
+}
+
+async function fetchEdgePublicLeagues(game: PoeGame): Promise<PoeLeagueOption[]> {
+  const { data, error } = await supabase.functions.invoke('poe-public-leagues', {
+    body: { game },
+    signal: AbortSignal.timeout(5_000),
+  })
+  if (error) throw error
+
+  const leagues = Array.isArray(data?.leagues) ? (data.leagues as PoeApiLeague[]) : []
+  const realm = getPoeRealm(game)
+  return formatPublicLeagues(leagues.filter(
+    (league) => isLeagueId(league?.id) && (league.realm == null || league.realm === realm),
+  ), game)
+}
+
+async function fetchPoeLeagues(game: PoeGame): Promise<PoeLeagueOption[]> {
+  const publicLeagues = await fetchEdgePublicLeagues(game).catch(() => [])
+  if (publicLeagues.length > 0) return publicLeagues
+
+  const ids = await fetchNinjaEconomyLeagueIds(game)
+  const leagues = [...new Set(ids)].filter(
+    (id) => isLeagueId(id) && !/\(PL\d+\)$|\b(?:SSF|Solo Self-Found)\b/i.test(id),
+  )
+  if (!leagues.length) throw new Error('Public league list is empty')
+  return formatPublicLeagues(leagues.map((id) => ({ id })), game)
 }
 
 async function fetchAccountLeagues(game: PoeGame): Promise<PoeLeagueOption[]> {
@@ -113,6 +146,6 @@ export function usePoeLeagues(game: PoeGame = 'poe1') {
     queryKey: [...queryKeys.poe.leagues(game, source)],
     queryFn: () => fetchPreferredLeagues(game, hasOAuthAccess),
     staleTime: 1000 * 60 * 30,
-    retry: 1,
+    retry: false,
   })
 }

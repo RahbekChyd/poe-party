@@ -190,3 +190,67 @@ for (const game of ['poe1', 'poe2'] as const) {
     await expect(prompt(page)).toHaveCount(0)
   })
 }
+
+for (const marketAvailable of [true, false]) {
+  test(`PoE2 party creation keeps the league picker when ${marketAvailable ? 'the public league endpoint fails' : 'both league sources fail'}`, async ({ page }) => {
+    await mockApp(page, 'none')
+    const challengeLeague = 'Conquerors of Wraeclast'
+    const party = {
+      ...covensWorkspace,
+      name: 'League Recovery Party',
+      game: 'poe2',
+      league: marketAvailable ? challengeLeague : 'Fixture Custom League',
+    }
+    await page.route('**/functions/v1/poe-public-leagues', route => {
+      if (route.request().postDataJSON()?.game !== 'poe2') return route.fallback()
+      return route.fulfill({ status: 503, json: { error: 'Public leagues unavailable' } })
+    })
+    await page.route('**/api/ninja/poe2/api/economy/leagues', route => {
+      if (!marketAvailable) return route.fulfill({ status: 503, json: { error: 'Economy leagues unavailable' } })
+      return route.fulfill({ json: [challengeLeague, `HC ${challengeLeague}`, 'Standard', 'Hardcore'].map(id => ({ id, name: id })) })
+    })
+    await page.route('**/rest/v1/groups?*', route => route.fulfill({ json: party }))
+    const createCalls: unknown[] = []
+    await page.route('**/rest/v1/rpc/create_group_with_owner', route => {
+      createCalls.push(route.request().postDataJSON())
+      return route.fulfill({ json: party })
+    })
+
+    await page.goto('/dashboard')
+    await page.getByRole('button', { name: 'Create a party', exact: true }).click()
+    const create = page.getByRole('dialog', { name: 'Create a party' })
+    const selectGame = async (label: string) => {
+      await create.getByRole('button', { name: /\bGame$/ }).click()
+      await page.getByRole('option', { name: label, exact: true }).click()
+    }
+    const leaguePicker = create.getByRole('button', { name: /\bLeague$/ })
+    await create.getByRole('textbox', { name: /party name/i }).fill(party.name)
+    await selectGame('Path of Exile 2')
+    await expect(create.getByText('League is required', { exact: true })).toHaveCount(0)
+    await leaguePicker.click()
+    const permanentLeagues = page.getByRole('group', { name: 'Permanent', exact: true })
+    await expect(permanentLeagues.getByRole('option', { name: 'Standard', exact: true })).toBeVisible()
+    await expect(permanentLeagues.getByRole('option', { name: 'Hardcore', exact: true })).toBeVisible()
+    const customLeague = create.getByRole('textbox', { name: /league name/i })
+    await expect(customLeague).toHaveCount(0)
+    if (marketAvailable) {
+      const currentLeagues = page.getByRole('group', { name: 'Current', exact: true })
+      await currentLeagues.getByRole('option', { name: challengeLeague, exact: true }).click()
+    } else {
+      const otherLeague = page.getByRole('option', { name: /^Other league/ })
+      await otherLeague.click()
+      await customLeague.fill('Previous draft')
+      await selectGame('Path of Exile 1')
+      await expect(customLeague).toHaveCount(0)
+      await selectGame('Path of Exile 2')
+      await expect(customLeague).toHaveCount(0)
+      await leaguePicker.click()
+      await otherLeague.click()
+      await expect(customLeague).toHaveValue('')
+      await customLeague.fill(party.league)
+    }
+    await create.getByRole('button', { name: 'Create a party', exact: true }).click()
+    await expect(page.getByRole('heading', { name: `${party.name} is ready` })).toBeVisible()
+    expect(createCalls).toEqual([expect.objectContaining({ p_game: 'poe2', p_league: party.league })])
+  })
+}
