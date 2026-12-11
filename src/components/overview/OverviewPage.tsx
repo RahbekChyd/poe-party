@@ -103,13 +103,16 @@ function WorkspaceTeammateActions({ inviteCode }: { inviteCode?: string }) {
 export function OverviewPage() {
   const activeGroupId = useGroupStore((s) => s.activeGroupId)
   const { group, game, league: activeLeague, capabilities } = useActiveGroupContext()
+  const isMarketOnly = !capabilities?.supportsGroupEconomy
+  const supportsSnapshots = !!capabilities?.supportsStashSnapshots
+  const economyGroupId = isMarketOnly ? null : activeGroupId
   const { data: members } = useGroupMembers(activeGroupId)
-  const { data: snapshots, isLoading: snapsLoading } = useLatestSnapshots(activeGroupId)
-  const { data: economy, isLoading: economyLoading, isError: economyError } = useGroupEconomy(activeGroupId)
-  const { data: groupHistory, isPending: historyPending, isError: historyError } = useGroupWealthHistory(activeGroupId)
+  const { data: snapshots, isLoading: snapsLoading } = useLatestSnapshots(supportsSnapshots ? activeGroupId : null)
+  const { data: economy, isLoading: economyLoading, isError: economyError } = useGroupEconomy(economyGroupId)
+  const { data: groupHistory, isPending: historyPending, isError: historyError } = useGroupWealthHistory(economyGroupId)
   const { data: gear, isLoading: gearLoading } = useGearSuggestions(activeGroupId)
   const { data: strategyList, isLoading: strategiesLoading, isError: strategiesError, refetch: retryStrategies } = useStrategies(activeGroupId)
-  const { data: strategyEconomy } = useStrategyHourlyEstimates(activeGroupId)
+  const { data: strategyEconomy } = useStrategyHourlyEstimates(economyGroupId)
   const { data: currentUser } = useCurrentUser()
   const { data: profile, isPending: profilePending, isError: profileError } = useMyProfile()
   const { triggerSnapshot, isBusy: openingSnapshot, modal: snapshotModal } = useStashSnapshotFlow()
@@ -119,11 +122,9 @@ export function OverviewPage() {
   const currentStrategyId = useCurrentStrategyId(activeGroupId)
   const [groupHistoryRange, setGroupHistoryRange] = useState<WealthHistoryRange>('7d')
 
-  const { data: ninjaData } = useNinjaPrices(activeLeague, game ?? 'poe1')
+  const { data: ninjaData } = useNinjaPrices(isMarketOnly ? null : activeLeague, game ?? 'poe1')
   const divinePrice = ninjaData?.divinePrice ?? null
   const display = useCurrencyStore((s) => s.display)
-  const isMarketOnly = !capabilities?.supportsGroupEconomy
-  const supportsSnapshots = !!capabilities?.supportsStashSnapshots
   const inviteCode = members?.length === 1 ? group?.invite_code : undefined
 
   const fmt = (chaos: number): string => {
@@ -579,12 +580,12 @@ export function OverviewPage() {
                           <div className="text-default-500 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
                             <span>{strategyScope}</span>
                             <Chip size="sm" variant="soft">{diff.label}</Chip>
-                            {strategy.map_cost != null && strategy.map_cost > 0 && (
+                            {capabilities?.supportsMapInvestmentPlanning && strategy.map_cost != null && strategy.map_cost > 0 && (
                               <span className="inline-flex items-center gap-1 tabular-nums">
                                 <Coins size={11} aria-hidden="true" /> ~{fmt(strategy.map_cost)}/map
                               </span>
                             )}
-                            <span className={rateColor}>{rateEstimate ? fmtRate(rateEstimate.chaosPerHour) : 'No estimate'}</span>
+                            {!isMarketOnly && <span className={rateColor}>{rateEstimate ? fmtRate(rateEstimate.chaosPerHour) : 'No estimate'}</span>}
                           </div>
                         </div>
                         <ArrowRight size={16} className="text-default-400 shrink-0" aria-hidden="true" />

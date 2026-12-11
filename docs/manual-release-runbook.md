@@ -199,9 +199,12 @@ For PoE2, apply the reviewed migrations before deploying the matching `poe-publi
 `poe-account-leagues`, and `poe-sync-character-profile` functions and frontend. Start with two
 allowlisted staging accounts. Verify GGG returns the active PoE2 public league, create and join a
 PoE2 party, sync a character with skills, publish and apply to a Finder listing, and complete a
-manual run with `VITE_PARTY_RUNS_ENABLED=true`. Check that a PoE1 workspace with the same league
-name keeps its own listings. With a staging account known to belong to a PoE2 private league,
-call `poe-account-leagues` using `{ "game": "poe2" }` to check the OAuth response before enabling
+manual run with `VITE_PARTY_RUNS_ENABLED=true`. Check gear, skill, and support artwork on the synced
+character. After poe.ninja publishes prices for the release league, look up an exchange item in
+Economy, toggle between Exalted and Divines, and check a gear suggestion against that league.
+Check that a PoE1 workspace with the same league name keeps its own listings. With a staging
+account known to belong to a PoE2 private league, call `poe-account-leagues` using
+`{ "game": "poe2" }` to check the OAuth response before enabling
 account-specific PoE2 league choices. Use `*` in both workspace gates for broad rollout after
 staging acceptance and production approval.
 

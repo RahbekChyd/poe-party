@@ -317,7 +317,7 @@ function mapSocketedItems(item: PoeItem) {
       id: socketedItem.id ?? null,
       name: socketedItem.name ?? '',
       typeLine: socketedItem.typeLine ?? '',
-      icon: socketedItem.icon ?? null,
+      icon: socketedItem.socketedIcon || socketedItem.icon || null,
       support: !!socketedItem.support,
       level: Number(findPropertyValue(socketedItem, 'Level')) || null,
       quality: findPropertyValue(socketedItem, 'Quality'),

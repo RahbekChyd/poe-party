@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { priceSnapshotItems } from '../../supabase/functions/_shared/ninja-economy-server'
-import { fetchNinjaMarketOverview } from './poe-ninja-client'
+import { fetchNinjaExchangeEntries, fetchNinjaMarketOverview, formatNinjaMarketPrice } from './poe-ninja-client'
 import { storedSnapshotPrice } from './snapshot-pricing'
 import {
   parseNinjaExchangeResponse,
@@ -20,7 +20,7 @@ describe('PoE2 market availability', () => {
   it('reports a total feed outage as an error', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 503 })))
 
-    await expect(fetchNinjaMarketOverview('Fixture league', 'poe2')).rejects.toThrow(
+    await expect(fetchNinjaMarketOverview('Fixture league')).rejects.toThrow(
       'Market prices unavailable',
     )
   })
@@ -35,9 +35,39 @@ describe('PoE2 market availability', () => {
         : new Response(null, { status: 503 }),
     ))
 
-    await expect(fetchNinjaMarketOverview('Fixture league', 'poe2')).resolves.toMatchObject([
-      { type: 'Currency', entries: [{ name: 'Divine Orb', primaryValue: 100 }] },
-    ])
+    await expect(fetchNinjaMarketOverview('Fixture league')).resolves.toMatchObject({
+      sections: [{ type: 'Currency', entries: [{ name: 'Divine Orb', primaryValue: 100 }] }],
+      failedCategories: expect.arrayContaining(['Essences', 'Fragments', 'Runes', 'Ritual']),
+    })
+  })
+
+  it('uses the PoE2 reference currency, including quotes available only in core metadata', async () => {
+    const fetchPrices = vi.fn(async () => Response.json({
+      core: {
+        primary: 'divine', rates: { exalted: 2000, chaos: 5 },
+        items: [{ id: 'divine', name: 'Divine Orb' }, { id: 'exalted', name: 'Exalted Orb' }],
+      },
+      items: [{ id: 'rune', name: 'Example rune', image: '/gen/image/rune.png' }],
+      lines: [{ id: 'rune', primaryValue: 0.00375 }],
+    }))
+    vi.stubGlobal('fetch', fetchPrices)
+    const market = await fetchNinjaMarketOverview('Same Name')
+    const currency = market.sections.find(({ type }) => type === 'Currency')!
+    expect(currency.entries).toContainEqual({ id: 'divine', name: 'Divine Orb', icon: null, primaryValue: 1 })
+    expect(currency.entries.find(({ id }) => id === 'exalted')?.primaryValue).toBe(0.0005)
+    expect(currency.entries.find(({ id }) => id === 'rune')?.icon).toBe('https://web.poecdn.com/gen/image/rune.png')
+    expect(formatNinjaMarketPrice(0.00375, currency, 'exalted')).toMatch(/^7[.,]5 ex$/)
+    expect(formatNinjaMarketPrice(0.00375, currency, 'divine')).toMatch(/^0[.,]0038 div$/)
+    expect(formatNinjaMarketPrice(0.00001, currency, 'divine')).toMatch(/^<0[.,]0001 div$/)
+    expect(fetchPrices).toHaveBeenCalledWith(expect.stringContaining('/poe2/api/economy/exchange/current/overview?league=Same%20Name&type=Verisium'), expect.anything())
+    const entries = await fetchNinjaExchangeEntries('Same Name', 'Currency', 'poe2')
+    expect(entries.find(({ id }) => id === 'divine')?.primaryValue).toBe(5)
+  })
+
+  it('labels the source unit if the requested exchange rate is missing', () => {
+    expect(formatNinjaMarketPrice(3, { primary: 'exalted', primaryLabel: null, rates: {} }, 'divine')).toBe('3 ex')
+    expect(formatNinjaMarketPrice(3, { primary: 'chaos', primaryLabel: null, rates: { divine: 0.2 } }, 'divine')).toMatch(/^0[.,]6 div$/)
+    expect(formatNinjaMarketPrice(3, { primary: null, primaryLabel: null, rates: { divine: 0.2 } }, 'divine')).toBeNull()
   })
 })
 

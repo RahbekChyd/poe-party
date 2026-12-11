@@ -16,18 +16,20 @@ This document tracks workspace capabilities by game. PoE2 uses the official `poe
 | Atlas tree handling | `poe1-only` | Atlas tree URLs, atlas profile rendering, and atlas planning remain PoE1-only. |
 | Stash snapshots | `poe1-only` | PoE2 snapshot creation, scheduling, and stash sync depend on official account stash list and content endpoints. |
 | Group economy and wealth history | `poe1-only` | Group stash valuation, wealth history, tab pricing, and stash-based totals stay unchanged for PoE1. |
-| Market overview | `both` | PoE1 keeps existing economy flows and PoE2 gets a market-only overview backed by game-aware market adapters. |
-| poe.ninja integrations | `both` | Market endpoints are game-aware; PoE1-only item and Thread flows are disabled for PoE2 where the data shape does not map cleanly. |
+| Market overview | `both` | PoE1 Economy displays amounts in Chaos or Divines. PoE2 Economy searches exchange items in the workspace league and displays estimates in Exalted or Divines. |
+| poe.ninja integrations | `both` | PoE2 quotes use the exchange response’s reference currency and rates. A missing league in the provider catalog means prices have yet to publish for that league. |
 | Strategy basics | `both` | Strategy name, description, difficulty, visibility, subscriptions, active-strategy selection, and shared notes work in both games. |
 | Atlas, Thread, and map strategy planning | `poe1-only` | Atlas tree URLs, Thread planning (with saved Scarabs retained as legacy references), and map-cost-specific planning stay hidden for PoE2 workspaces. |
 | Public strategy discovery and subscriptions | `both` | Public listings, previews, and subscriptions are scoped by both `game` and `league`. |
 | Public character and group directory | `both` | Search and detail flows are scoped by both `game` and `league`, preventing PoE1 and PoE2 bleed-through. |
-| Gear suggestions | `both` | Shared collaboration around manual gear suggestions remains available in both games. |
+| Gear suggestions | `both` | Both games support manual gear suggestions and unique item autocomplete. PoE2 uses its own league item catalogue and supports free-text names while data is unavailable. |
 | Optimizer and trade-analysis tooling | `poe1-only` | The current optimizer stack is gated off for PoE2 pending a separate spike around PoB, trade stats, and party semantics. |
 | Query and cache boundaries | `both` | Game-sensitive data uses `game + league` keys to avoid stale or mixed results after workspace switches. |
 | Future PoE2 expansion | `planned` | Account stash and wealth tracking, Atlas planning, and a PoE2 optimizer each require upstream validation. |
 
 GGG documents the PoE2 Character API, public leagues, and historical Currency Exchange data. The Account Leagues endpoint lists the `poe2` realm even though its navigation label still says PoE1 only. GGG lists Account Stashes as PoE1 only. [GGG API reference](https://www.pathofexile.com/developer/docs/reference)
+
+PoE2 Economy uses poe.ninja’s published exchange categories. `primaryValue` is quoted in `core.primary`, and `core.rates` supplies conversion multipliers. Item images use the provider’s artwork paths, with placeholders for missing images. [poe.ninja API reference](https://poe.ninja/docs/api)
 
 ## Guardrails
 

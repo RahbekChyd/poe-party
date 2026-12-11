@@ -9,7 +9,7 @@ import { usePreviewLeague } from '../../hooks/usePreviewLeague'
 import { PreviewPageIntro } from './PreviewShared'
 import { DiscoveryScope, FilterDisclosure } from './DiscoveryFilters'
 import {
-  SERVICE_TYPE_FILTER_OPTIONS,
+  getServiceTypeFilterOptions,
   REGION_OPTIONS,
   regionFromSelection,
   type ServiceType,
@@ -39,6 +39,8 @@ export function GuestServicesPage() {
   const [region, setRegion] = useState<string>('Any')
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebouncedValue(search, 250)
+  const typeOptions = getServiceTypeFilterOptions(selectedGame)
+  const effectiveTypeFilter = typeOptions.some(({ value }) => value === typeFilter) ? typeFilter : 'all'
 
   const {
     data: services = [],
@@ -49,7 +51,7 @@ export function GuestServicesPage() {
   } = useGuestPublicServices(
     selectedGame,
     selectedLeague,
-    typeFilter === 'all' ? null : typeFilter,
+    effectiveTypeFilter === 'all' ? null : effectiveTypeFilter,
   )
 
   const filtered = useMemo(() => {
@@ -71,7 +73,9 @@ export function GuestServicesPage() {
     <DashboardPage>
       <PreviewPageIntro
         title="Services"
-        description="Find carries, 5-way runs, and gold rotas. Copy a whisper to contact the provider in-game."
+        description={selectedGame === 'poe2'
+          ? 'Find carries and gold rotas. Copy a whisper to contact the provider in-game.'
+          : 'Find carries, 5-way runs, and gold rotas. Copy a whisper to contact the provider in-game.'}
       />
 
       <Card className="@container p-3 sm:p-4">
@@ -87,8 +91,8 @@ export function GuestServicesPage() {
           />
           <ResponsiveFilter
             label="Service type"
-            options={SERVICE_TYPE_FILTER_OPTIONS}
-            value={typeFilter}
+            options={typeOptions}
+            value={effectiveTypeFilter}
             onChange={setTypeFilter}
           />
           <div className="grid grid-cols-2 items-start gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(10rem,0.45fr)] sm:gap-3">

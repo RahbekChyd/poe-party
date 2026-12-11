@@ -29,7 +29,7 @@ function BossCarrySection({ service }: { service: PublicServiceRow }) {
                 </div>
                 {boss.price_divine != null ? (
                   <Chip size="sm" variant="soft">
-                    <DivinePrice amount={boss.price_divine} iconSize={16} />
+                    <DivinePrice game={service.group_game} amount={boss.price_divine} iconSize={16} />
                   </Chip>
                 ) : null}
               </div>
@@ -59,7 +59,7 @@ function MapCarrySection({ service }: { service: PublicServiceRow }) {
               <span className="text-default-600 min-w-0 wrap-anywhere text-sm">{extra.label}</span>
               <span className="text-sm font-medium text-foreground">
                 {extra.price_divine != null ? (
-                  <DivinePrice amount={extra.price_divine} iconSize={16} />
+                  <DivinePrice game={service.group_game} amount={extra.price_divine} iconSize={16} />
                 ) : (
                   '—'
                 )}
@@ -83,7 +83,7 @@ function FiveWaySection({ service }: { service: PublicServiceRow }) {
         {service.price_divine != null ? (
           <Chip size="sm" variant="soft" className="self-start">
             <span className="inline-flex items-center gap-1">
-              <DivinePrice amount={service.price_divine} iconSize={16} />
+              <DivinePrice game={service.group_game} amount={service.price_divine} iconSize={16} />
               <span className="text-default-400">/ {d.runs_per_bundle} runs</span>
             </span>
           </Chip>
@@ -127,7 +127,7 @@ function GoldRotaSection({ service }: { service: PublicServiceRow }) {
         <p className="text-sm font-medium text-foreground">Pricing & party fill</p>
         {service.price_divine != null ? (
           <Chip size="sm" variant="soft" className="self-start">
-            <DivinePrice amount={service.price_divine} iconSize={16} />
+            <DivinePrice game={service.group_game} amount={service.price_divine} iconSize={16} />
           </Chip>
         ) : null}
         <PartyFillBar rows={[{ label: 'Party', slot: d.party }]} />

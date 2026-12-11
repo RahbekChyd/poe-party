@@ -268,6 +268,7 @@ export interface PoeItem {
   frameType: number
   frameTypeId?: string
   icon: string
+  socketedIcon?: string
   socketedItems?: PoeItem[]
   stackSize?: number
   maxStackSize?: number

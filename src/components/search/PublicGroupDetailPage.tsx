@@ -174,6 +174,7 @@ export function PublicGroupDetailView({
                         onClick={() => setSelectedCharacterId(character.profile_id)}
                       >
                         <AscendancyArt
+                          game={groupGame}
                           ascendancy={ascendancy}
                           poeClass={character.class}
                           imagePath={portraitImagePath}

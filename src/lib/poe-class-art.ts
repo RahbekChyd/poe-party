@@ -60,6 +60,7 @@ export function getPoePortraitImagePath(
   ascendancyClass: number | null,
   game: PoeGame = 'poe1',
 ): string | null {
+  if (game === 'poe2') return null
   const ascendancy = getAscendancyLabel(className, ascendancyClass, game)
   return getPoeAscendancyImagePath(ascendancy) ?? getPoeClassImagePath(className)
 }

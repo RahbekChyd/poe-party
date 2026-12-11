@@ -1,31 +1,41 @@
+import { getCurrencyOrb } from '../../lib/currency-orbs'
+import type { PoeGame } from '../../lib/poe-game'
 import { cn } from '../../lib/utils'
-const DIVINE_ORB_ICON_URL =
-  'https://web.poecdn.com/image/Art/2DItems/Currency/CurrencyModValues.png'
+import { PoeItemImage } from '../shared/PoeItemImage'
 
 export function DivineOrbIcon({
+  game,
   size = 14,
   className,
 }: {
+  game: PoeGame
   size?: number
   className?: string
 }) {
   return (
-    <img
-      src={DIVINE_ORB_ICON_URL}
-      alt="Divine Orb"
-      width={size}
-      height={size}
-      loading="lazy"
-      className={cn('inline-block shrink-0 object-contain', className)}
-    />
+    <span
+      role="img"
+      aria-label="Divine Orb"
+      style={{ width: size, height: size }}
+      className={cn('inline-block shrink-0', className)}
+    >
+      <PoeItemImage
+        src={getCurrencyOrb(game, 'divine').url}
+        className="size-full"
+        loading="lazy"
+        fallback={<span className="text-[0.5625rem] font-semibold">div</span>}
+      />
+    </span>
   )
 }
 
 export function DivinePrice({
+  game,
   amount,
   className,
   iconSize = 14,
 }: {
+  game: PoeGame
   amount: number | string
   className?: string
   iconSize?: number
@@ -33,7 +43,7 @@ export function DivinePrice({
   return (
     <span className={cn('inline-flex items-center gap-1', className)}>
       {amount}
-      <DivineOrbIcon size={iconSize} />
+      <DivineOrbIcon game={game} size={iconSize} />
     </span>
   )
 }

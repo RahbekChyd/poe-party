@@ -2,23 +2,9 @@ import {
   POE1_EXCHANGE_TYPES,
   parseNinjaExchangeResponse,
 } from '../../supabase/functions/_shared/ninja-economy'
+import { asRecord, readNumber, readString } from './parse-helpers'
 import type { PoeGame } from './poe-game'
-interface NinjaExchangeLine {
-  id: string
-  primaryValue: number
-}
-
-interface NinjaExchangeItem {
-  id: string
-  name: string
-  icon?: string
-  image?: string
-}
-
-interface NinjaExchangeResponse {
-  lines: NinjaExchangeLine[]
-  items: NinjaExchangeItem[]
-}
+import { normalizePoeItemImageUrl } from './poe-item-image'
 
 interface NinjaItemLine {
   name: string
@@ -29,19 +15,29 @@ interface NinjaItemOverviewResponse {
   lines: NinjaItemLine[]
 }
 
-const POE2_EXCHANGE_TYPES = [
-  'Currency',
-  'Essence',
-  'Fragment',
-  'Oil',
-  'DeliriumOrb',
-  'DivinationCard',
-  'Omen',
-] as const
+export const POE2_EXCHANGE_CATEGORIES = {
+  Currency: 'Currency',
+  Fragments: 'Fragments',
+  Abyss: 'Abyssal Bones',
+  UncutGems: 'Uncut Gems',
+  LineageSupportGems: 'Lineage Gems',
+  Essences: 'Essences',
+  SoulCores: 'Soul Cores',
+  Idols: 'Idols',
+  Runes: 'Runes',
+  Ritual: 'Omens',
+  Expedition: 'Expedition',
+  Delirium: 'Liquid Emotions',
+  Breach: 'Catalysts',
+  Verisium: 'Verisium',
+} as const
+
+type Poe2ExchangeType = keyof typeof POE2_EXCHANGE_CATEGORIES
+const POE2_EXCHANGE_TYPES = Object.keys(POE2_EXCHANGE_CATEGORIES) as Poe2ExchangeType[]
 
 export type NinjaExchangeType =
   | (typeof POE1_EXCHANGE_TYPES)[number]
-  | (typeof POE2_EXCHANGE_TYPES)[number]
+  | Poe2ExchangeType
 
 export interface NinjaPriceMap {
   byName: Map<string, number>
@@ -56,9 +52,20 @@ export interface NinjaExchangeEntry {
   primaryValue: number
 }
 
-export interface NinjaMarketSection {
-  type: NinjaExchangeType
+interface NinjaExchangeQuote {
+  primary: string | null
+  primaryLabel: string | null
+  rates: Record<string, unknown>
+}
+
+export interface NinjaMarketSection extends NinjaExchangeQuote {
+  type: Poe2ExchangeType
   entries: NinjaExchangeEntry[]
+}
+
+export interface NinjaMarketOverview {
+  sections: NinjaMarketSection[]
+  failedCategories: Poe2ExchangeType[]
 }
 
 export interface NinjaSkillGemIcon {
@@ -78,14 +85,6 @@ function buildNinjaPath(game: PoeGame, path: string): string {
   return `${getNinjaPrefix(game)}${path}`
 }
 
-function normalizeNinjaImageUrl(value: string | null | undefined): string | null {
-  if (!value) return null
-  if (value.startsWith('http://') || value.startsWith('https://')) return value
-  if (value.startsWith('/gen/image/')) return `https://web.poecdn.com${value}`
-  if (value.startsWith('/')) return `https://poe.ninja${value}`
-  return value
-}
-
 export async function fetchNinjaEconomyLeagueIds(game: PoeGame): Promise<string[]> {
   const response = await ninjaGet<unknown>(buildNinjaPath(game, '/api/economy/leagues'))
   if (!Array.isArray(response)) throw new Error('Invalid poe.ninja economy leagues')
@@ -99,33 +98,99 @@ export async function fetchNinjaEconomyLeagueIds(game: PoeGame): Promise<string[
   })
 }
 
-export async function fetchNinjaExchangeEntries(
+function fetchNinjaExchange(
   league: string,
   type: NinjaExchangeType,
-  game: PoeGame = 'poe1',
-): Promise<NinjaExchangeEntry[]> {
-  const response = await ninjaGet<NinjaExchangeResponse>(
+  game: PoeGame,
+): Promise<unknown> {
+  return ninjaGet<unknown>(
     buildNinjaPath(
       game,
       `/api/economy/exchange/current/overview?league=${encodeURIComponent(league)}&type=${type}`,
     ),
   )
+}
 
+function parsePoe2Exchange(value: unknown, includeReferenceCurrencies: boolean): NinjaExchangeQuote & { entries: NinjaExchangeEntry[] } {
+  const response = asRecord(value)
+  if (!Array.isArray(response.lines) || !Array.isArray(response.items)) throw new Error('Invalid PoE2 exchange response')
+  const core = asRecord(response.core)
+  const primary = readString(core.primary)
+  const rates = asRecord(core.rates)
+  const referenceItems = Array.isArray(core.items) ? core.items.map(asRecord) : []
+  const items = new Map<string, Record<string, unknown>>()
+  for (const item of [...referenceItems, ...response.items.map(asRecord)]) {
+    const id = readString(item.id)
+    if (id) items.set(id, { ...items.get(id), ...item })
+  }
+
+  const quote = { primary, primaryLabel: primary ? readString(items.get(primary)?.name) : null, rates }
+  const entries = new Map<string, NinjaExchangeEntry>()
+  const addEntry = (id: string, value: number) => {
+    const item = items.get(id)
+    const name = readString(item?.name)
+    if (name) entries.set(id, {
+      id,
+      name,
+      icon: normalizePoeItemImageUrl(readString(item?.icon) ?? readString(item?.image), 'ninja'),
+      primaryValue: value,
+    })
+  }
+  for (const line of response.lines.map(asRecord)) {
+    const id = readString(line.id)
+    const value = readNumber(line.primaryValue)
+    if (id && value != null && value > 0) addEntry(id, value)
+  }
+  if (includeReferenceCurrencies && primary) {
+    for (const item of referenceItems) {
+      const id = readString(item.id)
+      if (!id || entries.has(id)) continue
+      const rate = getNinjaConversionRate(quote, id)
+      if (rate && Number.isFinite(1 / rate)) addEntry(id, 1 / rate)
+    }
+  }
+  return { ...quote, entries: Array.from(entries.values()) }
+}
+
+export function getNinjaConversionRate(quote: NinjaExchangeQuote, currency: string): number | null {
+  if (!quote.primary) return null
+  if (quote.primary === currency) return 1
+  const rate = readNumber(quote.rates[currency])
+  return rate != null && rate > 0 ? rate : null
+}
+
+const CURRENCY_LABELS: Record<string, string> = { chaos: 'c', divine: 'div', exalted: 'ex' }
+
+export function formatNinjaMarketPrice(
+  primaryValue: number,
+  quote: NinjaExchangeQuote,
+  display: 'exalted' | 'divine',
+): string | null {
+  const rate = getNinjaConversionRate(quote, display)
+  const unit = rate ? display : quote.primary
+  if (!unit) return null
+  const label = CURRENCY_LABELS[unit] ?? quote.primaryLabel
+  const amount = primaryValue * (rate ?? 1)
+  if (!label || !Number.isFinite(amount) || amount <= 0) return null
+  const value = amount < 0.0001
+    ? `<${(0.0001).toLocaleString(undefined, { maximumFractionDigits: 4 })}`
+    : amount.toLocaleString(undefined, { maximumFractionDigits: amount < 1 ? 4 : 1 })
+  return `${value} ${label}`
+}
+
+export async function fetchNinjaExchangeEntries(
+  league: string,
+  type: NinjaExchangeType,
+  game: PoeGame = 'poe1',
+): Promise<NinjaExchangeEntry[]> {
+  const response = await fetchNinjaExchange(league, type, game)
   if (game === 'poe1') return parseNinjaExchangeResponse(response, type === 'Currency')
-
-  const itemById = new Map(response.items.map((item) => [item.id, item]))
-
-  return response.lines.flatMap((line) => {
-    const item = itemById.get(line.id)
-    if (!item?.name || !Number.isFinite(line.primaryValue) || line.primaryValue <= 0) return []
-    return [
-      {
-        id: line.id,
-        name: item.name,
-        icon: normalizeNinjaImageUrl(item.icon ?? item.image),
-        primaryValue: line.primaryValue,
-      },
-    ]
+  const quote = parsePoe2Exchange(response, type === 'Currency')
+  const chaosRate = getNinjaConversionRate(quote, 'chaos')
+  if (!chaosRate) throw new Error('PoE2 Chaos Orb rate unavailable')
+  return quote.entries.flatMap((entry) => {
+    const primaryValue = entry.primaryValue * chaosRate
+    return Number.isFinite(primaryValue) ? [{ ...entry, primaryValue }] : []
   })
 }
 
@@ -159,11 +224,11 @@ export async function fetchAllNinjaPrices(
 
 export async function fetchNinjaMarketOverview(
   league: string,
-  game: PoeGame = 'poe1',
-): Promise<NinjaMarketSection[]> {
-  const results = await mapLimited(getExchangeTypes(game), async (type) => {
+): Promise<NinjaMarketOverview> {
+  const results = await mapLimited(POE2_EXCHANGE_TYPES, async (type) => {
     try {
-      return { type, entries: await fetchNinjaExchangeEntries(league, type, game) }
+      const quote = parsePoe2Exchange(await fetchNinjaExchange(league, type, 'poe2'), type === 'Currency')
+      return { type, ...quote, entries: quote.entries.sort((left, right) => right.primaryValue - left.primaryValue) }
     } catch {
       return null
     }
@@ -171,12 +236,10 @@ export async function fetchNinjaMarketOverview(
   const sections = results.filter((section) => section !== null)
   if (sections.length === 0) throw new Error('Market prices unavailable')
 
-  return sections
-    .map((section) => ({
-      ...section,
-      entries: [...section.entries].sort((left, right) => right.primaryValue - left.primaryValue),
-    }))
-    .filter((section) => section.entries.length > 0)
+  return {
+    sections: sections.filter(({ entries }) => entries.length > 0),
+    failedCategories: POE2_EXCHANGE_TYPES.filter((_, index) => results[index] === null),
+  }
 }
 
 export async function fetchNinjaSkillGemIcons(
@@ -209,7 +272,7 @@ async function ninjaGet<T>(path: string): Promise<T> {
   return res.json() as Promise<T>
 }
 
-async function mapLimited<T, R>(
+export async function mapLimited<T, R>(
   values: readonly T[],
   mapper: (value: T) => Promise<R>,
 ): Promise<R[]> {

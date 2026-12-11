@@ -1,4 +1,5 @@
 import { Coins, Map, Swords, Users, type LucideIcon } from 'lucide-react'
+import type { PoeGame } from './poe-game'
 export type ServiceType = 'boss_carry' | 'map_carry' | 'five_way_host' | 'gold_rota'
 export type ServiceAvailability = 'available' | 'busy' | 'offline'
 export type ServiceVisibility = 'group_only' | 'public'
@@ -56,6 +57,21 @@ export const SERVICE_TYPE_FILTER_OPTIONS = [
   { value: 'all' as const, label: 'All types', shortLabel: 'All' },
   ...SERVICE_TYPE_OPTIONS.map(({ id, label, shortLabel }) => ({ value: id, label, shortLabel })),
 ]
+
+export function getServiceTypeOptions(game: PoeGame | null) {
+  if (game !== 'poe2') return SERVICE_TYPE_OPTIONS
+  return SERVICE_TYPE_OPTIONS.filter(({ id }) => id !== 'five_way_host').map((option) =>
+    option.id === 'map_carry'
+      ? { ...option, description: 'Map completion carries with a price range.' }
+      : option,
+  )
+}
+
+export function getServiceTypeFilterOptions(game: PoeGame | null) {
+  return game === 'poe2'
+    ? SERVICE_TYPE_FILTER_OPTIONS.filter(({ value }) => value !== 'five_way_host')
+    : SERVICE_TYPE_FILTER_OPTIONS
+}
 
 export function getServiceTypeOption(type: ServiceType): ServiceTypeOption {
   return SERVICE_TYPE_OPTIONS.find((option) => option.id === type) ?? SERVICE_TYPE_OPTIONS[0]
@@ -292,14 +308,14 @@ export function hasServiceDetailContent(details: ServiceDetails): boolean {
   }
 }
 
-export function buildDefaultDetails(serviceType: ServiceType): ServiceDetails {
+export function buildDefaultDetails(serviceType: ServiceType, game: PoeGame | null = null): ServiceDetails {
   if (serviceType === 'boss_carry') {
     return { service_type: 'boss_carry', map_mode: 'my_map_my_loot', bosses: [] }
   }
   if (serviceType === 'map_carry') {
     return {
       service_type: 'map_carry',
-      variant: 'valdo',
+      variant: game === 'poe2' ? 'general' : 'valdo',
       price_non_void_min_divine: null,
       price_non_void_max_divine: null,
       price_void_min_divine: null,

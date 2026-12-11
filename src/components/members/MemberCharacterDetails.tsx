@@ -18,6 +18,7 @@ import { getPoeGameCapabilities, type PoeGame } from '../../lib/poe-game'
 import { getModifierSectionMeta, shouldDisplayTooltipProperty, shouldDisplayTooltipRequirement, stripInlineModifierMarker } from '../../lib/item-modifier-tooltip'
 import { useActiveGroupContext } from '../../hooks/useGroups'
 import { NativeCheckbox } from '../ui/heroui-native'
+import { PoeItemImage } from '../shared/PoeItemImage'
 function getSocketColorStyle(color: string | null): { backgroundColor: string } {
   const normalized = color?.toUpperCase() ?? null
   switch (normalized) {
@@ -344,18 +345,18 @@ function SocketedGemList({ item }: { item: CharacterProfileItem }) {
             key={gem.id ?? `${gem.typeLine}:${index}`}
             className={`border-divider bg-content1 inline-flex max-w-full items-center gap-1 rounded-full border py-0.5 pr-2 pl-0.5 text-xs leading-4 ${colorClass}`}
           >
-            {gem.icon ? (
-              <img
+            {(gem.icon || socket) && (
+              <PoeItemImage
                 src={gem.icon}
-                alt=""
-                className="h-4 w-4 rounded-full object-contain"
+                className="h-4 w-4 shrink-0 rounded-full"
+                fallback={socket && (
+                  <span
+                    className="h-3 w-3 rounded-full border border-white/30"
+                    style={getSocketColorStyle(socket.color)}
+                  />
+                )}
               />
-            ) : socket ? (
-              <span
-                className="h-3 w-3 rounded-full border border-white/30"
-                style={getSocketColorStyle(socket.color)}
-              />
-            ) : null}
+            )}
             <span className="min-w-0 wrap-anywhere">
               {gem.name || gem.typeLine}
               {gem.level != null ? ` ${gem.level}` : ''}
@@ -493,11 +494,10 @@ function VisibleItemCard({
       <span
         className={`border-divider bg-content2 mt-2 flex items-center justify-center rounded-medium border ${artSizeClass}`}
       >
-        {item?.icon ? (
-          <img
+        {item ? (
+          <PoeItemImage
             src={item.icon}
-            alt=""
-            className={`${iconSizeClass} max-w-full object-contain`}
+            className={`${iconSizeClass} max-w-full`}
           />
         ) : (
           <span

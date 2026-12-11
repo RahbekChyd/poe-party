@@ -180,11 +180,11 @@ export function GuestStrategiesPage() {
                           <Chip size="sm" variant="soft">
                             {diffChip.label}
                           </Chip>
-                          <Chip size="sm" variant="soft" color={benchmarkColor}>
+                          {capabilities.supportsGroupEconomy && <Chip size="sm" variant="soft" color={benchmarkColor}>
                             {strategy.benchmark_chaos_per_hour == null
                               ? 'No benchmark'
                               : `${formatCurrencyAmount(strategy.benchmark_chaos_per_hour, 'chaos', divinePrice)}/hr`}
-                          </Chip>
+                          </Chip>}
                           {showsPoe1PlanningFields && strategy.map_cost != null ? (
                             <Chip size="sm" variant="soft">
                               ~{formatCurrencyAmount(strategy.map_cost, 'chaos', divinePrice)}/map
@@ -204,7 +204,7 @@ export function GuestStrategiesPage() {
 
                         <p className="text-default-400 mt-2 text-xs">
                           {strategy.group_name} · {getPoeGameShortLabel(strategyGame)} {strategy.group_league}
-                          {strategy.benchmark_sample_count > 0
+                          {capabilities.supportsGroupEconomy && strategy.benchmark_sample_count > 0
                             ? ` · ${strategy.benchmark_sample_count.toLocaleString()} benchmark ${strategy.benchmark_sample_count === 1 ? 'sample' : 'samples'}`
                             : ''}
                         </p>

@@ -84,6 +84,7 @@ export function DirectoryCharacterCardContent({
       </div>
 
       <AscendancyArt
+        game={game}
         ascendancy={ascendancy}
         poeClass={character.class}
         imagePath={imagePath}
@@ -149,6 +150,7 @@ export function DirectoryGroupCardContent({
             return (
               <div key={character.profile_id} className="w-28 shrink-0">
                 <AscendancyArt
+                  game={game}
                   ascendancy={ascendancy}
                   poeClass={character.class}
                   imagePath={imagePath}
