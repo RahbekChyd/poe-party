@@ -82,8 +82,7 @@ function TeammateActions({ inviteCode, showFinder }: { inviteCode?: string; show
         )}
         {showFinder && (
           <Link
-            to="/party-finder"
-            state={{ finderFromWorkspace: true }}
+            to="/dashboard/party-finder"
             className="text-brand-readable inline-flex min-h-11 items-center gap-2 text-sm font-medium underline-offset-4 hover:underline"
           >
             Find a party <ArrowRight size={15} aria-hidden="true" />

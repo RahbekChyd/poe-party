@@ -29,7 +29,7 @@ for (const workspaces of [[covensWorkspace], [covensWorkspace, standardWorkspace
     resolveEligibility()
     await expect(prompt(page)).toBeVisible()
     const teammateActions = page.getByRole('complementary', { name: 'Looking for teammates?' })
-    await expect(teammateActions.getByRole('link', { name: 'Find a party', exact: true })).toHaveAttribute('href', '/party-finder')
+    await expect(teammateActions.getByRole('link', { name: 'Find a party', exact: true })).toHaveAttribute('href', '/dashboard/party-finder')
     const runSummary = page.getByRole('region', { name: 'Run summary' })
     await expect(runSummary.getByRole('link', { name: 'Party runs', exact: true })).toHaveAttribute('href', '/dashboard/runs')
     expect(eligibilityCalls).toEqual([{ authorization: 'Bearer fixture-access', args: {} }])
@@ -97,6 +97,17 @@ test('Runs and Party navigation remain useful outside the Today prompt', async (
     await nav.getByRole('group', { name: 'Party' }).getByRole('link', { name: 'Find a party', exact: true }).click()
   }
   await expect(page.getByRole('heading', { name: 'Find a party', level: 1 })).toBeVisible()
+  await expect(page).toHaveURL(/\/dashboard\/party-finder\/?$/)
+  await expect(page.getByRole('main')).toHaveCount(1)
+  await expect(page.getByRole('banner')).toHaveCount(0)
+  await expect(nav).toBeVisible()
+  await expect(switcher(page)).toHaveAccessibleName(/PoE2 Fixture Party/)
+  if (testInfo.project.name === 'chromium-mobile') {
+    await nav.getByRole('button', { name: 'Party', exact: true }).tap()
+    await expect(page.getByRole('menuitem', { name: 'Find a party', exact: true })).toHaveAttribute('aria-current', 'page')
+  } else {
+    await expect(nav.getByRole('link', { name: 'Find a party', exact: true })).toHaveAttribute('aria-current', 'page')
+  }
 })
 
 test('a founder can create a party and redeem an invitation through the party switcher', async ({ page }) => {

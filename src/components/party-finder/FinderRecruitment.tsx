@@ -5,11 +5,16 @@ import { Check, LockKeyhole, Plus } from 'lucide-react'
 import { FinderListingForm } from './FinderListingForm'
 import { FinderDiscordPost } from './FinderDiscordPost'
 import { ShareListingButton, finderLinkClass, finderPanelClass } from './FinderShared'
+import { finderRoutes } from './finderNavigation'
 import { usePartyFinderAction, type FinderApplication, type FinderGroup } from './usePartyFinder'
 
 const expiryFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
-export function FinderOrganizer({ group, startEditing = false }: { group: FinderGroup; startEditing?: boolean }) {
+export function FinderOrganizer({ group, inWorkspace, startEditing = false }: {
+  group: FinderGroup
+  inWorkspace: boolean
+  startEditing?: boolean
+}) {
   const { listing, listing_open: live } = group
   const action = usePartyFinderAction()
   const [editing, setEditing] = useState(startEditing)
@@ -61,8 +66,8 @@ export function FinderOrganizer({ group, startEditing = false }: { group: Finder
           <p className="text-sm text-default-600">Live · Expires <time dateTime={listing.expires_at}>{expiryFormat.format(new Date(listing.expires_at))}</time></p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <ShareListingButton listing={listing} />
-            <Link to="/party-finder/$listingId" params={{ listingId: listing.id }} className={`inline-flex min-h-11 items-center text-sm font-medium ${finderLinkClass}`}>
-              {listing.is_private ? 'View listing' : 'View public listing'}
+            <Link to={finderRoutes(inWorkspace).detail} params={{ listingId: listing.id }} className={`inline-flex min-h-11 items-center text-sm font-medium ${finderLinkClass}`}>
+              {inWorkspace || listing.is_private ? 'View listing' : 'View public listing'}
             </Link>
             {!closing && (
               <Button ref={close} className="min-h-11" variant="tertiary" onPress={() => {

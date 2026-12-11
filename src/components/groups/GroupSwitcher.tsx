@@ -153,7 +153,7 @@ export function GroupSwitcher() {
                   <LogIn size={14} className="text-muted shrink-0" />
                   <Label>Redeem invitation</Label>
                 </Dropdown.Item>
-                <MenuLink id="__finder__" to="/party-finder" state={{ finderFromWorkspace: true }} textValue="Find a party">
+                <MenuLink id="__finder__" to="/dashboard/party-finder" textValue="Find a party">
                   <Search size={14} className="text-muted shrink-0" aria-hidden="true" />
                   <Label>Find a party</Label>
                 </MenuLink>

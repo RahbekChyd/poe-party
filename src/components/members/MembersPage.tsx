@@ -22,6 +22,7 @@ import { useActiveCharacters, useLatestSnapshots } from '../../hooks/useSnapshot
 import { useMyCharacters, useSetActiveCharacter } from '../../hooks/useCharacters'
 import { useCharacterSyncFlow } from '../../hooks/useCharacterSyncFlow'
 import { formatRelativeTimestamp, getAscendancyLabel } from '../../lib/character-profile'
+import { getPoePortraitImagePath } from '../../lib/poe-class-art'
 import {
   useCharacterProfileDailySnapshotDetail,
   useCharacterProfileDailySnapshotSummaries,
@@ -33,6 +34,7 @@ import { useGroupStore } from '../../store/group-store'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
 import { AVATAR_COLORS, ROLE_CHIP } from '../../lib/constants'
 import { DetailPageSkeleton } from '../layout/Skeletons'
+import { AscendancyArt } from '../shared/AscendancyArt'
 import { MemberCharacterDetails } from './MemberCharacterDetails'
 import { DropdownCaret, FieldInput, ListBox, SelectField, UserAvatar } from '../ui/heroui-native'
 import { DashboardPage, DashboardPageHeader } from '../ui/dashboard'
@@ -397,9 +399,6 @@ export function MembersPage() {
                 const isMe = member.user.id === currentUserId
                 const isSelected = member.user.id === selectedUserId
                 const roleChip = ROLE_CHIP[member.role] ?? ROLE_CHIP.viewer
-                const ascendancy = char
-                  ? getAscendancyLabel(char.class, char.ascendancy_class, game ?? 'poe1')
-                  : null
                 return (
                   <li
                     key={member.user.id}
@@ -508,7 +507,18 @@ export function MembersPage() {
                       </button>
                     </div>
 
-                    <div className="mt-1 ml-[3.25rem] flex min-w-0 flex-wrap gap-1">
+                    {char && (
+                      <div className="mt-2">
+                        <AscendancyArt
+                          ascendancy={getAscendancyLabel(char.class, char.ascendancy_class, game ?? 'poe1')}
+                          poeClass={char.class}
+                          imagePath={getPoePortraitImagePath(char.class, char.ascendancy_class, game ?? 'poe1')}
+                          heightClass="h-20"
+                        />
+                      </div>
+                    )}
+
+                    <div className="mt-2 flex min-w-0 flex-wrap gap-1">
                       <Chip size="sm" color={age.color} variant="soft">
                         {age.label}
                       </Chip>
@@ -518,11 +528,6 @@ export function MembersPage() {
                       {member.gameplay_role && (
                         <Chip size="sm" variant="soft" className="max-w-full">
                           <span className="wrap-anywhere">{member.gameplay_role}</span>
-                        </Chip>
-                      )}
-                      {ascendancy && (
-                        <Chip size="sm" variant="soft">
-                          {ascendancy}
                         </Chip>
                       )}
                     </div>

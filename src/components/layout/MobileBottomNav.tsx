@@ -54,7 +54,6 @@ export function MobileBottomNav() {
                         key={item.to}
                         id={item.to}
                         to={item.to}
-                        state={item.to === '/party-finder' ? { finderFromWorkspace: true } : undefined}
                         activeOptions={{ exact: true }}
                         className={isCurrent ? 'bg-selected text-highlight font-semibold' : undefined}
                         textValue={item.label}

@@ -327,6 +327,9 @@ test('member roster reflows beside details and equipment works by hover, keyboar
   const roster = page.getByRole('list', { name: 'Party roster' })
   await expect(roster.getByRole('button', { name: 'View Fixture Player', exact: true })).toBeVisible()
   await expect(member).toContainText(character.name)
+  const portrait = roster.getByRole('img', { name: 'Necromancer', exact: true })
+  await expect(portrait).toHaveAttribute('src', /\/class-art\/ascendancies\/Necromancer\.png$/)
+  await expect.poll(() => portrait.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
   const rosterBounds = (await roster.boundingBox())!
   const detailBounds = (await page.getByRole('heading', { name: /Fixture Player/ }).boundingBox())!
   expect(isMobile ? detailBounds.y > rosterBounds.y : detailBounds.x > rosterBounds.x + rosterBounds.width).toBe(true)

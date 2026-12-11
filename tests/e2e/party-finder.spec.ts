@@ -149,40 +149,60 @@ test('anonymous players can switch between public league boards', async ({ page 
   await expect(page.getByText(privateListing.title)).toHaveCount(0)
 })
 
-test('returning from a listing restores the league, facets, scroll and focused result', async ({ page }) => {
-  const manyListings = Array.from({ length: 14 }, (_, index) => ({
-    ...standardListing,
-    title: `Standard map party ${index + 1}`,
-    id: `550e8400-e29b-41d4-a716-${String(index + 11).padStart(12, '0')}`,
-  }))
-  const selected = manyListings.at(-1)!
-  await page.route('**/rest/v1/rpc/list_party_finder_listings', route =>
-    route.fulfill({ json: route.request().postDataJSON().p_league === 'Standard' ? manyListings : [listing] }),
-  )
-  await page.route('**/rest/v1/rpc/get_party_finder_listing', route => route.fulfill({ json: selected }))
-  await page.goto('/party-finder')
-  await leaguePicker(page).click()
-  await page.getByRole('option', { name: 'Standard', exact: true }).click()
-  await page.getByRole('button', { name: /\bRole$/ }).click()
-  await page.getByRole('option', { name: 'Aurabot', exact: true }).click()
-  const search = page.getByRole('searchbox', { name: 'Filter listings' })
-  await search.fill('Amsterdam')
-  const result = page.getByRole('link', { name: selected.title, exact: true })
-  await result.scrollIntoViewIfNeeded()
-  const scroll = await page.evaluate(() => window.scrollY)
-  expect(scroll).toBeGreaterThan(0)
-  for (const useBoardLink of [true, false]) {
-    await result.click()
-    await expect(page.getByRole('heading', { name: selected.title })).toBeVisible()
-    if (useBoardLink) await page.getByRole('link', { name: 'Find a party', exact: true }).click()
-    else await page.goBack()
-    await expect(leaguePicker(page)).toContainText('Standard')
-    await expect(search).toHaveValue('Amsterdam')
-    await expect(page.getByRole('button', { name: /\bRole$/ })).toContainText('Aurabot')
-    await expect(result).toBeFocused()
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scroll)
-  }
-})
+for (const surface of ['public', 'workspace'] as const) {
+  test(`returning from a ${surface} listing restores the league, facets, scroll and focused result`, async ({ page }) => {
+    const workspace = surface === 'workspace'
+    const finderPath = workspace ? '/dashboard/party-finder' : '/party-finder'
+    if (workspace) await mockApp(page, 'poe1', [], { workspaces: [covensWorkspace] })
+    const manyListings = Array.from({ length: 14 }, (_, index) => ({
+      ...standardListing,
+      title: `Standard map party ${index + 1}`,
+      id: `550e8400-e29b-41d4-a716-${String(index + 11).padStart(12, '0')}`,
+    }))
+    const selected = manyListings.at(-1)!
+    await page.route('**/rest/v1/rpc/list_party_finder_listings', route =>
+      route.fulfill({ json: route.request().postDataJSON().p_league === 'Standard' ? manyListings : [listing] }),
+    )
+    await page.route('**/rest/v1/rpc/get_party_finder_listing', route => route.fulfill({ json: selected }))
+    await page.goto(finderPath)
+    if (workspace) {
+      const finderTabs = page.getByRole('navigation', { name: 'Finder', exact: true })
+      await finderTabs.getByRole('link', { name: 'Recruitment' }).click()
+      await expect(page).toHaveURL(`${finderPath}?view=recruitment`)
+      await expect(page.getByRole('heading', { name: 'Recruitment', level: 1 })).toBeVisible()
+      await finderTabs.getByRole('link', { name: 'Browse parties' }).click()
+    }
+    await leaguePicker(page).click()
+    await page.getByRole('option', { name: 'Standard', exact: true }).click()
+    await page.getByRole('button', { name: /\bRole$/ }).click()
+    await page.getByRole('option', { name: 'Aurabot', exact: true }).click()
+    const search = page.getByRole('searchbox', { name: 'Filter listings' })
+    await search.fill('Amsterdam')
+    const result = page.getByRole('link', { name: selected.title, exact: true })
+    await result.scrollIntoViewIfNeeded()
+    const scrollPosition = () => workspace
+      ? page.locator('.workspace-reading').evaluate(element => element.scrollTop)
+      : page.evaluate(() => window.scrollY)
+    const scroll = await scrollPosition()
+    expect(scroll).toBeGreaterThan(0)
+    for (const useBoardLink of [true, false]) {
+      await result.click()
+      await expect(page).toHaveURL(`${finderPath}/${selected.id}`)
+      await expect(page.getByRole('heading', { name: selected.title })).toBeVisible()
+      if (workspace) {
+        await expect(page.getByRole('main')).toHaveCount(1)
+        await expect(page.getByRole('navigation', { name: 'Primary dashboard' })).toBeVisible()
+      }
+      if (useBoardLink) await page.getByRole('main').getByRole('link', { name: 'Find a party', exact: true }).click()
+      else await page.goBack()
+      await expect(leaguePicker(page)).toContainText('Standard')
+      await expect(search).toHaveValue('Amsterdam')
+      await expect(page.getByRole('button', { name: /\bRole$/ })).toContainText('Aurabot')
+      await expect(result).toBeFocused()
+      await expect.poll(scrollPosition).toBe(scroll)
+    }
+  })
+}
 
 test('an eligible founder can open and explicitly publish a public listing', async ({ page }) => {
   await mockApp(page, 'poe1', [], { workspaces: [covensWorkspace] })

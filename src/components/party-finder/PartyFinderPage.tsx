@@ -14,17 +14,13 @@ import {
   finderLanguages, finderListingFacts, finderRegions, initialFinderListingDetails, listingRoles,
 } from './finderListingDetails'
 import {
-  blankFinderFilters, finderBase, listingIdPattern, listingPath, readFinderBrowseState, saveFinderBrowseState, type FinderFilters,
+  blankFinderFilters, finderBase, finderRoutes, listingIdPattern, listingPath, readFinderBrowseState, saveFinderBrowseState,
+  type FinderFilters, type FinderSearch,
 } from './finderNavigation'
 import {
   usePartyFinderAction, usePartyFinderApplications, usePartyFinderGroups, usePartyFinderLeagueDirectory, usePartyFinderListing,
   usePartyFinderListings, usePartyFinderUser, usePartyFinderWorkspace, type FinderListing,
 } from './usePartyFinder'
-
-interface FinderView {
-  view?: 'recruitment'
-  tab?: 'sent' | 'received'
-}
 
 function FinderChoice({ label, all, value, options, onChange }: {
   label: string
@@ -54,9 +50,10 @@ function FinderChoice({ label, all, value, options, onChange }: {
   )
 }
 
-function FinderListingRow({ listing, userId, onOpen, linkRef }: {
+function FinderListingRow({ listing, userId, inWorkspace, onOpen, linkRef }: {
   listing: FinderListing
   userId: string | null
+  inWorkspace: boolean
   onOpen: (event: MouseEvent<HTMLAnchorElement>, id: string) => void
   linkRef?: React.Ref<HTMLAnchorElement>
 }) {
@@ -65,11 +62,12 @@ function FinderListingRow({ listing, userId, onOpen, linkRef }: {
   const region = facts.find(({ label }) => label === 'Region' || label === 'Gateway')?.value
   const language = facts.find(({ label }) => label === 'Language')?.value
   const titleId = `finder-listing-${listing.id}`
+  const routes = finderRoutes(inWorkspace)
   return (
     <article className="min-w-0 border-b border-divider">
-      <Link to="/party-finder/$listingId" params={{ listingId: listing.id }} state={prev => ({
+      <Link to={routes.detail} params={{ listingId: listing.id }} state={prev => ({
         finderFromWorkspace: prev.finderFromWorkspace,
-        finderFromBoard: { userId },
+        finderFromBoard: { userId, board: routes.board },
       })}
         onClick={event => onOpen(event, listing.id)} ref={linkRef} aria-labelledby={titleId}
         className="group grid min-h-24 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-md px-2 py-4 hover:bg-content1 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-primary sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_auto] sm:gap-x-5 sm:px-4"
@@ -89,18 +87,25 @@ function FinderListingRow({ listing, userId, onOpen, linkRef }: {
   )
 }
 
-export function PartyFinderPage({ view, tab }: FinderView) {
+export function PartyFinderPage({ view, tab, inWorkspace = false }: FinderSearch & { inWorkspace?: boolean }) {
   const userId = usePartyFinderUser()
+  const activeGroupId = useGroupStore(state => state.activeGroupId)
   if (userId === undefined) {
-    return <FinderLayout><p role="status">Loading recruiting parties…</p></FinderLayout>
+    return <FinderLayout inWorkspace={inWorkspace}><p role="status">Loading recruiting parties…</p></FinderLayout>
   }
-  return <FinderBoard key={userId ?? 'guest'} userId={userId} view={view} tab={tab} />
+  const key = `${userId ?? 'guest'}:${inWorkspace ? activeGroupId ?? '' : ''}`
+  return <FinderBoard key={key} userId={userId} activeGroupId={activeGroupId} inWorkspace={inWorkspace} view={view} tab={tab} />
 }
 
-function FinderBoard({ userId, view, tab }: FinderView & { userId: string | null }) {
+function FinderBoard({ userId, activeGroupId, inWorkspace, view, tab }: FinderSearch & {
+  userId: string | null
+  activeGroupId: string | null
+  inWorkspace: boolean
+}) {
   const locationState = useRouterState({ select: state => state.location.state })
-  const activeGroupId = useGroupStore(state => state.activeGroupId)
-  const [restored] = useState(() => readFinderBrowseState(userId))
+  const routes = finderRoutes(inWorkspace)
+  const browseGroupId = inWorkspace ? activeGroupId : undefined
+  const [restored] = useState(() => readFinderBrowseState(userId, browseGroupId))
   const recruitmentState = locationState.finderRecruitment?.userId === userId ? locationState.finderRecruitment : undefined
   const [filters, setFilters] = useState(restored?.filters ?? blankFinderFilters)
   const [selectedLeague, setSelectedLeague] = useState(recruitmentState?.league ?? restored?.league)
@@ -151,18 +156,22 @@ function FinderBoard({ userId, view, tab }: FinderView & { userId: string | null
       didRestore.current = true
       const returnFocus = targetListing.current ?? filterInput.current
       returnFocus?.focus({ preventScroll: true })
+      const scroller = returnFocus?.closest<HTMLElement>('.workspace-reading') ?? window
       const top = targetListing.current && restored.rowTop !== undefined
-        ? window.scrollY + targetListing.current.getBoundingClientRect().top - restored.rowTop
+        ? (scroller instanceof HTMLElement ? scroller.scrollTop : window.scrollY) +
+          targetListing.current.getBoundingClientRect().top - restored.rowTop
         : restored.scrollTop
-      window.scrollTo({ top, behavior: 'instant' })
+      scroller.scrollTo({ top, behavior: 'instant' })
     })
     return () => cancelAnimationFrame(frame)
   }, [restored, recruitment, listings.isSuccess, board?.id, userId, groups.isPending])
 
   function rememberBrowse(event: MouseEvent<HTMLAnchorElement>, listingId: string) {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return
+    const scroller = event.currentTarget.closest<HTMLElement>('.workspace-reading')
     saveFinderBrowseState({
-      userId, league: board?.id, filters, listingId, scrollTop: window.scrollY,
+      userId, groupId: browseGroupId, league: board?.id, filters, listingId,
+      scrollTop: scroller?.scrollTop ?? window.scrollY,
       rowTop: event.currentTarget.getBoundingClientRect().top,
     })
   }
@@ -172,14 +181,14 @@ function FinderBoard({ userId, view, tab }: FinderView & { userId: string | null
   }
 
   return (
-    <FinderLayout workspace={!!userId} fromWorkspace={locationState.finderFromWorkspace}>
+    <FinderLayout inWorkspace={inWorkspace} signedIn={!!userId} fromWorkspace={locationState.finderFromWorkspace}>
       <DashboardPageHeader
         title={recruitment ? 'Recruitment' : 'Find a party'}
         description={recruitment ? undefined : 'Find a PoE1 farming party by league and open role.'}
         actions={!recruitment && (!!rankingBoards.data?.length || postingGroup) && (
           <div className="flex flex-wrap gap-2">
             {!!rankingBoards.data?.length && <Link to="/party-rankings" className="button button--secondary min-h-11">Weekly rankings</Link>}
-            {postingGroup && <Link to={finderBase} search={{ view: 'recruitment' }}
+            {postingGroup && <Link to={routes.board} search={{ view: 'recruitment' }}
               state={prev => ({ finderFromWorkspace: prev.finderFromWorkspace })} className="button button--primary min-h-11"
               onClick={() => setPostingGroupId(postingGroup.id)}>
               {!postingGroup.listing_open && <Plus size={16} aria-hidden="true" />}
@@ -190,11 +199,11 @@ function FinderBoard({ userId, view, tab }: FinderView & { userId: string | null
       />
       {userId && (
         <nav aria-label="Finder" className="flex gap-2 border-b border-divider">
-          <Link to={finderBase} search={{ view: undefined, tab: undefined }} activeOptions={{ exact: true, explicitUndefined: true }} aria-current={!recruitment ? 'page' : undefined}
+          <Link to={routes.board} search={{ view: undefined, tab: undefined }} activeOptions={{ exact: true, explicitUndefined: true }} aria-current={!recruitment ? 'page' : undefined}
             className="inline-flex min-h-11 items-center border-b-2 border-transparent px-3 text-sm font-medium text-default-600 hover:text-foreground aria-[current=page]:border-accent aria-[current=page]:text-brand-readable"
             state={prev => ({ finderFromWorkspace: prev.finderFromWorkspace })}
             onClick={() => setPostingGroupId(undefined)}>Browse parties</Link>
-          <Link to={finderBase} search={{ view: 'recruitment' }} aria-current={recruitment ? 'page' : undefined}
+          <Link to={routes.board} search={{ view: 'recruitment' }} aria-current={recruitment ? 'page' : undefined}
             className="inline-flex min-h-11 items-center border-b-2 border-transparent px-3 text-sm font-medium text-default-600 hover:text-foreground aria-[current=page]:border-accent aria-[current=page]:text-brand-readable"
             state={prev => ({ finderFromWorkspace: prev.finderFromWorkspace })}
             onClick={() => setPostingGroupId(undefined)}>Recruitment</Link>
@@ -213,7 +222,7 @@ function FinderBoard({ userId, view, tab }: FinderView & { userId: string | null
       {directory.isError && <FinderRetry message="Couldn’t load recruitment leagues." retry={() => void directory.refetch()} />}
       {recruitment ? (
         userId ? (
-          <div className="grid min-w-0 gap-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <div className="grid min-w-0 gap-7 @min-[54rem]:grid-cols-2">
             <section aria-labelledby="finder-listing-heading" className="min-w-0 space-y-4">
               <h2 id="finder-listing-heading" className="text-xl font-semibold">Your listings</h2>
               <FinderChoice label="League" value={board?.id} onChange={league => {
@@ -224,13 +233,13 @@ function FinderBoard({ userId, view, tab }: FinderView & { userId: string | null
               {groups.isPending && board && <p role="status">Loading your listings…</p>}
               {groups.isError && <FinderRetry message="Couldn’t load your listings." retry={() => void groups.refetch()} />}
               {groups.isSuccess && !finderGroups.length && <p className="text-sm text-default-600">You don’t manage a party in this league.</p>}
-              {finderGroups.map(group => <FinderOrganizer key={group.id} group={group} startEditing={postingGroupId === group.id} />)}
+              {finderGroups.map(group => <FinderOrganizer key={group.id} group={group} inWorkspace={inWorkspace} startEditing={postingGroupId === group.id} />)}
             </section>
             <section aria-labelledby="finder-applications" className="min-w-0">
               <h2 id="finder-applications" className="text-xl font-semibold">Applications</h2>
               <nav className="mt-3 flex gap-2 border-b border-divider" aria-label="Applications">
                 {(['sent', 'received'] as const).map(item =>
-                  <Link key={item} to={finderBase} search={{ view: 'recruitment', tab: item === 'sent' ? undefined : item }}
+                  <Link key={item} to={routes.board} search={{ view: 'recruitment', tab: item === 'sent' ? undefined : item }}
                     activeOptions={{ exact: true, explicitUndefined: true }}
                     state={prev => ({ finderFromWorkspace: prev.finderFromWorkspace })}
                     aria-current={applicationsTab === item ? 'page' : undefined}
@@ -249,10 +258,10 @@ function FinderBoard({ userId, view, tab }: FinderView & { userId: string | null
               ))}
             </section>
           </div>
-        ) : <a className={finderLinkClass} href={getLoginHref(`${finderBase}?view=recruitment`)}>Sign in with PoE to manage recruitment</a>
+        ) : <a className={finderLinkClass} href={getLoginHref(`${routes.board}?view=recruitment`)}>Sign in with PoE to manage recruitment</a>
       ) : (
         <>
-          <div className="grid min-w-0 grid-cols-1 items-end gap-3 sm:grid-cols-[minmax(10rem,1fr)_minmax(0,1.5fr)] lg:grid-cols-[minmax(10rem,1fr)_minmax(0,1.5fr)_repeat(3,minmax(0,0.8fr))]">
+          <div className="grid min-w-0 grid-cols-1 items-end gap-3 @min-[36rem]:grid-cols-[minmax(10rem,1fr)_minmax(0,1.5fr)] @min-[54rem]:grid-cols-[minmax(10rem,1fr)_minmax(0,1.5fr)_repeat(3,minmax(0,0.8fr))]">
             <FinderChoice label="League" value={board?.id} onChange={setSelectedLeague}
               options={leagues.map(({ id, is_private }) => ({ id, label: is_private ? `${id} · Private league` : id }))} />
             <label className="min-w-0 space-y-1 text-sm font-medium">
@@ -263,7 +272,7 @@ function FinderBoard({ userId, view, tab }: FinderView & { userId: string | null
                   value={filters.term} placeholder="Search title or notes" onChange={event => changeFilter('term', event.target.value)} />
               </span>
             </label>
-            <div className="grid grid-cols-3 gap-3 sm:col-span-2 lg:col-span-3">
+            <div className="grid grid-cols-3 gap-3 @min-[36rem]:col-span-2 @min-[54rem]:col-span-3">
               <FinderChoice label="Role" all="Any" value={filters.role} options={listingRoles} onChange={value => changeFilter('role', value)} />
               <FinderChoice label="Region" all="Any" value={filters.region} options={finderRegions} onChange={value => changeFilter('region', value)} />
               <FinderChoice label="Language" all="Any" value={filters.language} options={finderLanguages} onChange={value => changeFilter('language', value)} />
@@ -297,7 +306,7 @@ function FinderBoard({ userId, view, tab }: FinderView & { userId: string | null
               </div>
             )}
             {visibleListings.map(listing => (
-              <FinderListingRow key={listing.id} listing={listing} userId={userId} onOpen={rememberBrowse}
+              <FinderListingRow key={listing.id} listing={listing} userId={userId} inWorkspace={inWorkspace} onOpen={rememberBrowse}
                 linkRef={listing.id === restored?.listingId ? targetListing : undefined} />
             ))}
           </section>
@@ -316,17 +325,18 @@ function FinderRetry({ message, retry }: { message: string; retry: () => void })
   )
 }
 
-export function PartyFinderListingPage({ listingId }: { listingId: string }) {
+export function PartyFinderListingPage({ listingId, inWorkspace = false }: { listingId: string; inWorkspace?: boolean }) {
   const userId = usePartyFinderUser()
   if (userId === undefined) {
-    return <FinderLayout><p role="status">Loading listing…</p></FinderLayout>
+    return <FinderLayout inWorkspace={inWorkspace}><p role="status">Loading listing…</p></FinderLayout>
   }
-  return <ListingDetail key={userId ?? 'guest'} listingId={listingId} userId={userId} />
+  return <ListingDetail key={userId ?? 'guest'} listingId={listingId} userId={userId} inWorkspace={inWorkspace} />
 }
 
-function ListingDetail({ listingId, userId }: { listingId: string; userId: string | null }) {
+function ListingDetail({ listingId, userId, inWorkspace }: { listingId: string; userId: string | null; inWorkspace: boolean }) {
   const validId = listingIdPattern.test(listingId)
   const locationState = useRouterState({ select: state => state.location.state })
+  const routes = finderRoutes(inWorkspace)
   const directory = usePartyFinderLeagueDirectory(userId, { enabled: validId })
   const listingQuery = usePartyFinderListing(listingId, userId, validId && directory.isSuccess)
   const candidate = listingQuery.data
@@ -358,11 +368,12 @@ function ListingDetail({ listingId, userId }: { listingId: string; userId: strin
     if (refreshedDirectory.isSuccess && directory.isSuccess) await listingQuery.refetch()
   }
 
-  const returnToBoard = locationState.finderFromBoard?.userId === userId
+  const historyBoard = locationState.finderFromBoard
+  const returnToBoard = historyBoard?.userId === userId && (historyBoard.board ?? finderBase) === routes.board
 
   return (
-    <FinderLayout workspace={!!userId} fromWorkspace={locationState.finderFromWorkspace}>
-      <Link to={finderBase} search={{}} state={prev => ({ finderFromWorkspace: prev.finderFromWorkspace })}
+    <FinderLayout inWorkspace={inWorkspace} signedIn={!!userId} fromWorkspace={locationState.finderFromWorkspace}>
+      <Link to={routes.board} search={{}} state={prev => ({ finderFromWorkspace: prev.finderFromWorkspace })}
         className={`inline-flex min-h-11 items-center gap-2 text-sm font-medium ${finderLinkClass}`}
         onClick={event => {
           if (!returnToBoard || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return
@@ -391,15 +402,15 @@ function ListingDetail({ listingId, userId }: { listingId: string; userId: strin
               {listing.is_private && <LockKeyhole size={15} className="mt-0.5 shrink-0" aria-hidden="true" />}
               <span className="min-w-0">PoE1 · {listing.league}{listing.is_private ? ' · Private league' : ''}</span>
             </p>
-            {longListing && <Button variant="secondary" className="mt-1 min-h-11 lg:hidden" onPress={() => {
+            {longListing && <Button variant="secondary" className="mt-1 min-h-11 @min-[54rem]:hidden" onPress={() => {
               trialPanel.current?.focus({ preventScroll: true })
               trialPanel.current?.scrollIntoView({ block: 'start' })
             }}>
               {managesListing ? 'Manage this listing' : existingApplication ? 'Go to your application' : 'Go to trial application'}
             </Button>}
           </header>
-          <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-            <section aria-label="Recruiting details" className="min-w-0 space-y-5 lg:py-2">
+          <div className="grid min-w-0 gap-6 @min-[54rem]:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+            <section aria-label="Recruiting details" className="min-w-0 space-y-5 @min-[54rem]:py-2">
               <ListingFacts listing={listing} />
               <div className="border-t border-divider pt-4"><ShareListingButton listing={listing} /></div>
             </section>
@@ -407,7 +418,7 @@ function ListingDetail({ listingId, userId }: { listingId: string; userId: strin
               <section ref={trialPanel} tabIndex={-1} className={`${finderPanelClass} space-y-3`} aria-label="Trial application">
                 <h2 className="text-xl font-semibold">{managesListing ? 'You manage this listing' : 'Apply for a trial run'}</h2>
                 {managesListing && userId ? (
-                  <Link to={finderBase} search={{ view: 'recruitment' }} className={finderLinkClass}
+                  <Link to={routes.board} search={{ view: 'recruitment' }} className={finderLinkClass}
                     state={prev => ({ finderFromWorkspace: prev.finderFromWorkspace, finderRecruitment: { userId, league: listing.league } })}
                   >View Finder activity</Link>
                 ) : !userId ? (
@@ -422,7 +433,7 @@ function ListingDetail({ listingId, userId }: { listingId: string; userId: strin
                       {submitted ? 'Application sent.' : 'Your application'}
                     </p>
                     {existingApplication && <p className="text-sm capitalize text-default-600">{existingApplication.status}</p>}
-                    <Link to={finderBase} search={{ view: 'recruitment', tab: 'sent' }} className={finderLinkClass}
+                    <Link to={routes.board} search={{ view: 'recruitment', tab: 'sent' }} className={finderLinkClass}
                       state={prev => ({
                         finderFromWorkspace: prev.finderFromWorkspace,
                         finderRecruitment: { userId, applicationListingId: listingId },

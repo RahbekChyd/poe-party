@@ -3,6 +3,8 @@
 Use **Create a party** to start with just the founder. Invite teammates to that
 workspace, or use **Redeem invitation** to join another. **Find a party** is
 available from the homepage and the Party menu.
+From the Party menu, browsing, listing details, and recruitment stay inside
+the workspace. Shared listing links open the public Finder.
 
 ## Import and compare party runs
 
