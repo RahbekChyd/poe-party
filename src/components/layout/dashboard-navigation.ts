@@ -11,6 +11,7 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react'
+import { workspaceFinderBase } from '../party-finder/finderNavigation'
 
 export type DashboardRoute =
   | '/dashboard'
@@ -22,7 +23,7 @@ export type DashboardRoute =
   | '/dashboard/services'
   | '/dashboard/strategies'
   | '/dashboard/runs'
-  | '/party-finder'
+  | typeof workspaceFinderBase
 
 export interface DashboardNavItem {
   label: string
@@ -59,7 +60,7 @@ export const dashboardNavigation: readonly DashboardNavSection[] = [
       },
       {
         label: 'Find a party',
-        to: '/party-finder',
+        to: workspaceFinderBase,
         icon: Search,
       },
     ],

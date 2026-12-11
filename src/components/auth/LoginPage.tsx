@@ -8,13 +8,11 @@ import { storePostLoginTarget } from '../../lib/auth-redirect'
 import { usePoeOAuthUrl } from '../../hooks/usePoeOAuthUrl'
 import { GITHUB_URL } from '../../lib/seo'
 import { trackPublicEvent } from '../../lib/analytics'
-import { featuredLeagueTheme, useLeagueTheme } from '../../lib/league-theme'
 import { EntryScene } from '../shared/EntryScene'
 
 const trustLinkClass = 'hover:text-brand-readable inline-flex min-h-11 min-w-11 items-center justify-center gap-1'
 
 export function LoginPage() {
-  useLeagueTheme(featuredLeagueTheme)
   const { getOAuthUrl } = usePoeOAuthUrl()
   const getRequestedTarget = () => new URLSearchParams(window.location.search).get('next')
 
@@ -53,7 +51,7 @@ export function LoginPage() {
 
       <main className="entry-login-main">
         <div className="entry-login-art" aria-hidden="true">
-          <EntryScene crop="close" />
+          <EntryScene />
         </div>
 
         <div className="entry-login-column">

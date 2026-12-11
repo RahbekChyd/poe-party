@@ -301,7 +301,7 @@ function GearSuggestionDetails({ suggestionId }: { suggestionId: string }) {
           </div>
         )}
 
-        <Card>
+        <Card className="feature-panel">
           <Card.Header className="px-5 pb-0 pt-5">
             <h2 className="text-foreground text-sm font-semibold">Suggestion Details</h2>
           </Card.Header>

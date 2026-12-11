@@ -15,7 +15,7 @@ export function RunSummary({
   runHistory?: ReactNode
 }) {
   return (
-    <section className="run-summary" aria-label="Run summary">
+    <section className="run-summary feature-panel" aria-label="Run summary">
       <div className="run-summary__strategy run-summary__content">
         <h2>Active strategy</h2>
         {strategy}
@@ -34,9 +34,9 @@ export function RunSummary({
 
 export function RunOverviewData({ history, metrics }: { history?: ReactNode; metrics: ReactNode }) {
   return (
-    <div className="run-overview-data" data-history={history ? '' : undefined}>
-      {history}
+    <div className="run-overview-data">
       <dl className="run-overview-data__metrics">{metrics}</dl>
+      {history}
     </div>
   )
 }

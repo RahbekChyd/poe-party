@@ -19,7 +19,6 @@ export function DashboardSidebar() {
               <Link
                 key={item.to}
                 to={item.to}
-                state={item.to === '/party-finder' ? { finderFromWorkspace: true } : undefined}
                 activeOptions={{ exact: true }}
                 aria-current={isDashboardNavItemActive(pathname, item) ? 'page' : undefined}
                 className="workspace-sidebar-link"

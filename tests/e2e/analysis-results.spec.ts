@@ -47,10 +47,15 @@ for (const [status, label] of [
     fixture.finishAlternateRun()
     if (multipleResults) fixture.finishSecondRun()
     await page.clock.fastForward(31_000)
-    const notification = page.getByRole('banner').getByRole('button', { name: 'Analysis ready', exact: true })
+    const utilities = page.getByRole('group', { name: 'Workspace utilities' })
+    const notification = utilities.getByRole('button', { name: 'Analysis ready', exact: true })
     await expect(notification).toBeVisible()
     await page.reload()
     await expect(notification).toBeVisible()
+    const triggerBounds = (await notification.boundingBox())!
+    const iconBounds = (await notification.locator('svg').boundingBox())!
+    expect(Math.abs(iconBounds.x + iconBounds.width / 2 - triggerBounds.x - triggerBounds.width / 2)).toBeLessThanOrEqual(1)
+    expect(Math.abs(iconBounds.y + iconBounds.height / 2 - triggerBounds.y - triggerBounds.height / 2)).toBeLessThanOrEqual(1)
     if (multipleResults) await expect(notification).toContainText('2')
     await notification.click()
     await expect(page.getByRole('menuitem', { name: /Analysis running/ })).toBeVisible()
@@ -77,7 +82,7 @@ for (const [status, label] of [
       }
     } else {
       await expect(notification).toHaveCount(0)
-      await expect(page.getByRole('banner').getByRole('button', { name: 'Analysis running', exact: true })).toBeVisible()
+      await expect(utilities.getByRole('button', { name: 'Analysis running', exact: true })).toBeVisible()
     }
   })
 }
@@ -317,7 +322,7 @@ test('a failed saved run shows safe recovery without fetching recommendations', 
   expect(fixture.countRecommendationRequests()).toBe(0)
 })
 
-test('cancelling a running analysis clears the top bar and preserves its history entry', async ({ page }) => {
+test('cancelling a running analysis clears its notification and preserves its history entry', async ({ page }) => {
   const fixture = await mockAnalysisRuns(page, { running: true })
   await page.goto(runPath(fixture.runningId))
   await expect(page.getByRole('heading', { name: 'Analysis in progress', exact: true })).toBeVisible()

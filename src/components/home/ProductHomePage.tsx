@@ -12,7 +12,6 @@ import {
 import logo from '../../assets/poe-party-logo.png'
 import { getLoginHref } from '../../lib/auth-redirect'
 import { trackPublicEvent } from '../../lib/analytics'
-import { featuredLeagueTheme, leagueThemeDetails, useLeagueTheme } from '../../lib/league-theme'
 import { previewStrategies } from '../../lib/preview-fixtures'
 import { GITHUB_URL } from '../../lib/seo'
 import { formatCurrencyAmount } from '../../lib/utils'
@@ -81,9 +80,6 @@ function SignInLink({
 }
 
 export function ProductHomePage() {
-  useLeagueTheme(featuredLeagueTheme)
-  const featuredSeason = featuredLeagueTheme ? leagueThemeDetails[featuredLeagueTheme] : null
-
   return (
     <div className="entry-home bg-background min-h-dvh">
       <a
@@ -94,12 +90,12 @@ export function ProductHomePage() {
       </a>
 
       <header className="entry-home-header entry-ink">
-        <div className="entry-wrap flex min-h-16 items-center gap-3 md:gap-9">
+        <div className="entry-wrap flex min-h-16 items-center gap-3 md:gap-9 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-4">
           <Link
             to="/"
             activeOptions={{ exact: true }}
             aria-label="PoE Party home"
-            className="entry-wordmark flex min-h-11 shrink-0 items-center gap-2.5"
+            className="entry-wordmark flex min-h-11 shrink-0 items-center gap-2.5 lg:justify-self-start"
           >
             <img src={logo} alt="" width={34} height={34} className="rounded-md" />
             <span>PoE Party</span>
@@ -184,12 +180,9 @@ export function ProductHomePage() {
               </Link>
             </div>
 
-            <figure className="entry-hero-art">
-              <div className="entry-hero-image">
-                <EntryScene />
-              </div>
-              {featuredSeason && <figcaption>{featuredSeason.label}</figcaption>}
-            </figure>
+            <div className="entry-hero-art" aria-hidden="true">
+              <EntryScene />
+            </div>
 
             <section aria-labelledby="sample-today" className="entry-sample">
               <h2 id="sample-today">Sample party</h2>
@@ -220,9 +213,8 @@ export function ProductHomePage() {
             <div className="entry-workflow">
               {loop.map(({ title, description, icon: Icon }) => (
                 <div key={title}>
-                  <h3 className="text-foreground flex items-center gap-2 font-semibold">
-                    <Icon size={16} className="text-brand-readable" aria-hidden="true" /> {title}
-                  </h3>
+                  <Icon size={19} className="text-brand-readable" aria-hidden="true" />
+                  <h3 className="text-foreground text-sm font-semibold tracking-wide">{title}</h3>
                   <p className="text-default-500 mt-2 text-sm leading-relaxed">{description}</p>
                 </div>
               ))}
@@ -271,8 +263,8 @@ export function ProductHomePage() {
           </div>
         </section>
 
-        <section className="entry-home-band entry-home-band--raised px-4 text-center">
-          <div className="mx-auto max-w-2xl">
+        <section className="entry-home-band text-center">
+          <div className="entry-wrap entry-closing">
             <h2 className="entry-display entry-section-title">Ready for your next party run?</h2>
             <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
               <SignInLink

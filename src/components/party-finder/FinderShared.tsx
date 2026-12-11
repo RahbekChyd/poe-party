@@ -3,31 +3,39 @@ import { Button } from '@heroui/react/button'
 import { Link } from '@tanstack/react-router'
 import { Copy } from 'lucide-react'
 import logo from '../../assets/poe-party-logo.png'
+import { DashboardPage } from '../ui/dashboard'
 import { finderListingFacts } from './finderListingDetails'
 import { listingPath } from './finderNavigation'
 import type { FinderListing } from './usePartyFinder'
 
-export const finderFieldClass = 'w-full rounded-lg border border-control bg-surface px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
-export const finderPanelClass = 'rounded-xl border border-divider bg-content1 p-4 sm:p-5'
+export const finderFieldClass = 'w-full rounded-md border border-control bg-surface px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
+export const finderPanelClass = 'rounded-lg border border-divider bg-content1 p-4 sm:p-5'
 export const finderLinkClass = 'text-brand-readable underline-offset-4 hover:underline'
 
-export function FinderLayout({ children, workspace, fromWorkspace }: { children: ReactNode; workspace?: boolean; fromWorkspace?: boolean }) {
+export function FinderLayout({ children, inWorkspace, signedIn, fromWorkspace }: {
+  children: ReactNode
+  inWorkspace?: boolean
+  signedIn?: boolean
+  fromWorkspace?: boolean
+}) {
+  if (inWorkspace) return <DashboardPage className="@container">{children}</DashboardPage>
+
   return (
     <>
-      <header className="border-b border-divider bg-content1">
+      <header className="border-b border-[color:var(--frame-edge)] bg-background">
         <div className="mx-auto flex min-h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-8">
           <Link to="/" className="flex min-h-11 items-center gap-2.5 font-semibold">
             <img src={logo} className="size-8 rounded-md" alt="" />
             <span className="font-display">PoE Party</span>
           </Link>
-          {workspace && (
+          {signedIn && (
             <Link to="/dashboard" className={`inline-flex min-h-11 items-center text-sm font-medium ${finderLinkClass}`}>
               {fromWorkspace ? 'Back to workspace' : 'Open workspace'}
             </Link>
           )}
         </div>
       </header>
-      <main id="main-content" className="mx-auto w-full max-w-6xl space-y-5 px-4 py-6 sm:space-y-7 sm:px-8 sm:py-9">{children}</main>
+      <main id="main-content" className="@container mx-auto w-full max-w-6xl space-y-5 px-4 py-6 sm:space-y-7 sm:px-8 sm:py-9">{children}</main>
     </>
   )
 }
@@ -46,7 +54,7 @@ export function ListingFacts({ listing }: { listing: FinderListing }) {
 }
 
 export function ShareListingButton({ listing }: { listing: FinderListing }) {
-  const [message, setMessage] = useState('')
+  const [copyStatus, setCopyStatus] = useState<'copied' | 'failed'>()
 
   async function copyPost() {
     const url = new URL(listingPath(listing.id), window.location.origin)
@@ -57,9 +65,9 @@ export function ShareListingButton({ listing }: { listing: FinderListing }) {
     ].join('\n')
     try {
       await navigator.clipboard.writeText(post)
-      setMessage(listing.is_private ? 'Listing link copied.' : 'Discord post copied.')
+      setCopyStatus('copied')
     } catch {
-      setMessage('Open the listing and copy its address to share it.')
+      setCopyStatus('failed')
     }
   }
 
@@ -69,7 +77,17 @@ export function ShareListingButton({ listing }: { listing: FinderListing }) {
         <Copy size={16} aria-hidden="true" />
         {listing.is_private ? 'Copy listing link' : 'Copy Discord post'}
       </Button>
-      <span role="status" className="text-sm text-default-600">{message}</span>
+      <span role="status" className="text-sm text-default-600">
+        {copyStatus === 'copied'
+          ? (listing.is_private ? 'Listing link copied.' : 'Discord post copied.')
+          : copyStatus === 'failed' ? 'Couldn’t copy the listing.' : ''}
+      </span>
+      {copyStatus === 'failed' && (
+        <Link to="/party-finder/$listingId" params={{ listingId: listing.id }} target="_blank" rel="noopener noreferrer"
+          className={`inline-flex min-h-11 items-center text-sm ${finderLinkClass}`}>
+          Open share link
+        </Link>
+      )}
     </div>
   )
 }

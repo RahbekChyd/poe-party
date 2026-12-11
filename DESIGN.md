@@ -2,38 +2,36 @@
 
 ## Overview
 
-The entry pages pair original seasonal art with editorial typography. Inside the workspace, a full-width top bar and grouped sidebar frame the open content canvas. Dense screens keep their focus on data, controls, and the next action.
+The entry pages pair a luminous gold crescent with confident sans-serif type. Across the app, use near-black surfaces, fine borders, and gold to make the current selection and primary action easy to find.
 
 ## Colors
 
-The moonlit workbench palette uses a blue-black canvas `#07080D`, slate work surfaces `#10161D`, raised overlays `#19222C`, and reading text `#DAD9D9`. Shared routes use weathered-silver actions. Covens of Umbra uses spectral blue `#75BBD1` for primary actions and `#83C7DC` for links and selected markers. Use `border-divider` for structure and `border-control` for recognizable interactive boundaries. Parchment is reserved for the seasonal art caption. Wealth charts use verdigris, value accents use muted amber, and feedback colors remain shared across league presets. Game rarity, modifiers, and sockets keep their established colors. The semantic roles live in `src/index.css`.
+The shared dark palette uses a near-black canvas `#050505`, graphite surfaces `#101012`, raised overlays `#19191B`, and pale reading text `#E4E2DD`. Primary actions use a gold gradient with a narrow highlight along the top. Use `border-divider` for neutral structure and `border-control` for interactive boundaries. On a page's lead surface, keep the fill opaque and give the 1 px rim a bronze highlight that fades into graphite. Wealth charts use verdigris and value accents use muted amber. Feedback, item rarity, modifiers, and sockets keep their distinct colors. The semantic roles live in `src/index.css`.
 
 ## Typography
 
-Use Cinzel Medium for the wordmark, major headings, and prominent strategy titles. Use slate `#898EA5` for headings on opaque work surfaces and strong ink on interactive fills. Set data, labels, and controls in the system sans-serif, with tabular numerals for comparable values. Georgia is available for short flavor text and the seasonal caption. The self-hosted Cinzel face is distributed under the [SIL Open Font License](src/assets/fonts/cinzel-OFL.txt).
+Use the system sans-serif for headings, body copy, data, and controls. Give the home headline bolder weight, wider tracking, and a gold second line. Use compact sentence-case headings in the workspace and tabular numerals for comparable values. Reserve Cinzel Medium for the wordmark and prominent strategy titles. The self-hosted face is distributed under the [SIL Open Font License](src/assets/fonts/cinzel-OFL.txt).
 
 ## Layout
 
-The landing page pairs an environmental image with a short product headline, two actions, and a sample result. The image sits beside the headline and above it on phones. Sign-in crops into the same scene and uses an opaque panel for the connection action and access details.
+The landing page pairs a decorative wash with a short product headline, two actions, and a sample result. The scene sits beside the headline and above it on phones. Sign-in shares the scene and uses an opaque panel for the connection action and access details.
 
-At 1024 CSS pixels, an inset top bar anchors the brand and workspace switcher at left and currency, live status, and account controls at right. The 216 px navigation column contains a sidebar that ends below its links and scrolls independently on short screens. The current destination uses a tinted fill, a highlighted icon, and `aria-current`. Public routes group the sample destinations above Explore links. Below 1024 px, the dashboard uses a five-group bottom dock with safe-area spacing. The sample keeps four workspace links and an Explore menu.
+At 1024 CSS pixels, the 216 px sidebar fills the viewport height. It puts the wordmark above the destinations and anchors the party switcher below them. Use spacing to separate the wordmark, navigation groups, and switcher. The destination list scrolls independently on short screens. The footer sits at the end of the reading column. The current destination uses a tinted fill, a full gradient rim, and `aria-current`. The top-right utility cluster stays visible as content scrolls. It includes a direct Chaos Orb and Divine Orb switch with game artwork and a text fallback. Snapshot status remains in the account menu.
 
-The page canvas extends to the content gutters. Shared page headings sit above opaque controls and reading surfaces. Today places the active strategy and latest result with its action in one compact summary. The two sections stack within that surface on phones. Wealth history and metrics sit together where space allows. Economy places stash value, pricing coverage, and snapshot controls together, followed by full-width history and breakdown. Analysis places current progress above recommendations.
+Below 1024 px, the workspace switcher and utilities sit above a five-group dock with safe-area spacing. The sample keeps its game and league context, four workspace links, and Explore menu. Public tools use a compact bottom row for Home, Explore, and Sign in.
+
+The page canvas extends to the content gutters. Shared page headings sit above opaque controls and reading surfaces. Today leads with the active strategy and latest result with its action in one summary, followed by compact metrics and available wealth history. Economy puts stash value, pricing coverage, and snapshot controls together, followed by history and breakdown. Members and Party Runs use list-detail layouts where the content area can support them. Analysis puts active work before finished runs and progress above recommendations.
 
 ## Components
 
-The HTML declares dark on every route. Register new seasonal accents in `src/lib/league-theme.ts` and `src/index.css`. The featured preset drives home and sign-in. The sample and each active workspace resolve a preset from their game and league. Public tools use the base palette. Theme scope is applied to the document so portal-based controls inherit it.
+The HTML declares dark on every route. The document root supplies the same semantic tokens to entry pages, workspace and public tools, and portal-based controls across games and leagues.
 
 ### Workspace frame
 
-Give the masthead and sidebar related slate surfaces, cool edges, and a deeper lower trailing curve. The inset shapes identify both navigation surfaces while keeping the reading pane open. Covens uses a bluer slate tone and a low-contrast stretch of the workbench image in the masthead from 1280 px up. Narrow layouts use a continuous top bar and a bottom dock with the same tones. Forced-colors mode uses system borders and surfaces.
+Give the sidebar, utility cluster, and mobile dock graphite surfaces with fine edges. Use 5 px button corners and 8 px panel corners. HeroUI menus from the sidebar switcher and mobile controls open upward. Forced-colors mode uses system borders and surfaces.
 
-The entry scene has a narrow recessed rim and uses the same desktop corners. The existing seasonal caption uses a restrained parchment edge. Use plain semantic borders on tables, cards, filters, and overlays.
+Use plain semantic borders on tables, cards, filters, and overlays.
 
-### Seasonal artwork
+### Entry scene
 
-- `covens-workbench.webp`, `covens-workbench-close.webp`, and `covens-workbench-masthead.webp` are crops of an original ImageGen illustration. The brief called for a moonlit woodland workbench with a wicker effigy, damp blue-black wood, coarse twine, cold light on feathers, and one dim ember. The crops serve desktop home, mobile home and sign-in, and the 1280 px desktop masthead. The respective budgets are 300, 150, and 50 KiB. Text and controls sit on opaque surfaces around the art.
-- `covens-talisman.webp` is an original transparent ImageGen engraving of bound twigs, feathers, and a small matte bone charm. It accompanies the no-capture state.
-- `covens-frame-corner-start.webp` and `covens-frame-corner-end.webp` are original transparent ImageGen cutouts. The brief called for distinct crooked, cord-bound twigs with short downturned ends and cool edge light. Use them on the entry art.
-
-The material references are from the [official Covens of Umbra page](https://www.pathofexile.com/covens) and the [official trailer](https://www.youtube.com/watch?v=XaySR0RjRPA). The seasonal assets depict independent PoE Party illustrations. Item imagery follows the app's existing game-data sources.
+On home, layered CSS gradients use a fine rim of gold and a shaded fold to suggest depth against a near-black canvas. Use a quieter version on sign-in and a shallower treatment above the copy on phones. Keep the artwork separate from text and actions. The landing page uses hairline bronze dividers, small corner radii, and subtly shaded frames for the sample result and closing call to action. Forced-colors mode hides the artwork and brings the content forward. Item imagery follows the app's existing game-data sources.

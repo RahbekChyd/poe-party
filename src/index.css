@@ -122,6 +122,9 @@
   --default-foreground: var(--foreground);
   --color-default-hover: var(--surface-hover);
   --separator: var(--palette-divider);
+  --frame-edge: color-mix(in oklab, var(--accent) 27%, var(--separator));
+  --frame-rim: linear-gradient(145deg in oklab, #8e7754, var(--frame-edge) 34%, var(--separator) 82%);
+  --frame-fill: linear-gradient(110deg, #15110d, var(--background) 72%);
   --border: var(--control-edge);
   --control-edge: var(--palette-control-edge);
   --scrollbar: var(--control-edge);
@@ -129,6 +132,7 @@
   --accent: var(--palette-action);
   --accent-foreground: var(--palette-on-action);
   --accent-hover: var(--palette-action-hover);
+  --action-fill: linear-gradient(180deg, #efcf88 0 1px, #dbb268 2px, #b5873e);
   --color-accent-hover: var(--accent-hover);
   --accent-soft: color-mix(in oklab, var(--accent) 15%, transparent);
   --accent-readable: var(--palette-link);
@@ -175,31 +179,28 @@
   --overlay-shadow: 0 12px 32px color-mix(in oklab, var(--navigation) 65%, transparent);
   --surface-shadow: 0 0 0 0 transparent;
 
-  /* Reading surfaces and status colors are shared across league presets. */
-  --palette-canvas: #07080d;
-  --palette-navigation: #030509;
-  --palette-panel: #10161d;
-  --palette-raised: #19222c;
-  --palette-hover: #202c38;
+  --palette-canvas: #050505;
+  --palette-navigation: #0b0b0b;
+  --palette-panel: #101012;
+  --palette-raised: #19191b;
+  --palette-hover: #242426;
   --palette-overlay: var(--palette-raised);
-  --palette-ink: #dad9d9;
-  --palette-ink-strong: #f0ede7;
-  --palette-heading: #898ea5;
-  --palette-muted: #a5adb8;
-  --palette-action: #aab8c6;
-  --palette-action-hover: #c2cdd6;
-  --palette-action-pressed: #94a7b8;
-  --palette-on-action: #071016;
+  --palette-ink: #e4e2dd;
+  --palette-ink-strong: #f2f0eb;
+  --palette-heading: var(--palette-ink-strong);
+  --palette-muted: #aba9a4;
+  --palette-action: #d7ad60;
+  --palette-action-hover: #e5be74;
+  --palette-action-pressed: #be9347;
+  --palette-on-action: #151109;
   --palette-on-status: #071016;
-  --palette-link: #bdccdb;
-  --palette-selected: #263442;
-  --palette-selected-hover: #2c3a48;
-  --palette-highlight: #bdccdb;
-  --palette-focus: #d1dae4;
-  --palette-control-edge: #657a8c;
-  --palette-divider: #33414e;
-  --palette-parchment: #c6b38d;
-  --palette-parchment-ink: #261f19;
+  --palette-link: #e0bf81;
+  --palette-selected: #292318;
+  --palette-selected-hover: #332c20;
+  --palette-highlight: #e9c990;
+  --palette-focus: #f0cc82;
+  --palette-control-edge: #817a6c;
+  --palette-divider: #343438;
   --palette-value: #d5ba83;
   --palette-verdigris: oklch(81.524% 0.06076 181.458);
   --palette-success: #a5b98b;
@@ -215,22 +216,6 @@
   font-weight: 500;
   font-style: normal;
   font-display: swap;
-}
-
-/* Cold light identifies the featured season within the shared dark theme. */
-:root[data-league-theme='covens'] {
-  --palette-action: #75bbd1;
-  --palette-action-hover: #96d3e3;
-  --palette-action-pressed: #64a9bf;
-  --palette-link: #83c7dc;
-  --palette-selected: #1a3039;
-  --palette-selected-hover: #233b46;
-  --palette-highlight: #83c7dc;
-  --palette-focus: #b7e4f0;
-  --covens-frame-wood: #302a26;
-  --covens-frame-edge: #55595e;
-  --covens-corner-start: url('./assets/seasonal/covens-frame-corner-start.webp');
-  --covens-corner-end: url('./assets/seasonal/covens-frame-corner-end.webp');
 }
 
 body {
@@ -261,8 +246,7 @@ body {
 @layer components {
   .display-heading {
     color: var(--heading);
-    font-family: var(--font-display);
-    font-weight: 500;
+    font-weight: 650;
     overflow-wrap: anywhere;
   }
 
@@ -309,7 +293,7 @@ body {
 
   .card {
     border: 1px solid var(--separator);
-    border-radius: var(--radius-medium);
+    border-radius: 0.5rem;
     box-shadow: none;
   }
 
@@ -329,12 +313,24 @@ body {
       color 150ms ease;
   }
 
-  :is(.button, .toggle-button):not(.button--icon-only) {
+  .toggle-button:not(.button--icon-only) {
     border-radius: var(--radius-small);
+  }
+
+  .button:not(.button--icon-only) {
+    border-radius: 0.3125rem;
+  }
+
+  .button--primary:where(:not(:hover, :active, :disabled, [data-pressed='true'], [data-disabled='true'], [aria-disabled='true'])) {
+    background-image: var(--action-fill);
   }
 
   .button--primary:is(:active, [data-pressed='true']) {
     background-color: var(--palette-action-pressed);
+  }
+
+  .button--outline {
+    border-color: #8c7449;
   }
 
   .button--secondary {
@@ -373,10 +369,11 @@ body {
   .dropdown__popover,
   .select__popover,
   .modal__dialog,
+  .popover,
   .popover__content,
   .tooltip {
     border: 1px solid var(--separator);
-    border-radius: var(--radius-medium);
+    border-radius: 0.5rem;
     background: var(--overlay);
   }
 
@@ -398,6 +395,12 @@ body {
   .text-primary {
     color: var(--accent-readable);
   }
+}
+
+.feature-panel {
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  background: var(--frame-fill) padding-box, var(--frame-rim) border-box;
 }
 
 :where(a[href], button, summary, .input, .textarea, .tabs__tab, .list-box-item, .menu-item, .recharts-surface[tabindex]):is(:focus-visible, [data-focus-visible='true']),
@@ -434,6 +437,16 @@ body {
 
   .toggle-button[data-selected='true'] {
     border: 1px solid Highlight;
+  }
+
+  .feature-panel,
+  .button--outline {
+    border-color: ButtonText;
+  }
+
+  .feature-panel,
+  .button--primary {
+    background-image: none;
   }
 
   .checkbox__indicator :is(

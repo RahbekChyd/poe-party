@@ -82,8 +82,7 @@ function TeammateActions({ inviteCode, showFinder }: { inviteCode?: string; show
         )}
         {showFinder && (
           <Link
-            to="/party-finder"
-            state={{ finderFromWorkspace: true }}
+            to="/dashboard/party-finder"
             className="text-brand-readable inline-flex min-h-11 items-center gap-2 text-sm font-medium underline-offset-4 hover:underline"
           >
             Find a party <ArrowRight size={15} aria-hidden="true" />
@@ -278,9 +277,6 @@ export function OverviewPage() {
   return (
     <DashboardPage className="@container">
       <DashboardPageHeader title="Today" />
-      {game === 'poe1'
-        ? <Poe1TeammateActions key={group?.id} inviteCode={inviteCode} />
-        : <TeammateActions key={group?.id} inviteCode={inviteCode} />}
       {snapshotModal}
       <RunSummary
         runHistory={partyRunsEnabled && capabilities?.supportsPartyRuns && (
@@ -351,6 +347,10 @@ export function OverviewPage() {
           </Link>
         )}
       />
+
+      {game === 'poe1'
+        ? <Poe1TeammateActions key={group?.id} inviteCode={inviteCode} />
+        : <TeammateActions key={group?.id} inviteCode={inviteCode} />}
 
       {!isMarketOnly && valuationPartial && (
         <p role="status" className="text-warning text-sm">Partial pricing: some items have no price estimate.</p>

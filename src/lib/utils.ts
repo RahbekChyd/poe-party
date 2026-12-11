@@ -5,7 +5,7 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
-// Snapshot age thresholds (match Navbar chip colours)
+// Snapshot age thresholds for freshness labels and colors.
 // < 30 min → success, 30 min–2 h → warning, > 2 h → danger
 export type SnapshotAgeColor = 'success' | 'warning' | 'danger' | 'default'
 

@@ -527,11 +527,7 @@ export function SnapshotDetailPage() {
         ) : isError && !rawItems ? (
           <QueryStatePanel kind="error" title="Couldn’t load the snapshot" description="Try again to view stash items." onRetry={refetch} />
         ) : !items.length && !currentHistoryPoint ? (
-          <SnapshotEmptyState
-            game={membership?.group.game ?? null}
-            league={activeLeague}
-            message="No stash items in this snapshot."
-          />
+          <SnapshotEmptyState message="No stash items in this snapshot." />
         ) : (
           <>
             {!items.length && selectedHistoryId && !currentHistoryPoint?.snapshot_id && (
@@ -549,7 +545,7 @@ export function SnapshotDetailPage() {
             {/* KPI cards */}
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               {/* Total Value */}
-              <Card className="p-0">
+              <Card className="feature-panel p-0">
                 <Card.Content className="flex flex-row items-center gap-3 p-4">
                   <div className="bg-wealth-series/15 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg">
                     <TrendingUp size={18} className="text-wealth-series" aria-hidden="true" />

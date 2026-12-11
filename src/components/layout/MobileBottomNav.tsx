@@ -21,14 +21,14 @@ export function MobileBottomNav() {
   return (
     <nav
       aria-label="Primary dashboard"
-      className="workspace-dock grid shrink-0 grid-cols-5 lg:hidden"
+      className="grid grid-cols-5"
     >
       {navigation.map((section) => {
         const destination = section.items[0]
         const isActive = isDashboardSectionActive(location.pathname, section)
         const Icon = section.icon
         const tabClassName = cn(
-          'mobile-nav-tab relative flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl border border-transparent px-1 text-[11px] font-medium transition-colors',
+          'mobile-nav-tab relative flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-md border border-transparent px-1 text-[11px] font-medium transition-colors',
           isActive ? 'border-control bg-selected text-highlight font-semibold forced-colors:border-[Highlight]' : 'text-default-500 hover:text-default-800',
         )
         const label = (
@@ -54,7 +54,6 @@ export function MobileBottomNav() {
                         key={item.to}
                         id={item.to}
                         to={item.to}
-                        state={item.to === '/party-finder' ? { finderFromWorkspace: true } : undefined}
                         activeOptions={{ exact: true }}
                         className={isCurrent ? 'bg-selected text-highlight font-semibold' : undefined}
                         textValue={item.label}

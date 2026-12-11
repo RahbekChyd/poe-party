@@ -1,19 +1,18 @@
 import { useEffect, type ReactNode } from 'react'
 import { useRouterState } from '@tanstack/react-router'
 import { DashboardSidebar } from './DashboardSidebar'
-import { Navbar } from './Navbar'
+import { WorkspaceUtilities } from './WorkspaceUtilities'
 import { Footer } from './Footer'
 import { ErrorBoundary } from './ErrorBoundary'
 import { GroupGate } from '../groups/GroupGate'
+import { GroupSwitcher } from '../groups/GroupSwitcher'
 import { SnapshotIntervalRunner } from './SnapshotIntervalRunner'
 import { CharacterProfileSyncRunner } from './CharacterProfileSyncRunner'
 import { EarlyAccessNoticeModal } from './EarlyAccessNoticeModal'
 import { useEarlyAccessNoticeStore } from '../../store/early-access-notice-store'
 import { useCurrentUser, useMyProfile } from '../../hooks/useCurrentUser'
-import { useActiveGroupContext } from '../../hooks/useGroups'
-import { resolveLeagueTheme } from '../../lib/league-theme'
 import { MobileBottomNav } from './MobileBottomNav'
-import { WorkspaceFrame } from './WorkspaceFrame'
+import { WorkspaceBrand, WorkspaceFrame } from './WorkspaceFrame'
 interface AppShellProps {
   children: ReactNode
 }
@@ -24,7 +23,6 @@ export function AppShell({ children }: AppShellProps) {
   const close = useEarlyAccessNoticeStore((s) => s.close)
   const { data: user, isLoading: userLoading } = useCurrentUser()
   const { data: profile, isLoading: profileLoading } = useMyProfile()
-  const { game, league } = useActiveGroupContext()
 
   useEffect(() => {
     if (userLoading) return
@@ -43,9 +41,10 @@ export function AppShell({ children }: AppShellProps) {
   return (
     <GroupGate>
       <WorkspaceFrame
-        leagueTheme={resolveLeagueTheme(game, league)}
+        brand={<WorkspaceBrand to="/dashboard" />}
         sidebar={<DashboardSidebar />}
-        masthead={<Navbar />}
+        context={<GroupSwitcher />}
+        utilities={(placement) => <WorkspaceUtilities placement={placement} />}
         dock={<MobileBottomNav />}
         footer={<Footer variant="workspace" />}
       >

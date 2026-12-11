@@ -297,16 +297,12 @@ export function GroupSnapshotPage() {
       ) : isError && !rawItems ? (
         <QueryStatePanel kind="error" title="Couldn’t load the group snapshot" description="Try again to view stash items." onRetry={refetch} />
       ) : !items.length ? (
-        <SnapshotEmptyState
-          game={activeGroup?.game ?? null}
-          league={activeLeague}
-          message="No stash items yet."
-        />
+        <SnapshotEmptyState message="No stash items yet." />
       ) : (
         <>
           {/* KPI cards */}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            <Card className="p-0">
+            <Card className="feature-panel p-0">
               <Card.Content className="flex flex-row items-center gap-3 p-4">
                 <div className="bg-wealth-series/15 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg">
                   <TrendingUp size={18} className="text-wealth-series" aria-hidden="true" />

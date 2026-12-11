@@ -5,8 +5,32 @@ export interface FinderFilters {
   language: string
 }
 
+export interface FinderSearch {
+  view?: 'recruitment'
+  tab?: 'sent' | 'received'
+}
+
+export function parseFinderSearch(search: Record<string, unknown>): FinderSearch {
+  return {
+    view: search.view === 'recruitment' ? 'recruitment' : undefined,
+    tab: search.tab === 'sent' || search.tab === 'received' ? search.tab : undefined,
+  }
+}
+
+export const finderBase = '/party-finder'
+export const workspaceFinderBase = '/dashboard/party-finder'
+const publicFinderRoutes = { board: finderBase, detail: '/party-finder/$listingId' } as const
+const workspaceFinderRoutes = { board: workspaceFinderBase, detail: '/dashboard/party-finder/$listingId' } as const
+type FinderRoutes = typeof publicFinderRoutes | typeof workspaceFinderRoutes
+export type FinderListingRoute = FinderRoutes['detail']
+
+export function finderRoutes(inWorkspace: boolean): FinderRoutes {
+  return inWorkspace ? workspaceFinderRoutes : publicFinderRoutes
+}
+
 interface FinderBrowseState {
   userId: string | null
+  groupId?: string | null
   league?: string
   filters: FinderFilters
   listingId: string
@@ -17,20 +41,19 @@ interface FinderBrowseState {
 declare module '@tanstack/react-router' {
   interface HistoryState {
     finderFromWorkspace?: boolean
-    finderFromBoard?: { userId: string | null }
+    finderFromBoard?: { userId: string | null; board?: FinderRoutes['board'] }
     finderBrowse?: FinderBrowseState
     finderRecruitment?: { userId: string; league?: string; applicationListingId?: string }
   }
 }
 
-export const finderBase = '/party-finder'
 export const listingPath = (id: string) => `${finderBase}/${id}`
 export const listingIdPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
 export const blankFinderFilters: FinderFilters = { term: '', role: '', region: '', language: '' }
 
-export function readFinderBrowseState(userId: string | null) {
+export function readFinderBrowseState(userId: string | null, groupId?: string | null) {
   const saved = window.history.state?.finderBrowse as FinderBrowseState | undefined
-  return saved?.userId === userId ? saved : undefined
+  return saved?.userId === userId && saved.groupId === groupId ? saved : undefined
 }
 
 export function saveFinderBrowseState(state: FinderBrowseState) {

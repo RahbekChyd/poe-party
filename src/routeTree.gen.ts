@@ -41,6 +41,7 @@ import { Route as PreviewSearchIndexRouteImport } from './routes/preview/search/
 import { Route as DashboardStrategiesIndexRouteImport } from './routes/dashboard/strategies/index'
 import { Route as DashboardServicesIndexRouteImport } from './routes/dashboard/services/index'
 import { Route as DashboardSearchIndexRouteImport } from './routes/dashboard/search/index'
+import { Route as DashboardPartyFinderIndexRouteImport } from './routes/dashboard/party-finder/index'
 import { Route as DashboardMembersIndexRouteImport } from './routes/dashboard/members/index'
 import { Route as DashboardGearIndexRouteImport } from './routes/dashboard/gear/index'
 import { Route as DashboardEconomyIndexRouteImport } from './routes/dashboard/economy/index'
@@ -48,6 +49,7 @@ import { Route as DashboardAnalysisIndexRouteImport } from './routes/dashboard/a
 import { Route as PreviewStrategiesStrategyIdRouteImport } from './routes/preview/strategies/$strategyId'
 import { Route as DashboardStrategiesStrategyIdRouteImport } from './routes/dashboard/strategies/$strategyId'
 import { Route as DashboardServicesServiceIdRouteImport } from './routes/dashboard/services/$serviceId'
+import { Route as DashboardPartyFinderListingIdRouteImport } from './routes/dashboard/party-finder/$listingId'
 import { Route as DashboardGearSuggestionIdRouteImport } from './routes/dashboard/gear/$suggestionId'
 import { Route as DashboardEconomyGroupRouteImport } from './routes/dashboard/economy/group'
 import { Route as DashboardEconomyUserIdRouteImport } from './routes/dashboard/economy/$userId'
@@ -221,6 +223,12 @@ const DashboardSearchIndexRoute = DashboardSearchIndexRouteImport.update({
   path: '/search/',
   getParentRoute: () => DashboardRouteRoute,
 } as any)
+const DashboardPartyFinderIndexRoute =
+  DashboardPartyFinderIndexRouteImport.update({
+    id: '/party-finder/',
+    path: '/party-finder/',
+    getParentRoute: () => DashboardRouteRoute,
+  } as any)
 const DashboardMembersIndexRoute = DashboardMembersIndexRouteImport.update({
   id: '/members/',
   path: '/members/',
@@ -257,6 +265,12 @@ const DashboardServicesServiceIdRoute =
   DashboardServicesServiceIdRouteImport.update({
     id: '/services/$serviceId',
     path: '/services/$serviceId',
+    getParentRoute: () => DashboardRouteRoute,
+  } as any)
+const DashboardPartyFinderListingIdRoute =
+  DashboardPartyFinderListingIdRouteImport.update({
+    id: '/party-finder/$listingId',
+    path: '/party-finder/$listingId',
     getParentRoute: () => DashboardRouteRoute,
   } as any)
 const DashboardGearSuggestionIdRoute =
@@ -348,6 +362,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/economy/$userId': typeof DashboardEconomyUserIdRoute
   '/dashboard/economy/group': typeof DashboardEconomyGroupRoute
   '/dashboard/gear/$suggestionId': typeof DashboardGearSuggestionIdRoute
+  '/dashboard/party-finder/$listingId': typeof DashboardPartyFinderListingIdRoute
   '/dashboard/services/$serviceId': typeof DashboardServicesServiceIdRoute
   '/dashboard/strategies/$strategyId': typeof DashboardStrategiesStrategyIdRoute
   '/preview/strategies/$strategyId': typeof PreviewStrategiesStrategyIdRoute
@@ -355,6 +370,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/economy/': typeof DashboardEconomyIndexRoute
   '/dashboard/gear/': typeof DashboardGearIndexRoute
   '/dashboard/members/': typeof DashboardMembersIndexRoute
+  '/dashboard/party-finder/': typeof DashboardPartyFinderIndexRoute
   '/dashboard/search/': typeof DashboardSearchIndexRoute
   '/dashboard/services/': typeof DashboardServicesIndexRoute
   '/dashboard/strategies/': typeof DashboardStrategiesIndexRoute
@@ -397,6 +413,7 @@ export interface FileRoutesByTo {
   '/dashboard/economy/$userId': typeof DashboardEconomyUserIdRoute
   '/dashboard/economy/group': typeof DashboardEconomyGroupRoute
   '/dashboard/gear/$suggestionId': typeof DashboardGearSuggestionIdRoute
+  '/dashboard/party-finder/$listingId': typeof DashboardPartyFinderListingIdRoute
   '/dashboard/services/$serviceId': typeof DashboardServicesServiceIdRoute
   '/dashboard/strategies/$strategyId': typeof DashboardStrategiesStrategyIdRoute
   '/preview/strategies/$strategyId': typeof PreviewStrategiesStrategyIdRoute
@@ -404,6 +421,7 @@ export interface FileRoutesByTo {
   '/dashboard/economy': typeof DashboardEconomyIndexRoute
   '/dashboard/gear': typeof DashboardGearIndexRoute
   '/dashboard/members': typeof DashboardMembersIndexRoute
+  '/dashboard/party-finder': typeof DashboardPartyFinderIndexRoute
   '/dashboard/search': typeof DashboardSearchIndexRoute
   '/dashboard/services': typeof DashboardServicesIndexRoute
   '/dashboard/strategies': typeof DashboardStrategiesIndexRoute
@@ -449,6 +467,7 @@ export interface FileRoutesById {
   '/dashboard/economy/$userId': typeof DashboardEconomyUserIdRoute
   '/dashboard/economy/group': typeof DashboardEconomyGroupRoute
   '/dashboard/gear/$suggestionId': typeof DashboardGearSuggestionIdRoute
+  '/dashboard/party-finder/$listingId': typeof DashboardPartyFinderListingIdRoute
   '/dashboard/services/$serviceId': typeof DashboardServicesServiceIdRoute
   '/dashboard/strategies/$strategyId': typeof DashboardStrategiesStrategyIdRoute
   '/preview/strategies/$strategyId': typeof PreviewStrategiesStrategyIdRoute
@@ -456,6 +475,7 @@ export interface FileRoutesById {
   '/dashboard/economy/': typeof DashboardEconomyIndexRoute
   '/dashboard/gear/': typeof DashboardGearIndexRoute
   '/dashboard/members/': typeof DashboardMembersIndexRoute
+  '/dashboard/party-finder/': typeof DashboardPartyFinderIndexRoute
   '/dashboard/search/': typeof DashboardSearchIndexRoute
   '/dashboard/services/': typeof DashboardServicesIndexRoute
   '/dashboard/strategies/': typeof DashboardStrategiesIndexRoute
@@ -502,6 +522,7 @@ export interface FileRouteTypes {
     | '/dashboard/economy/$userId'
     | '/dashboard/economy/group'
     | '/dashboard/gear/$suggestionId'
+    | '/dashboard/party-finder/$listingId'
     | '/dashboard/services/$serviceId'
     | '/dashboard/strategies/$strategyId'
     | '/preview/strategies/$strategyId'
@@ -509,6 +530,7 @@ export interface FileRouteTypes {
     | '/dashboard/economy/'
     | '/dashboard/gear/'
     | '/dashboard/members/'
+    | '/dashboard/party-finder/'
     | '/dashboard/search/'
     | '/dashboard/services/'
     | '/dashboard/strategies/'
@@ -551,6 +573,7 @@ export interface FileRouteTypes {
     | '/dashboard/economy/$userId'
     | '/dashboard/economy/group'
     | '/dashboard/gear/$suggestionId'
+    | '/dashboard/party-finder/$listingId'
     | '/dashboard/services/$serviceId'
     | '/dashboard/strategies/$strategyId'
     | '/preview/strategies/$strategyId'
@@ -558,6 +581,7 @@ export interface FileRouteTypes {
     | '/dashboard/economy'
     | '/dashboard/gear'
     | '/dashboard/members'
+    | '/dashboard/party-finder'
     | '/dashboard/search'
     | '/dashboard/services'
     | '/dashboard/strategies'
@@ -602,6 +626,7 @@ export interface FileRouteTypes {
     | '/dashboard/economy/$userId'
     | '/dashboard/economy/group'
     | '/dashboard/gear/$suggestionId'
+    | '/dashboard/party-finder/$listingId'
     | '/dashboard/services/$serviceId'
     | '/dashboard/strategies/$strategyId'
     | '/preview/strategies/$strategyId'
@@ -609,6 +634,7 @@ export interface FileRouteTypes {
     | '/dashboard/economy/'
     | '/dashboard/gear/'
     | '/dashboard/members/'
+    | '/dashboard/party-finder/'
     | '/dashboard/search/'
     | '/dashboard/services/'
     | '/dashboard/strategies/'
@@ -867,6 +893,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardSearchIndexRouteImport
       parentRoute: typeof DashboardRouteRoute
     }
+    '/dashboard/party-finder/': {
+      id: '/dashboard/party-finder/'
+      path: '/party-finder'
+      fullPath: '/dashboard/party-finder/'
+      preLoaderRoute: typeof DashboardPartyFinderIndexRouteImport
+      parentRoute: typeof DashboardRouteRoute
+    }
     '/dashboard/members/': {
       id: '/dashboard/members/'
       path: '/members'
@@ -914,6 +947,13 @@ declare module '@tanstack/react-router' {
       path: '/services/$serviceId'
       fullPath: '/dashboard/services/$serviceId'
       preLoaderRoute: typeof DashboardServicesServiceIdRouteImport
+      parentRoute: typeof DashboardRouteRoute
+    }
+    '/dashboard/party-finder/$listingId': {
+      id: '/dashboard/party-finder/$listingId'
+      path: '/party-finder/$listingId'
+      fullPath: '/dashboard/party-finder/$listingId'
+      preLoaderRoute: typeof DashboardPartyFinderListingIdRouteImport
       parentRoute: typeof DashboardRouteRoute
     }
     '/dashboard/gear/$suggestionId': {
@@ -998,12 +1038,14 @@ interface DashboardRouteRouteChildren {
   DashboardEconomyUserIdRoute: typeof DashboardEconomyUserIdRoute
   DashboardEconomyGroupRoute: typeof DashboardEconomyGroupRoute
   DashboardGearSuggestionIdRoute: typeof DashboardGearSuggestionIdRoute
+  DashboardPartyFinderListingIdRoute: typeof DashboardPartyFinderListingIdRoute
   DashboardServicesServiceIdRoute: typeof DashboardServicesServiceIdRoute
   DashboardStrategiesStrategyIdRoute: typeof DashboardStrategiesStrategyIdRoute
   DashboardAnalysisIndexRoute: typeof DashboardAnalysisIndexRoute
   DashboardEconomyIndexRoute: typeof DashboardEconomyIndexRoute
   DashboardGearIndexRoute: typeof DashboardGearIndexRoute
   DashboardMembersIndexRoute: typeof DashboardMembersIndexRoute
+  DashboardPartyFinderIndexRoute: typeof DashboardPartyFinderIndexRoute
   DashboardSearchIndexRoute: typeof DashboardSearchIndexRoute
   DashboardServicesIndexRoute: typeof DashboardServicesIndexRoute
   DashboardStrategiesIndexRoute: typeof DashboardStrategiesIndexRoute
@@ -1022,12 +1064,14 @@ const DashboardRouteRouteChildren: DashboardRouteRouteChildren = {
   DashboardEconomyUserIdRoute: DashboardEconomyUserIdRoute,
   DashboardEconomyGroupRoute: DashboardEconomyGroupRoute,
   DashboardGearSuggestionIdRoute: DashboardGearSuggestionIdRoute,
+  DashboardPartyFinderListingIdRoute: DashboardPartyFinderListingIdRoute,
   DashboardServicesServiceIdRoute: DashboardServicesServiceIdRoute,
   DashboardStrategiesStrategyIdRoute: DashboardStrategiesStrategyIdRoute,
   DashboardAnalysisIndexRoute: DashboardAnalysisIndexRoute,
   DashboardEconomyIndexRoute: DashboardEconomyIndexRoute,
   DashboardGearIndexRoute: DashboardGearIndexRoute,
   DashboardMembersIndexRoute: DashboardMembersIndexRoute,
+  DashboardPartyFinderIndexRoute: DashboardPartyFinderIndexRoute,
   DashboardSearchIndexRoute: DashboardSearchIndexRoute,
   DashboardServicesIndexRoute: DashboardServicesIndexRoute,
   DashboardStrategiesIndexRoute: DashboardStrategiesIndexRoute,
