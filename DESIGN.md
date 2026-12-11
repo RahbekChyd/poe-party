@@ -6,7 +6,7 @@ The entry pages pair a luminous gold crescent with confident sans-serif type. Ac
 
 ## Colors
 
-The shared dark palette uses a near-black canvas `#050505`, graphite surfaces `#101012`, raised overlays `#19191B`, and pale reading text `#E4E2DD`. Primary actions use a gold gradient with a narrow highlight along the top. Use `border-divider` for neutral structure, `border-control` for interactive boundaries, and a bronze edge and subtle gradient on a page's lead surface. Wealth charts use verdigris and value accents use muted amber. Feedback, item rarity, modifiers, and sockets keep their distinct colors. The semantic roles live in `src/index.css`.
+The shared dark palette uses a near-black canvas `#050505`, graphite surfaces `#101012`, raised overlays `#19191B`, and pale reading text `#E4E2DD`. Primary actions use a gold gradient with a narrow highlight along the top. Use `border-divider` for neutral structure and `border-control` for interactive boundaries. On a page's lead surface, keep the fill opaque and give the 1 px rim a bronze highlight that fades into graphite. Wealth charts use verdigris and value accents use muted amber. Feedback, item rarity, modifiers, and sockets keep their distinct colors. The semantic roles live in `src/index.css`.
 
 ## Typography
 
@@ -16,7 +16,7 @@ Use the system sans-serif for headings, body copy, data, and controls. Give the 
 
 The landing page pairs a decorative wash with a short product headline, two actions, and a sample result. The scene sits beside the headline and above it on phones. Sign-in shares the scene and uses an opaque panel for the connection action and access details.
 
-At 1024 CSS pixels, the 216 px sidebar puts the wordmark above the destinations and pins the workspace switcher below them. The destination list scrolls independently on short screens. The current destination uses a gold marker, a tinted fill, and `aria-current`. The top-right utility cluster stays visible as content scrolls. Its account menu contains currency and snapshot status.
+At 1024 CSS pixels, the 216 px sidebar puts the wordmark above the destinations and pins the workspace switcher below them. Use spacing to separate the wordmark, navigation groups, and switcher. The destination list scrolls independently on short screens. The current destination uses a tinted fill, a full gradient rim, and `aria-current`. The top-right utility cluster stays visible as content scrolls. Its account menu contains currency and snapshot status.
 
 Below 1024 px, the workspace switcher and utilities sit above a five-group dock with safe-area spacing. The sample keeps its game and league context, four workspace links, and Explore menu. Public tools use a compact bottom row for Home, Explore, and Sign in.
 

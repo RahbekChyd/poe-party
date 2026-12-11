@@ -123,6 +123,7 @@
   --color-default-hover: var(--surface-hover);
   --separator: var(--palette-divider);
   --frame-edge: color-mix(in oklab, var(--accent) 27%, var(--separator));
+  --frame-rim: linear-gradient(145deg in oklab, #8e7754, var(--frame-edge) 34%, var(--separator) 82%);
   --frame-fill: linear-gradient(110deg, #15110d, var(--background) 72%);
   --border: var(--control-edge);
   --control-edge: var(--palette-control-edge);
@@ -397,9 +398,9 @@ body {
 }
 
 .feature-panel {
-  border: 1px solid var(--frame-edge);
+  border: 1px solid transparent;
   border-radius: 0.5rem;
-  background-image: var(--frame-fill);
+  background: var(--frame-fill) padding-box, var(--frame-rim) border-box;
 }
 
 :where(a[href], button, summary, .input, .textarea, .tabs__tab, .list-box-item, .menu-item, .recharts-surface[tabindex]):is(:focus-visible, [data-focus-visible='true']),

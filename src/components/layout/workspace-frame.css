@@ -124,6 +124,7 @@
   @media (width >= 64rem) {
     .workspace-frame {
       --workspace-rail-width: 13.5rem;
+      --workspace-rail-surface: linear-gradient(90deg in oklab, #161719, var(--surface));
       --workspace-context-space: calc(4.5rem + env(safe-area-inset-bottom));
       --workspace-tools-space: max(4.625rem, calc(3.75rem + env(safe-area-inset-top)));
     }
@@ -151,8 +152,8 @@
     .workspace-sidebar-rail {
       display: block;
       min-width: 0;
-      border-inline-end: 1px solid var(--frame-edge);
-      background: var(--navigation);
+      border-inline-end: 1px solid var(--separator);
+      background: var(--workspace-rail-surface);
     }
 
     .workspace-sidebar-content {
@@ -166,7 +167,6 @@
     .workspace-sidebar-brand {
       flex: none;
       padding: max(0.875rem, env(safe-area-inset-top)) 0.875rem 0.875rem;
-      border-block-end: 1px solid var(--frame-edge);
     }
 
     .workspace-content {
@@ -181,7 +181,6 @@
     .workspace-tools {
       position: absolute;
       z-index: 2;
-      background: var(--navigation);
     }
 
     .workspace-context {
@@ -190,8 +189,8 @@
       inline-size: var(--workspace-rail-width);
       min-block-size: var(--workspace-context-space);
       padding: 0.625rem 0.75rem max(0.625rem, env(safe-area-inset-bottom));
-      border-block-start: 1px solid var(--frame-edge);
-      border-inline-end: 1px solid var(--frame-edge);
+      border-inline-end: 1px solid var(--separator);
+      background: var(--workspace-rail-surface);
     }
 
     .workspace-context:empty,
@@ -204,8 +203,11 @@
       inset-block-start: max(0.75rem, env(safe-area-inset-top));
       inset-inline-end: var(--workspace-inset-end);
       padding: 0.1875rem;
-      border: 1px solid var(--frame-edge);
+      border: 1px solid transparent;
       border-radius: var(--radius-large);
+      background:
+        linear-gradient(var(--surface-secondary), var(--surface)) padding-box,
+        var(--frame-rim) border-box;
     }
 
     .workspace-utility-error {
@@ -220,7 +222,7 @@
       gap: 0.75rem;
       overflow-y: auto;
       overscroll-behavior-y: contain;
-      padding: 1rem 0.75rem max(1rem, env(safe-area-inset-bottom));
+      padding: 0.75rem 0.75rem max(1rem, env(safe-area-inset-bottom));
       padding-inline-start: max(0.75rem, env(safe-area-inset-left));
     }
 
@@ -231,9 +233,6 @@
     }
 
     .workspace-sidebar-label {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
       margin-block-end: 0.1875rem;
       padding-inline: 0.6875rem;
       color: var(--muted);
@@ -244,14 +243,7 @@
       text-transform: uppercase;
     }
 
-    .workspace-sidebar-label::after {
-      flex: 1;
-      border-block-start: 1px solid var(--separator);
-      content: '';
-    }
-
     .workspace-sidebar-link {
-      position: relative;
       display: flex;
       min-height: 2.5rem;
       align-items: center;
@@ -276,21 +268,14 @@
     }
 
     .workspace-sidebar-link[aria-current='page'] {
-      background: var(--selected);
+      --workspace-current-fill: linear-gradient(155deg in oklab, #302821, #201e1b);
+      background: var(--workspace-current-fill) padding-box, var(--frame-rim) border-box;
       color: var(--highlight);
       font-weight: 650;
     }
 
-    .workspace-sidebar-link[aria-current='page']::before {
-      position: absolute;
-      inset-block: 0.5rem;
-      inset-inline-start: 0;
-      border-inline-start: 2px solid currentColor;
-      content: '';
-    }
-
     .workspace-sidebar-link[aria-current='page']:hover {
-      background: var(--selected-hover);
+      --workspace-current-fill: linear-gradient(155deg in oklab, #362d24, #26231f);
     }
   }
 
@@ -298,7 +283,6 @@
     .workspace-controls,
     .workspace-context,
     .workspace-tools,
-    .workspace-sidebar-brand,
     .workspace-sidebar-rail,
     .workspace-dock {
       border-color: CanvasText;

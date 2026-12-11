@@ -86,6 +86,11 @@ test('workspace controls move between the rail and dock without remounting', asy
   await expect(brand).toBeVisible()
   await expect(switcher).toBeVisible()
   await expect(account).toBeVisible()
+  await expect(rail.locator('.workspace-sidebar-brand')).toHaveCSS('border-bottom-width', '0px')
+  await expect(page.locator('.workspace-context')).toHaveCSS('border-top-width', '0px')
+  const currentPage = rail.getByRole('link', { name: 'Today' })
+  await expect(currentPage).toHaveAttribute('aria-current', 'page')
+  await expect(currentPage).toHaveCSS('background-image', /linear-gradient/)
   const desktopRail = (await rail.boundingBox())!
   const desktopSwitcher = (await switcher.boundingBox())!
   const desktopAccount = (await account.boundingBox())!
@@ -146,6 +151,11 @@ test('workspace controls move between the rail and dock without remounting', asy
   await page.screenshot({ path: testInfo.outputPath('mobile-account.png'), animations: 'disabled' })
   await page.getByRole('menuitem', { name: /Last snapshot:/ }).click()
   await expect(page.getByRole('heading', { name: 'Economy', level: 1 })).toBeVisible()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.emulateMedia({ forcedColors: 'active' })
+  const economyLink = rail.getByRole('link', { name: 'Economy' })
+  await expect(economyLink).toHaveAttribute('aria-current', 'page')
+  await expect(economyLink).toHaveCSS('text-decoration-line', 'underline')
 })
 
 test('the sample labels Covens and shares its palette with live public tools', async ({ page }, testInfo) => {
