@@ -13,12 +13,58 @@ import { useCurrencyStore } from '../../store/currency-store'
 import { useCurrentUser, useMyProfile } from '../../hooks/useCurrentUser'
 import { useEarlyAccessNoticeStore } from '../../store/early-access-notice-store'
 import { hasActiveProAccess, isBillingAvailableForProfile } from '../../lib/billing'
+import { cn } from '../../lib/utils'
 import { AnalysisNotificationsMenu } from './AnalysisNotificationsMenu'
 import type { WorkspaceMenuPlacement } from './WorkspaceFrame'
 
+const utilityIconButton = 'button button--sm button--tertiary button--icon-only grid size-11 shrink-0 place-items-center p-0'
+const currencyOrbs = {
+  chaos: { label: 'Chaos', url: 'https://web.poecdn.com/image/Art/2DItems/Currency/CurrencyRerollRare.png' },
+  divine: { label: 'Divine', url: 'https://web.poecdn.com/image/Art/2DItems/Currency/CurrencyModValues.png' },
+}
+
+function CurrencyOrb({ currency }: { currency: keyof typeof currencyOrbs }) {
+  const [loaded, setLoaded] = useState(false)
+  const { label, url } = currencyOrbs[currency]
+
+  return (
+    <>
+      <img
+        src={url}
+        alt=""
+        width={24}
+        height={24}
+        className={cn('col-start-1 row-start-1 size-6 object-contain forced-colors:hidden', !loaded && 'invisible')}
+        onLoad={() => setLoaded(true)}
+      />
+      <span aria-hidden="true" className={cn('col-start-1 row-start-1 text-[0.6875rem] font-semibold', loaded && 'hidden forced-colors:inline')}>
+        {label}
+      </span>
+    </>
+  )
+}
+
+function CurrencyDisplaySwitch() {
+  const { display, toggle } = useCurrencyStore()
+  const usesDivine = display === 'divine'
+
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-label="Display amounts in Divine Orbs"
+      aria-checked={usesDivine}
+      title={usesDivine ? 'Use Chaos Orbs' : 'Use Divine Orbs'}
+      className={utilityIconButton}
+      onClick={toggle}
+    >
+      <CurrencyOrb key={display} currency={display} />
+    </button>
+  )
+}
+
 export function WorkspaceUtilities({ placement }: { placement: WorkspaceMenuPlacement }) {
   const navigate = useNavigate()
-  const { display: currencyDisplay, toggle: toggleCurrency } = useCurrencyStore()
   const [signOutError, setSignOutError] = useState(false)
   const [isSigningOut, setIsSigningOut] = useState(false)
 
@@ -74,13 +120,14 @@ export function WorkspaceUtilities({ placement }: { placement: WorkspaceMenuPlac
 
   return (
     <div role="group" aria-label="Workspace utilities" className="relative flex min-w-0 items-center gap-1">
+      <CurrencyDisplaySwitch />
       {capabilities?.supportsOptimizer ? (
         <AnalysisNotificationsMenu groupId={activeGroupId} userId={currentUserId} placement={placement} />
       ) : null}
       <Dropdown>
         <Dropdown.Trigger
           aria-label="Account menu"
-          className="button button--sm button--tertiary button--icon-only min-h-11 min-w-11"
+          className={utilityIconButton}
         >
           <Avatar size="sm">
             <Avatar.Fallback>{userDisplayName.slice(0, 2).toUpperCase()}</Avatar.Fallback>
@@ -105,9 +152,6 @@ export function WorkspaceUtilities({ placement }: { placement: WorkspaceMenuPlac
                 Support PoE Party
               </Dropdown.Item>
             ) : null}
-            <Dropdown.Item id="display-currency" onAction={toggleCurrency}>
-              Show amounts in {currencyDisplay === 'chaos' ? 'Divine Orbs' : 'Chaos Orbs'}
-            </Dropdown.Item>
             {capabilities?.supportsStashSnapshots ? (
               <Dropdown.Item
                 id="snapshot-status"

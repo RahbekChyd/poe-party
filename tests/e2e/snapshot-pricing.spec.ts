@@ -113,9 +113,10 @@ test('wide snapshot pagination and workspace footer span their available width',
   await footer.scrollIntoViewIfNeeded()
   await expect(footer).toBeInViewport({ ratio: 0.99 })
   const footerBox = (await footer.boundingBox())!
-  const sidebarBox = (await page.getByRole('navigation', { name: 'Primary dashboard' }).boundingBox())!
-  expect(footerBox.x).toBe(sidebarBox.x)
-  expect(footerBox.width).toBeGreaterThan(3400)
+  const sidebarBox = (await page.getByRole('complementary', { name: 'Workspace sidebar' }).boundingBox())!
+  const readingBox = (await page.locator('.workspace-reading').boundingBox())!
+  expect(footerBox.x).toBe(sidebarBox.x + sidebarBox.width)
+  expect(footerBox.width).toBe(readingBox.width)
   await expect(footer).toHaveCSS('border-top-width', '1px')
 })
 
@@ -340,10 +341,7 @@ for (const source of ['live', 'snapshot', 'unavailable'] as const) {
     }))
     await page.goto('/dashboard/economy')
 
-    const selectCurrency = async (unit: 'Divine' | 'Chaos') => {
-      await page.getByRole('button', { name: 'Account menu', exact: true }).press('Enter')
-      await page.getByRole('menuitem', { name: `Show amounts in ${unit} Orbs`, exact: true }).press('Enter')
-    }
+    const currency = page.getByRole('switch', { name: 'Display amounts in Divine Orbs' })
     const total = page.locator('.workspace-lead-amount')
     const members = page.getByRole('region', { name: 'Member breakdown', exact: true })
     const memberLink = members.getByRole('link', { name: /Fixture/ })
@@ -355,7 +353,9 @@ for (const source of ['live', 'snapshot', 'unavailable'] as const) {
     await expect(page.getByText(rateLabel, { exact: true })).toBeVisible()
     await expect(total).toHaveText('800c')
 
-    await selectCurrency('Divine')
+    await expect(currency).toHaveAttribute('aria-checked', 'false')
+    await currency.press('Space')
+    await expect(currency).toHaveAttribute('aria-checked', 'true')
     const rate = source === 'live' ? 100 : 200
     const converted = source !== 'unavailable'
     const displayed = (wealth: number) => converted ? `${(wealth / rate).toFixed(1)} div` : `${wealth}c`
@@ -373,7 +373,8 @@ for (const source of ['live', 'snapshot', 'unavailable'] as const) {
     await chart.press('ArrowRight')
     await expect(tooltip).toContainText(`Fixture: ${displayed(800)}`)
 
-    await selectCurrency('Chaos')
+    await currency.press('Space')
+    await expect(currency).toHaveAttribute('aria-checked', 'false')
     await expect(total).toHaveText('800c')
     await expect(memberValue).toContainText('800c')
     await expect(tabValue).toContainText('800c')

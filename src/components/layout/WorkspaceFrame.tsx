@@ -45,31 +45,25 @@ export function WorkspaceFrame({ brand, sidebar, context, utilities, dock, foote
   }, [pathname, hash])
 
   return (
-    <div className="workspace-frame">
+    <div className="workspace-frame" data-has-dock={dockContent ? '' : undefined}>
       <a
         href="#main-content"
         className="button button--primary sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50"
       >
         Skip to main content
       </a>
-      <div className="workspace-body">
-        <div ref={reading} className="workspace-reading">
-          <aside className="workspace-sidebar-rail" aria-label="Workspace sidebar">
-            <div className="workspace-sidebar-content">
-              <div className="workspace-sidebar-brand">{brand}</div>
-              {sidebar}
-            </div>
-          </aside>
-          <main id="main-content" tabIndex={-1} className="workspace-content">
-            {children}
-          </main>
-          {footer}
-        </div>
-      </div>
-      <div className="workspace-controls" data-has-dock={dockContent ? '' : undefined}>
+      <aside className="workspace-sidebar-rail" aria-label={desktop ? 'Workspace sidebar' : 'Workspace context'}>
+        <div className="workspace-sidebar-brand">{brand}</div>
+        {sidebar}
         <div className="workspace-context">{context}</div>
-        <div className="workspace-tools">{utilities(desktop ? 'bottom end' : 'top end')}</div>
+      </aside>
+      <div ref={reading} className="workspace-reading">
+        <main id="main-content" tabIndex={-1} className="workspace-content">
+          {children}
+        </main>
+        {footer}
       </div>
+      <div className="workspace-tools">{utilities(desktop ? 'bottom end' : 'top end')}</div>
       {dockContent ? <div className="workspace-dock">{dockContent}</div> : null}
     </div>
   )

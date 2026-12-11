@@ -7,7 +7,7 @@ import { Label } from '@heroui/react/label'
 import { Modal } from '@heroui/react/modal'
 import { Separator } from '@heroui/react/separator'
 import { Spinner } from '@heroui/react/spinner'
-import { Copy, LogIn, LogOut, Plus, Search, Trash2 } from 'lucide-react'
+import { Copy, LogIn, LogOut, Plus, Search, Trash2, UsersRound } from 'lucide-react'
 import { createLink } from '@tanstack/react-router'
 import { useCopyGroupInvite } from '../../hooks/useCopyGroupInvite'
 import { useDeleteGroup, useLeaveGroup, useMyGroups } from '../../hooks/useGroups'
@@ -52,7 +52,11 @@ export function GroupSwitcher() {
           >
             <span className="select__value min-w-0">
               <span className="flex min-w-0 items-center gap-2">
-                {isLoading || isMutating ? <Spinner color="current" size="sm" /> : null}
+                {isLoading || isMutating ? (
+                  <Spinner color="current" size="sm" />
+                ) : (
+                  <UsersRound size={16} aria-hidden="true" className="text-brand-readable shrink-0" />
+                )}
                 <span className="flex min-w-0 flex-1 flex-col items-start">
                   <span className="w-full truncate text-left font-medium">{activeGroup?.name ?? (isLoading ? 'Loading groups…' : 'Select group')}</span>
                   {scopeLabel ? (

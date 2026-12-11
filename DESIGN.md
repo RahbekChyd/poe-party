@@ -16,7 +16,7 @@ Use the system sans-serif for headings, body copy, data, and controls. Give the 
 
 The landing page pairs a decorative wash with a short product headline, two actions, and a sample result. The scene sits beside the headline and above it on phones. Sign-in shares the scene and uses an opaque panel for the connection action and access details.
 
-At 1024 CSS pixels, the 216 px sidebar puts the wordmark above the destinations and pins the workspace switcher below them. Use spacing to separate the wordmark, navigation groups, and switcher. The destination list scrolls independently on short screens. The current destination uses a tinted fill, a full gradient rim, and `aria-current`. The top-right utility cluster stays visible as content scrolls. Its account menu contains currency and snapshot status.
+At 1024 CSS pixels, the 216 px sidebar fills the viewport height. It puts the wordmark above the destinations and anchors the party switcher below them. Use spacing to separate the wordmark, navigation groups, and switcher. The destination list scrolls independently on short screens. The footer sits at the end of the reading column. The current destination uses a tinted fill, a full gradient rim, and `aria-current`. The top-right utility cluster stays visible as content scrolls. It includes a direct Chaos Orb and Divine Orb switch with game artwork and a text fallback. Snapshot status remains in the account menu.
 
 Below 1024 px, the workspace switcher and utilities sit above a five-group dock with safe-area spacing. The sample keeps its game and league context, four workspace links, and Explore menu. Public tools use a compact bottom row for Home, Explore, and Sign in.
 

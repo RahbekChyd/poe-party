@@ -83,8 +83,9 @@ test('workspace controls move between the rail and dock without remounting', asy
   const brand = rail.getByRole('link', { name: 'PoE Party dashboard' })
   const switcher = page.getByRole('button', { name: /switch group/i })
   const account = page.getByRole('button', { name: 'Account menu' })
+  const currency = page.getByRole('switch', { name: 'Display amounts in Divine Orbs' })
   await expect(brand).toBeVisible()
-  await expect(switcher).toBeVisible()
+  await expect(rail.getByRole('button', { name: /switch group/i })).toBeVisible()
   await expect(account).toBeVisible()
   await expect(rail.locator('.workspace-sidebar-brand')).toHaveCSS('border-bottom-width', '0px')
   await expect(page.locator('.workspace-context')).toHaveCSS('border-top-width', '0px')
@@ -94,6 +95,11 @@ test('workspace controls move between the rail and dock without remounting', asy
   const desktopRail = (await rail.boundingBox())!
   const desktopSwitcher = (await switcher.boundingBox())!
   const desktopAccount = (await account.boundingBox())!
+  const avatar = (await account.getByText('FI', { exact: true }).boundingBox())!
+  expect(Math.abs(avatar.x + avatar.width / 2 - desktopAccount.x - desktopAccount.width / 2)).toBeLessThanOrEqual(1)
+  expect(Math.abs(avatar.y + avatar.height / 2 - desktopAccount.y - desktopAccount.height / 2)).toBeLessThanOrEqual(1)
+  expect(desktopRail.y).toBe(0)
+  expect(desktopRail.height).toBe(900)
   expect(desktopSwitcher.x + desktopSwitcher.width).toBeLessThanOrEqual(desktopRail.x + desktopRail.width)
   expect(desktopSwitcher.y).toBeGreaterThan(800)
   expect(desktopAccount.x).toBeGreaterThan(1280)
@@ -102,7 +108,13 @@ test('workspace controls move between the rail and dock without remounting', asy
 
   const reading = page.locator('.workspace-reading')
   await reading.evaluate((element) => { element.scrollTop = element.scrollHeight })
+  expect((await switcher.boundingBox())!.y).toBe(desktopSwitcher.y)
   expect((await account.boundingBox())!.y).toBe(desktopAccount.y)
+  const footer = page.getByRole('contentinfo')
+  await expect(footer).toBeInViewport({ ratio: 0.99 })
+  expect((await footer.boundingBox())!.x).toBe(desktopRail.x + desktopRail.width)
+  await page.screenshot({ path: testInfo.outputPath('desktop-footer.png'), animations: 'disabled' })
+
   await reading.evaluate((element) => { element.scrollTop = 0 })
   await account.click()
   await expect(page.getByRole('menuitem', { name: /Last snapshot:/ })).toBeVisible()
@@ -130,7 +142,7 @@ test('workspace controls move between the rail and dock without remounting', asy
 
   const dock = page.getByRole('navigation', { name: 'Primary dashboard' })
   const mobileDock = (await dock.boundingBox())!
-  for (const control of [switcher, account]) {
+  for (const control of [switcher, currency, account]) {
     const bounds = (await control.boundingBox())!
     expect(bounds.y + bounds.height).toBeLessThanOrEqual(mobileDock.y)
   }
@@ -146,8 +158,12 @@ test('workspace controls move between the rail and dock without remounting', asy
   await expect(switcher).toBeFocused()
   await page.setViewportSize({ width: 390, height: 844 })
 
+  await expect(currency).toHaveAttribute('aria-checked', 'false')
+  await currency.click()
+  await expect(currency).toHaveAttribute('aria-checked', 'true')
+
   await account.click()
-  await expect(page.getByRole('menuitem', { name: /Show amounts in/ })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: /Show amounts in/ })).toHaveCount(0)
   await page.screenshot({ path: testInfo.outputPath('mobile-account.png'), animations: 'disabled' })
   await page.getByRole('menuitem', { name: /Last snapshot:/ }).click()
   await expect(page.getByRole('heading', { name: 'Economy', level: 1 })).toBeVisible()
