@@ -14,13 +14,13 @@ import type {
 } from '../../lib/character-profile'
 import { addPassiveTreeProfileContext, buildAtlasTreeUrl, buildPassiveTreeUrl, countPassiveTreeClusterJewels, EQUIPMENT_SLOT_ORDER, formatRelativeTimestamp, getAscendancyLabel, getCharacterClassId, getCharacterProfileSlotLabel, getFrameTypeLabel, hasPassiveTreeClusterSubgraphs } from '../../lib/character-profile'
 import { getPoeGameCapabilities, type PoeGame } from '../../lib/poe-game'
-import { indexItems, profileItemName } from '../../lib/item-presentation'
+import { indexItems, matchIdlessSkill, profileItemName } from '../../lib/item-presentation'
 import { useActiveGroupContext } from '../../hooks/useGroups'
 import { NativeCheckbox } from '../ui/heroui-native'
 import { PoeItemImage } from '../shared/PoeItemImage'
 import { ItemPopup } from './ItemPopup'
 
-const ProfileItems = createContext<{ game: PoeGame; rawItems: ReadonlyMap<string, unknown> }>({
+const ProfileItems = createContext<{ game: PoeGame; rawItems: ReadonlyMap<string, unknown>; rawSkills?: unknown }>({
   game: 'poe1',
   rawItems: new Map(),
 })
@@ -199,7 +199,7 @@ function VisibleItemCard({
   className?: string
 }) {
   const [itemPreviewOpen, setItemPreviewOpen] = useState(false)
-  const { game, rawItems } = useContext(ProfileItems)
+  const { game, rawItems, rawSkills } = useContext(ProfileItems)
   const shellSizeClass = wideCompact
     ? 'w-48 p-2.5'
     : tiny
@@ -255,7 +255,7 @@ function VisibleItemCard({
 
   if (!item) return <div className={`${shellClassName} border-divider`}>{content}</div>
 
-  const rawItem = item.id ? rawItems.get(item.id) : undefined
+  const rawItem = item.id ? rawItems.get(item.id) : game === 'poe2' ? matchIdlessSkill(item, rawSkills) : undefined
 
   return (
     <Modal>
@@ -459,7 +459,7 @@ export function MemberCharacterDetails({
   const game = profileGame ?? workspaceGame
   const rawCharacter = profile?.raw_character
   const profileItems = useMemo(
-    () => ({ game: game ?? 'poe1', rawItems: indexItems(rawCharacter ?? {}) }),
+    () => ({ game: game ?? 'poe1', rawItems: indexItems(rawCharacter ?? {}), rawSkills: rawCharacter?.skills }),
     [game, rawCharacter],
   )
   const capabilities = game ? getPoeGameCapabilities(game) : null

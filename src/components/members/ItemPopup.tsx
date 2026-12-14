@@ -27,7 +27,7 @@ function ModifierGroup({ lines, statuses = false }: { lines: ItemModLine[]; stat
   return (
     <div data-section={section}>
       {section === 'rune' && <h3>Rune effects</h3>}
-      {section === 'bonded' && <h3>Bonded effects</h3>}
+      {section === 'bonded' && <h3>Bonded effects (conditional)</h3>}
       {lines.map(({ text, kind }, index) => (
         <p
           key={index}
@@ -48,7 +48,7 @@ function Poe2Sockets({ sockets, skill }: { sockets: ItemPresentation['sockets'];
     <div>
       <h3>{heading}</h3>
       <ul className="poe-item__sockets" aria-label={heading}>
-        {sockets.map(({ item, position }, index) => {
+        {sockets.map(({ item, position, requirements = [] }, index) => {
           const stats = [
             item?.level != null && `Level ${item.level}`,
             item?.quality && `${item.quality} Quality`,
@@ -63,7 +63,12 @@ function Poe2Sockets({ sockets, skill }: { sockets: ItemPresentation['sockets'];
                 <>
                   <PoeItemImage src={item.icon} className="size-6" fallback={<span className="poe-item__missing-icon" />} />
                   <span>{item.name || item.typeLine || (skill ? 'Support' : 'Socketed item')}</span>
-                  {stats && <span className="poe-item__stats">{stats}</span>}
+                  {(stats || requirements.length > 0) && (
+                    <div className="poe-item__stats">
+                      {stats && <p>{stats}</p>}
+                      <TextGroup lines={requirements} />
+                    </div>
+                  )}
                 </>
               ) : (
                 <>
@@ -87,8 +92,9 @@ export function ItemPopup({ game, item, rawItem, view }: {
 }) {
   const {
     title, baseLine, rarity, properties, requirements, weaponRequirements,
-    supportGemRequirements, grantedSkills, sections, statuses, sockets,
+    supportGemRequirements, grantedSkills, sections, statuses, sockets, skillDescription, skillPages,
   } = buildItemPresentation(item, rawItem, game)
+  const skill = game === 'poe2' && item.slot === 'Skill'
   const requirementLines = [requirements, ...weaponRequirements, ...supportGemRequirements].filter(line => line.length)
   const popup = useRef<HTMLDivElement>(null)
   const [clipped, setClipped] = useState(false)
@@ -113,12 +119,26 @@ export function ItemPopup({ game, item, rawItem, view }: {
       <div className="poe-item__content">
         <TextGroup lines={properties} />
         <TextGroup lines={requirementLines} />
+        {skill && <Poe2Sockets sockets={sockets} skill />}
         <TextGroup lines={grantedSkills} />
+        {skillDescription && <p className="poe-item__skill-description">{skillDescription}</p>}
+        {skillPages.map((page, index) => {
+          const showName = page.name && (skillPages.length > 1 || page.name.toLowerCase() !== title.toLowerCase())
+          const description = page.description !== skillDescription && page.description
+          if (!showName && !description && !page.properties.length && !page.stats.length) return null
+          return (
+            <div className="poe-item__skill-page" key={index}>
+              {showName && <h3>{page.name}</h3>}
+              {description && <p className="poe-item__skill-description">{description}</p>}
+              <TextGroup lines={page.properties} />
+              {page.stats.map((stat, i) => <p key={i} className="poe-item__skill-stat">{stat}</p>)}
+            </div>
+          )
+        })}
         {sections.map((lines, index) => <ModifierGroup key={index} lines={lines} />)}
         {statuses.length > 0 && <ModifierGroup lines={statuses} statuses />}
-        {game === 'poe2'
-          ? <Poe2Sockets sockets={sockets} skill={item.slot === 'Skill'} />
-          : <Poe1Sockets item={item} />}
+        {game === 'poe2' && !skill && <Poe2Sockets sockets={sockets} skill={false} />}
+        {game === 'poe1' && <Poe1Sockets item={item} />}
       </div>
       {clipped && <p className="poe-item__more">Select item for full details</p>}
     </div>

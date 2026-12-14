@@ -259,6 +259,7 @@ export interface PoeItemProperty {
   name: string
   values: [string, number][]
   displayMode?: number
+  suffix?: string
 }
 
 export interface PoeItem {
@@ -288,6 +289,11 @@ export interface PoeItem {
   influences?: Record<string, boolean>
   sockets?: { group: number; attr?: string; sColour?: string; type?: string; item?: string }[]
   gemSockets?: string[]
+  secDescrText?: string
+  gemTabs?: {
+    name?: string
+    pages: { skillName?: string; description?: string; properties?: PoeItemProperty[]; stats?: string[] }[]
+  }[]
   properties?: PoeItemProperty[]
   requirements?: PoeItemProperty[]
   weaponRequirements?: PoeItemProperty[]
@@ -298,6 +304,7 @@ export interface PoeItem {
   explicitMods?: import('./poe-item-mods.ts').PoeItemMod[]
   craftedMods?: string[]
   fracturedMods?: string[]
+  desecratedMods?: string[]
   enchantMods?: string[]
   runeMods?: import('./poe-item-mods.ts').PoeItemMod[]
   bondedMods?: import('./poe-item-mods.ts').PoeItemMod[]

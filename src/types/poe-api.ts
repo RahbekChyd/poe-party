@@ -60,6 +60,7 @@ export interface PoeProperty {
   name: string
   values: [string, number][]
   displayMode?: number
+  suffix?: string
   type?: number
 }
 
@@ -99,10 +100,16 @@ export interface PoeItem {
   weaponRequirements?: PoeProperty[]
   supportGemRequirements?: PoeProperty[]
   grantedSkills?: PoeProperty[]
+  secDescrText?: string
+  gemTabs?: {
+    name?: string | null
+    pages: { skillName?: string; description?: string; properties?: PoeProperty[]; stats?: string[] }[]
+  }[]
   implicitMods?: PoeItemMod[]
   explicitMods?: PoeItemMod[]
   craftedMods?: string[]
   fracturedMods?: string[]
+  desecratedMods?: string[]
   enchantMods?: string[]
   runeMods?: string[]
   bondedMods?: string[]

@@ -174,6 +174,7 @@ for (const visibility of ['public', 'group_only'] as const) {
     await expect(dialog.getByText('Sanctified')).toHaveCSS('color', 'rgb(162, 145, 98)')
     await expect(dialog.getByText(runeMods[0], { exact: true })).toHaveAttribute('data-mod', 'rune')
     await expect(dialog.getByText(runeMods[0])).toHaveCSS('color', 'rgb(180, 180, 255)')
+    await expect(dialog.getByRole('heading', { name: 'Bonded effects (conditional)' })).toBeVisible()
     await expect(dialog.getByText(bondedMods[0], { exact: true })).toHaveAttribute('data-mod', 'bonded')
     await expect(rows).toHaveText(['Iron Rune', 'Empty socket', 'Soul Core of Azcapa', 'Primal Talisman'])
     await expect(rows.locator('img')).toHaveCount(3)
@@ -254,8 +255,8 @@ const keywordGear = [
 ]
 
 // Match both the Directory projection and the original tuple values in older Members snapshots.
-function rawProperty({ name, values, valueColors }: typeof quality) {
-  return { name, values: values.map((text, index) => [text, valueColors[index]]) }
+function rawProperty({ values, valueColors, ...field }: typeof quality & { suffix?: string }) {
+  return { ...field, values: values.map((text, index) => [text, valueColors[index]]) }
 }
 
 const keywordHistory = {
@@ -308,6 +309,105 @@ for (const source of ['Directory', 'Members history']) {
     ])
     await expect(dialog).not.toContainText(/[[\]|]/)
     await captureAndClose(page, testInfo.outputPath('bow.png'))
+  })
+}
+
+const frostArrow = {
+  ...item, typeLine: 'Frost Arrow', slot: 'Skill', itemLevel: 0, icon: skill.icon,
+  properties: [{ name: 'Level', values: ['12'], valueColors: [1] }],
+}
+const iceStaff = { ...item, slot: 'Weapon', name: 'Rime Branch', typeLine: 'Gelid Staff', rarity: 'Rare' }
+const frostSupport = {
+  typeLine: 'Frost Infusion', socket: 0, support: true, icon: null,
+  supportGemRequirements: [{ name: '+5 [Dexterity|Dex]', values: ['(5)'], valueColors: [0] }],
+}
+const skillDetail = {
+  ...frostArrow,
+  sockets: [{ type: 'gem', group: 0, color: null }, { type: 'gem', group: 0, color: null }],
+  socketedItems: [frostSupport],
+  requirements: [
+    { name: 'Level', values: ['48'], valueColors: [0] },
+    { name: 'Level', values: ['52'], valueColors: [0], suffix: '(gem)' },
+  ],
+  weaponRequirements: ['[Bow]', '[Crossbow]'].map(value => ({ name: '', values: [value], valueColors: [0] })),
+  skillDescription: 'Fire an arrow that <underline>{[Chill|Chills]} enemies.',
+  skillPages: [
+    {
+      name: 'Impact', properties: [{ name: 'Cost', values: ['8 [Mana]'], valueColors: [0] }],
+      stats: ['Deals 24 to 36 [Cold|Cold Damage]'],
+    },
+    {
+      name: 'Ice Burst', description: 'Shatter the arrow on impact.',
+      properties: [], stats: ['Fires 3 <underline>{[Projectile|Projectiles]}'],
+    },
+  ],
+}
+const grant = { typeLine: 'Freezing Shards', support: false, icon: null }
+const staffDetail = {
+  ...iceStaff, sockets: [sockets[0]], socketedItems: [grant, { ...augments[0], icon: null }],
+  grantedSkills: [{ name: 'Grants Skill', values: ['Level 15 [FreezingShards|Freezing Shards]'], valueColors: [25] }],
+}
+const jewelDetail = {
+  ...jewel, doubleCorrupted: true, corrupted: true, desecratedMods: ['+8% to [Resistances|Cold Resistance]'],
+}
+const skillHistory = {
+  ...historical,
+  gear: [{ ...frostArrow, socketedItems: [{ typeLine: frostSupport.typeLine }] }, { ...iceStaff, id: 'staff' }],
+  jewels: [{ ...jewel, id: 'emerald' }],
+  raw_character: {
+    equipment: [{
+      id: 'staff', sockets: staffDetail.sockets, grantedSkills: staffDetail.grantedSkills.map(rawProperty),
+      socketedItems: [{ ...grant, frameTypeId: 'Gem' }, staffDetail.socketedItems[1]],
+    }],
+    jewels: [{ ...jewelDetail, id: 'emerald' }],
+    skills: [{
+      typeLine: frostArrow.typeLine, icon: frostArrow.icon, properties: frostArrow.properties.map(rawProperty),
+      gemSockets: ['W', 'W'], secDescrText: skillDetail.skillDescription,
+      requirements: skillDetail.requirements.map(rawProperty),
+      weaponRequirements: skillDetail.weaponRequirements.map(rawProperty),
+      socketedItems: [{ ...frostSupport, supportGemRequirements: frostSupport.supportGemRequirements.map(rawProperty) }],
+      gemTabs: [{ name: 'Arrow', pages: skillDetail.skillPages.map(({ name, properties, ...rest }) => ({
+        ...rest, skillName: name, properties: properties.map(rawProperty),
+      })) }],
+    }],
+  },
+}
+
+for (const source of ['Directory', 'Members history']) {
+  test(`${source} shows skill pages, nested requirements and granted skills`, async ({ page }, testInfo) => {
+    const errors: string[] = []
+    page.on('pageerror', error => errors.push(error.message))
+    page.on('console', message => {
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(message.text())
+    })
+    await openProfile(page, source === 'Directory'
+      ? { ...build, gear: [skillDetail, staffDetail], jewels: [jewelDetail] }
+      : skillHistory)
+    const dialog = page.getByRole('dialog')
+    await page.getByRole('button', { name: frostArrow.typeLine }).click()
+    await expect(dialog).toContainText('Requires Level 48, Level 52 (gem)')
+    await expect(dialog).toContainText('Requires Bow or Crossbow')
+    await expect(dialog).toContainText('Fire an arrow that Chills enemies.')
+    const supportRows = dialog.getByRole('listitem')
+    await expect(supportRows).toHaveText([/Frost Infusion/, 'Empty support socket'])
+    await expect(supportRows.first()).toContainText('Requires +5 Dex (5)')
+    await expect(dialog.locator('.poe-item__skill-page h3')).toHaveText(['Impact', 'Ice Burst'])
+    await expect(dialog).toContainText('Cost: 8 Mana')
+    await expect(dialog).toContainText('Shatter the arrow on impact.')
+    await expect(dialog.locator('.poe-item__skill-stat')).toHaveText(['Deals 24 to 36 Cold Damage', 'Fires 3 Projectiles'])
+    await expect(dialog).not.toContainText(/[[\]|{}<>]|Item Level/)
+    await captureAndClose(page, testInfo.outputPath('skill-pages.png'))
+
+    await page.getByRole('button', { name: 'Main Hand: Rime Branch' }).click()
+    await expect(dialog.getByText('Level 15 Freezing Shards')).toHaveCSS('color', 'rgb(27, 162, 155)')
+    await expect(dialog.getByRole('listitem')).toHaveText(['Iron Rune'])
+    await captureAndClose(page, testInfo.outputPath('granted-skill.png'))
+
+    await page.getByRole('button', { name: 'Jewel: Storm Splinter' }).click()
+    await expect(dialog.locator('[data-mod="desecrated"]')).toHaveText('+8% to Cold Resistance')
+    await expect(dialog.locator('[data-mod="corrupted"]')).toHaveText('Double Corrupted')
+    await captureAndClose(page, testInfo.outputPath('desecrated-jewel.png'))
+    expect(errors).toEqual([])
   })
 }
 

@@ -13,6 +13,7 @@ export interface CharacterProfileProperty {
   values: string[]
   valueColors?: number[]
   displayMode?: number
+  suffix?: string
 }
 
 export interface CharacterProfileSocketedItem {
@@ -24,6 +25,15 @@ export interface CharacterProfileSocketedItem {
   support: boolean
   level: number | null
   quality: string | null
+  requirements?: CharacterProfileProperty[]
+  supportGemRequirements?: CharacterProfileProperty[]
+}
+
+export interface CharacterProfileSkillPage {
+  name: string
+  description?: string
+  properties: CharacterProfileProperty[]
+  stats: string[]
 }
 
 export interface CharacterProfileModFlags {
@@ -46,6 +56,7 @@ export interface CharacterProfileItem {
   itemLevel: number | null
   identified: boolean
   corrupted: boolean
+  doubleCorrupted?: boolean
   sanctified?: boolean
   desecrated?: boolean
   mutated?: boolean
@@ -63,12 +74,15 @@ export interface CharacterProfileItem {
   weaponRequirements?: CharacterProfileProperty[]
   supportGemRequirements?: CharacterProfileProperty[]
   grantedSkills?: CharacterProfileProperty[]
+  skillDescription?: string
+  skillPages?: CharacterProfileSkillPage[]
   implicitMods: string[]
   implicitModFlags?: CharacterProfileModFlags[]
   explicitMods: string[]
   explicitModFlags?: CharacterProfileModFlags[]
   craftedMods: string[]
   fracturedMods: string[]
+  desecratedMods?: string[]
   enchantMods: string[]
   runeMods?: string[]
   bondedMods?: string[]

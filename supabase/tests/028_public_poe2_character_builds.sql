@@ -26,9 +26,14 @@ INSERT INTO public.character_profile_snapshots (
   '[{"id":"skill-id","note":"skill-note","slot":"Skill","typeLine":"Whirling Assault",
     "sockets":[{"type":"gem","item":"supportgem","group":0,"color":null}],
     "properties":[{"name":"Level","values":["16"],"valueColors":[1]}],
-    "socketedItems":[{"id":"support-id","note":"support-note","typeLine":"Martial Tempo","socket":0}]}]',
+    "requirements":[{"name":"Level","values":["42"],"suffix":"(gem)"}],
+    "skillDescription":"Strike twice.",
+    "skillPages":[{"name":"Strike","properties":[{"name":"Cost","values":["8 Mana"]}],"stats":["Hits twice"]}],
+    "socketedItems":[{"id":"support-id","note":"support-note","typeLine":"Martial Tempo","socket":0,
+      "supportGemRequirements":[{"name":"+5 Dex","values":["(5)"]}]}]}]',
   '[{"id":"inventory-id"}]', '[{"id":"jewel-id","note":"jewel-note","typeLine":"Emerald",
-    "explicitMods":["Increased damage"],"explicitModFlags":[{"desecrated":true}]}]',
+    "explicitMods":["Increased damage"],"explicitModFlags":[{"desecrated":true}],
+    "doubleCorrupted":true,"desecratedMods":["Increased armour"]}]',
   '{"specialisations":{"set2":[104]}}', '{"private":"atlas"}', '{"private":"character"}', '{"private":"account"}'
 );
 CREATE TEMP TABLE fixture_daily AS SELECT id FROM public.character_profile_daily_snapshots;
@@ -38,9 +43,14 @@ CREATE FUNCTION pg_temp.is_public_poe2_build(p JSONB) RETURNS BOOLEAN LANGUAGE s
   SELECT p->'gear' = '[{"slot":"Skill","typeLine":"Whirling Assault",
     "sockets":[{"type":"gem","item":"supportgem","group":0,"color":null}],
     "properties":[{"name":"Level","values":["16"],"valueColors":[1]}],
-    "socketedItems":[{"typeLine":"Martial Tempo","socket":0}]}]'::jsonb
+    "requirements":[{"name":"Level","values":["42"],"suffix":"(gem)"}],
+    "skillDescription":"Strike twice.",
+    "skillPages":[{"name":"Strike","properties":[{"name":"Cost","values":["8 Mana"]}],"stats":["Hits twice"]}],
+    "socketedItems":[{"typeLine":"Martial Tempo","socket":0,
+      "supportGemRequirements":[{"name":"+5 Dex","values":["(5)"]}]}]}]'::jsonb
     AND p->'jewels' = '[{"typeLine":"Emerald","socketedItems":[],
-      "explicitMods":["Increased damage"],"explicitModFlags":[{"desecrated":true}]}]'::jsonb
+      "explicitMods":["Increased damage"],"explicitModFlags":[{"desecrated":true}],
+      "doubleCorrupted":true,"desecratedMods":["Increased armour"]}]'::jsonb
     AND p->'passive_tree' = '{"specialisations":{"set2":[104]}}'::jsonb
     AND p->'inventory' = '[]'::jsonb AND p->'atlas_tree' = '{}'::jsonb
     AND p->'raw_character' = '{}'::jsonb AND p->'raw_league_account' = '{}'::jsonb;

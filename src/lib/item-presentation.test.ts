@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { mapPoe2ItemDetails } from '../../supabase/functions/_shared/poe2-character-profile'
 import type { CharacterProfileItem } from './character-profile'
-import { buildItemPresentation as present, indexItems } from './item-presentation'
+import { buildItemPresentation as present, indexItems, matchIdlessSkill } from './item-presentation'
 
 const item: CharacterProfileItem = {
   id: 'shield', slot: 'Offhand', name: 'Glyph Charm', typeLine: 'Thorium Spirit Shield',
@@ -271,6 +271,79 @@ describe('PoE2 item presentation', () => {
       [{ kind: 'combined', text: 'Bow Attacks fire an additional Arrow' }],
       [{ kind: 'bonded', text: '20% increased Projectile Speed' }],
     ])
+  })
+
+  it('keeps repeated legacy desecrated lines and counts each structured copy once', () => {
+    const raw = {
+      explicitMods: [{ description: 'Gain [Life]', flags: { desecrated: true } }],
+      desecratedMods: ['Gain Life\nGain Life', 'Gain [Mana]'],
+      desecrated: true, doubleCorrupted: true, corrupted: true,
+    }
+    const data = present({ ...item, ...mapPoe2ItemDetails(raw) }, undefined, 'poe2')
+    expect(data).toEqual(present({ ...item, properties: [] }, raw, 'poe2'))
+    expect(data.sections).toEqual([['Gain Life', 'Gain Life', 'Gain Mana'].map(text => ({ kind: 'desecrated', text }))])
+    expect(data.statuses).toEqual([{ kind: 'corrupted', text: 'Double Corrupted' }])
+    expect(present(item, raw).statuses).toEqual([{ kind: 'corrupted', text: 'Corrupted' }])
+  })
+
+  it('keeps linked words in conditions and style-wrapped property templates', () => {
+    const data = present({
+      ...item, properties: [{ name: '<underline>{{0} [Spirit]} reserved', values: ['20'] }],
+      explicitMods: ['[Rune]-only sockets', 'Gain [Life] while [Corrupted]', 'Grants <i>{[Skill|Frost Bolt]}'],
+    }, undefined, 'poe2')
+    expect(data.properties[0].map(p => p.text).join('')).toBe('20 Spirit reserved')
+    expect(data.sections.flat().map(p => p.text)).toEqual([
+      'Rune-only sockets', 'Gain Life while Corrupted', 'Grants Frost Bolt',
+    ])
+    expect(data.statuses).toEqual([])
+  })
+
+  it('matches only unique id-less skills with identical saved properties, icons and supports', () => {
+    const raw = {
+      typeLine: 'Aura', icon: 'icon', properties: [{ name: 'Level', values: [['13', 1]] }],
+      socketedItems: [{ typeLine: 'Tempo' }, { typeLine: 'Focus' }],
+    }
+    const saved = { ...item, ...raw, ...mapPoe2ItemDetails(raw, true), slot: 'Skill', id: null }
+    saved.socketedItems.reverse()
+    expect(matchIdlessSkill(saved, [raw, { ...raw, id: 'other' }])).toBe(raw)
+    expect(matchIdlessSkill(saved, [raw, { ...raw, secDescrText: 'Other' }])).toBeUndefined()
+    expect(matchIdlessSkill(saved, [{ ...raw, icon: 'other' }, { ...raw, socketedItems: [] }])).toBeUndefined()
+    expect(matchIdlessSkill({ ...saved, properties: [] }, [raw])).toBeUndefined()
+    expect(matchIdlessSkill({ ...saved, slot: 'Weapon' }, [raw])).toBeUndefined()
+    expect(matchIdlessSkill({ ...saved, id: 'missing' }, [raw])).toBeUndefined()
+    expect(matchIdlessSkill(saved, undefined)).toBeUndefined()
+  })
+
+  it('keeps support requirements with their socket and renders all nonempty skill pages in order', () => {
+    const raw = {
+      secDescrText: 'Grant <underline>{[Buff|a buff]}',
+      gemTabs: [{ name: 'Aura', pages: [{}, { stats: ['Grants [Life]'] }, {
+        skillName: 'Burst', properties: [{ name: 'Cost', values: [['3 [Mana]', 1]] }], stats: ['[Blind]'],
+      }] }],
+      requirements: [{ name: 'Level', values: [['42', 0]], suffix: '(gem)' }],
+      weaponRequirements: ['[Bow]', '[Crossbow]'].map(v => ({ name: '', values: [[v, 0]] })),
+      gemSockets: ['W', 'W'], socketedItems: [{
+        typeLine: 'Tempo', socket: 1, requirements: [{ name: 'Level', values: [['12', 0]] }],
+        supportGemRequirements: [{ name: '+5 [Dexterity|Dex]', values: [['(5)', 0]] }],
+      }],
+    }
+    const skill = { ...item, slot: 'Skill', properties: [], itemLevel: 0 }
+    const data = present({ ...skill, ...mapPoe2ItemDetails(raw, true) }, undefined, 'poe2')
+    expect(data).toEqual(present(skill, raw, 'poe2'))
+    expect(data.skillDescription).toBe('Grant a buff')
+    expect(data.skillPages.map(p => [p.name, p.stats])).toEqual([['Aura', ['Grants Life']], ['Burst', ['Blind']]])
+    expect(data.skillPages[1].properties[0][1].text).toBe('3 Mana')
+    expect(data.statuses).toEqual([])
+    expect(data.requirements.map(p => p.text).join('')).toBe('Requires Level\u00a042 (gem)')
+    expect(data.weaponRequirements[0].map(p => p.text).join('')).toBe('Requires Bow or Crossbow')
+    expect(data.sockets[0].item).toBeNull()
+    expect(data.sockets[1].requirements?.[0].map(p => p.text).join('')).toBe('Requires Level\u00a012, +5 Dex\u00a0(5)')
+  })
+
+  it('skips malformed saved pages and retains readable stats', () => {
+    const skillPages = JSON.parse('[null,{"name":{}},{"properties":true,"stats":[null,"[Stun]"]}]')
+    const data = present({ ...item, slot: 'Skill', skillPages }, undefined, 'poe2')
+    expect(data.skillPages).toEqual([{ name: '', properties: [], stats: ['Stun'] }])
   })
 
   it('retains utility modifiers together with flask or charm affixes', () => {

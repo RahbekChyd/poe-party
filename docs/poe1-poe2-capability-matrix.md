@@ -13,7 +13,7 @@ This document tracks workspace capabilities by game. Signed-in players can creat
 | League selection | `both` | PoE1 can enrich the picker with account leagues. The public picker can use the same-origin poe.ninja economy catalog when the league function is unavailable. Party creation offers Standard and Hardcore when both lookups fail. Authenticated PoE2 private league discovery requires a live OAuth confirmation before enabling it in the picker. |
 | Character sync | `both` | Character sync uses game-aware realms and class normalization for both games. |
 | Character portraits | `both` | Members and Directory use game-specific class and ascendancy art. PoE2 loads illustrations from GGG’s passive-tree export. |
-| Character profiles and public profile views | `both` | Both games show equipment, jewels and passive allocations. PoE1 shows linked sockets. PoE2 separates equipment sockets, rune and bonded effects, skill supports and weapon-set passives. |
+| Character profiles and public profile views | `both` | Both games show equipment, jewels and passive allocations. PoE1 shows linked sockets. [PoE2 item details](poe2-item-presentation.md) separate equipment sockets, rune and Bonded effects, and skill supports. PoE2 also shows weapon-set passives. |
 | Atlas tree handling | `poe1-only` | Atlas tree URLs, atlas profile rendering, and atlas planning remain PoE1-only. |
 | Stash snapshots | `poe1-only` | PoE2 snapshot creation, scheduling, and stash sync depend on official account stash list and content endpoints. |
 | Group economy and wealth history | `poe1-only` | Group stash valuation, wealth history, tab pricing, and stash-based totals stay unchanged for PoE1. |

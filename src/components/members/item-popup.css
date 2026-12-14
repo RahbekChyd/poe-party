@@ -13,6 +13,7 @@
   --rarity: #c8c8c8;
   --rim: color-mix(in srgb, var(--rarity) 48%, black);
   --magic: #8888ff;
+  --gem: #1ba29b;
   --label: #7f7f7f;
   color: var(--label);
   background: #040404;
@@ -27,7 +28,7 @@
 .poe-item[data-rarity="magic"] { --rarity: var(--magic); }
 .poe-item[data-rarity="unique"] { --rarity: #af6025; }
 .poe-item[data-rarity="relic"] { --rarity: #82ad6a; }
-.poe-item[data-rarity="gem"] { --rarity: #1ba29b; }
+.poe-item[data-rarity="gem"] { --rarity: var(--gem); }
 .poe-item[data-rarity="currency"] { --rarity: #aa9e82; }
 
 .poe-item__header {
@@ -109,6 +110,21 @@
 .poe-item__content h3 {
   color: #aaa;
   font-size: 0.9375rem;
+}
+
+.poe-item [data-color="gem"],
+.poe-item__skill-page h3 { color: var(--gem); }
+
+.poe-item__skill-description {
+  color: #bfbfbf;
+  font-size: 0.9375rem;
+  line-height: 1.25;
+  white-space: pre-line;
+}
+
+.poe-item__skill-stat {
+  color: var(--magic);
+  white-space: pre-line;
 }
 
 .poe-item__sockets {

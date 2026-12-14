@@ -339,7 +339,7 @@ function mapPoe1ItemDetails(item: PoeItem) {
   }
 }
 
-function mapItem(item: PoeItem, game: PoeGame) {
+function mapItem(item: PoeItem, game: PoeGame, isSkill = false) {
   return {
     id: item.id ?? null,
     slot: item.inventoryId ?? null,
@@ -363,7 +363,7 @@ function mapItem(item: PoeItem, game: PoeGame) {
     note: item.note ?? null,
     width: item.w ?? null,
     height: item.h ?? null,
-    ...(game === 'poe2' ? mapPoe2ItemDetails(item) : mapPoe1ItemDetails(item)),
+    ...(game === 'poe2' ? mapPoe2ItemDetails(item, isSkill) : mapPoe1ItemDetails(item)),
     veiledMods: mapVeiledMods(item),
     modifiers: collectModifierLines(item),
   }
@@ -425,7 +425,7 @@ function normalizeItemGroups(character: PoeCharacterDetail, game: PoeGame) {
   if (game === 'poe2') {
     // Skills are part of the equipped build projection and share its visibility and history.
     for (const item of Array.isArray(character.skills) ? character.skills : []) {
-      gear.push({ ...mapItem(item, game), slot: 'Skill' })
+      gear.push({ ...mapItem(item, game, true), slot: 'Skill' })
     }
   }
 
