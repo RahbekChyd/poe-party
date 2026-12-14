@@ -1,7 +1,6 @@
 import { Card } from '@heroui/react/card'
 import { Chip } from '@heroui/react/chip'
-import { getPoePortraitImagePath } from '../../lib/poe-class-art'
-import { getAscendancyLabel } from '../../lib/character-profile'
+import { getPoePortrait } from '../../lib/poe-class-art'
 import { previewMembers } from '../../lib/preview-fixtures'
 import { ROLE_CHIP } from '../../lib/constants'
 import { PreviewPageIntro, UnlockCard } from './PreviewShared'
@@ -21,8 +20,7 @@ export function TeaserMembersPage() {
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] items-start gap-3">
         {previewMembers.map((member) => {
           const roleChip = ROLE_CHIP[member.role]
-          const ascendancy = getAscendancyLabel(member.class, member.ascendancy_class)
-          const portraitImagePath = getPoePortraitImagePath(member.class, member.ascendancy_class)
+          const portrait = getPoePortrait(member.class, member.ascendancy_class)
           const isSelected = member.id === selectedMemberId
 
           return (
@@ -57,11 +55,7 @@ export function TeaserMembersPage() {
                   ) : null}
                 </div>
 
-                <AscendancyArt
-                  ascendancy={ascendancy}
-                  poeClass={member.class}
-                  imagePath={portraitImagePath}
-                />
+                <AscendancyArt portrait={portrait} />
 
                 <div className="flex flex-wrap gap-2">
                   <Chip size="sm" variant="soft">
@@ -70,9 +64,9 @@ export function TeaserMembersPage() {
                   <Chip size="sm" variant="soft">
                     {roleChip.label}
                   </Chip>
-                  {ascendancy ? (
+                  {portrait.ascendancy ? (
                     <Chip size="sm" variant="soft">
-                      {ascendancy}
+                      {portrait.ascendancy}
                     </Chip>
                   ) : null}
                 </div>

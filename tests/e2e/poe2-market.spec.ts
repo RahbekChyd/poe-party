@@ -6,6 +6,7 @@ const poe2 = { ...poe1, id: poe2GroupId, name: 'PoE2 Market Party', game: 'poe2'
 const catalogue = '**/api/ninja/poe2/api/economy/leagues'
 const exchange = '**/api/ninja/poe2/api/economy/exchange/current/overview?*'
 const quote = { primary: 'divine', rates: { exalted: 2000, chaos: 5 } }
+const marketNotice = 'For now, Economy shows public market prices for your league. Stash snapshots and party wealth tracking are pending PoE2 stash access in the Grinding Gear Games API.'
 
 test('PoE2 Economy searches beyond the overview and uses exact-league prices and images', async ({ page }) => {
   await mockApp(page, 'poe1', [], { workspaces: [poe1, poe2] })
@@ -27,9 +28,12 @@ test('PoE2 Economy searches beyond the overview and uses exact-league prices and
 
   await page.goto('/dashboard/economy')
   await expect(page.getByRole('heading', { name: 'Economy', exact: true })).toBeVisible()
+  const notice = page.getByText(marketNotice, { exact: true })
+  await expect(notice).toHaveCount(0)
   await page.getByRole('button', { name: /switch group/i }).click()
   await page.getByRole('menuitemradio', { name: poe2.name }).click()
   const search = page.getByRole('searchbox', { name: 'Find a currency or exchange item' })
+  await expect(notice).toBeVisible()
   await expect(search).toBeVisible()
   await expect(page.getByText('Deep Rune', { exact: true })).toHaveCount(0)
   await search.fill('Deep rune')
@@ -54,11 +58,13 @@ test('PoE2 Economy searches beyond the overview and uses exact-league prices and
   await page.getByRole('menuitemradio', { name: poe1.name }).click()
   await expect(currency).toHaveAttribute('title', 'Use Chaos Orbs')
   await expect(search).toHaveCount(0)
+  await expect(notice).toHaveCount(0)
 })
 
 test('an unpublished PoE2 league can be checked again without falling back to Standard', async ({ page }) => {
   await mockApp(page, 'poe1', [], { workspaces: [poe1, { ...poe2, league: 'New League' }] })
   let published = false
+  let exchangeAvailable = false
   const requestedLeagues: string[] = []
   await page.route(catalogue, (route) => route.fulfill({ json: [
     { id: 'Standard' }, ...(published ? [{ id: 'New League' }] : []),
@@ -67,18 +73,25 @@ test('an unpublished PoE2 league can be checked again without falling back to St
     const params = new URL(route.request().url()).searchParams
     requestedLeagues.push(params.get('league') ?? '')
     const currency = params.get('type') === 'Currency'
-    return route.fulfill(currency ? {
+    return route.fulfill(currency && exchangeAvailable ? {
       json: { core: quote, lines: [{ id: 'new', primaryValue: 0.5 }], items: [{ id: 'new', name: 'New League Orb' }] },
     } : { status: 503 })
   })
   await page.goto('/dashboard/economy')
   await page.getByRole('button', { name: /switch group/i }).click()
   await page.getByRole('menuitemradio', { name: poe2.name }).click()
+  const notice = page.getByText(marketNotice, { exact: true })
   await expect(page.getByText('poe.ninja hasn’t published market prices for New League yet.')).toBeVisible()
+  await expect(notice).toBeVisible()
   expect(requestedLeagues).toEqual([])
 
   published = true
   await page.getByRole('button', { name: 'Check again' }).click()
+  await expect(page.getByText('Couldn’t load market prices', { exact: true })).toBeVisible()
+  await expect(notice).toBeVisible()
+
+  exchangeAvailable = true
+  await page.getByRole('button', { name: 'Try again', exact: true }).click()
   await expect(page.getByText('New League Orb')).toBeVisible()
   await expect(page.getByText('Some market categories could not load.')).toBeVisible()
   expect(new Set(requestedLeagues)).toEqual(new Set(['New League']))

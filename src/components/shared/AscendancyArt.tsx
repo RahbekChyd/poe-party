@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
-import type { PoeGame } from '../../lib/poe-game'
+import { useState } from 'react'
+import type { PoePortrait, PoePortraitImage } from '../../lib/poe-class-art'
+
 const ASCENDANCY_ART_THEMES: Record<string, { background: string; glow: string }> = {
   Juggernaut: { background: 'from-rose-900 via-orange-700 to-amber-300', glow: 'rgba(251, 146, 60, 0.45)' },
   Berserker: { background: 'from-red-950 via-red-700 to-orange-400', glow: 'rgba(248, 113, 113, 0.5)' },
@@ -34,24 +35,51 @@ function getAscendancyInitials(label: string | null, poeClass: string | null): s
     .join('')
 }
 
+function PortraitImage({ image, label }: { image: PoePortraitImage; label: string }) {
+  const [failed, setFailed] = useState(false)
+  if (failed) return null
+
+  const { src, frame } = image
+  if (frame) {
+    return (
+      <div className="pointer-events-none absolute top-1/2 left-1/2 aspect-square h-[calc(100%_-_0.5rem)] -translate-x-1/2 -translate-y-1/2 overflow-hidden opacity-95">
+        <img
+          src={src}
+          alt={label}
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          className="absolute block max-w-none"
+          style={{
+            width: `${frame.columns * 100}%`,
+            height: `${frame.rows * 100}%`,
+            left: `${-frame.column * 100}%`,
+            top: `${-frame.row * 100}%`,
+          }}
+          onError={() => setFailed(true)}
+        />
+      </div>
+    )
+  }
+
+  return (
+    <img
+      src={src}
+      alt={label}
+      className="absolute inset-0 h-full w-full object-contain object-center p-2 opacity-95"
+      onError={() => setFailed(true)}
+    />
+  )
+}
+
 export function AscendancyArt({
-  ascendancy,
-  poeClass,
-  imagePath,
-  game = 'poe1',
+  portrait,
   heightClass = 'h-28',
 }: {
-  ascendancy: string | null
-  poeClass: string | null
-  imagePath: string | null
-  game?: PoeGame
+  portrait: PoePortrait
   heightClass?: string
 }) {
-  const [imageVisible, setImageVisible] = useState(Boolean(imagePath))
-
-  useEffect(() => {
-    setImageVisible(Boolean(imagePath))
-  }, [imagePath])
+  const { game, className: poeClass, ascendancy, image } = portrait
 
   const theme = ascendancy ? ASCENDANCY_ART_THEMES[ascendancy] : null
   const gradientClass = theme?.background ?? 'from-default-200 via-default-100 to-default-50'
@@ -65,13 +93,8 @@ export function AscendancyArt({
     >
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.28),transparent_34%),linear-gradient(135deg,rgba(255,255,255,0.12),transparent_45%)]" />
       <div className="absolute -right-5 -top-6 h-24 w-24 rounded-full bg-white/10 blur-2xl" />
-      {imagePath && imageVisible ? (
-        <img
-          src={imagePath}
-          alt={ascendancy ?? poeClass ?? 'Path of Exile class'}
-          className="absolute inset-0 h-full w-full object-contain object-center p-2 opacity-95"
-          onError={() => setImageVisible(false)}
-        />
+      {image ? (
+        <PortraitImage key={image.src} image={image} label={ascendancy ?? poeClass ?? 'Path of Exile class'} />
       ) : null}
       <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-black/5" />
       <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-3">

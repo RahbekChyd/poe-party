@@ -22,7 +22,7 @@ import { useActiveCharacters, useLatestSnapshots } from '../../hooks/useSnapshot
 import { useMyCharacters, useSetActiveCharacter } from '../../hooks/useCharacters'
 import { useCharacterSyncFlow } from '../../hooks/useCharacterSyncFlow'
 import { formatRelativeTimestamp, getAscendancyLabel } from '../../lib/character-profile'
-import { getPoePortraitImagePath } from '../../lib/poe-class-art'
+import { getPoePortrait } from '../../lib/poe-class-art'
 import {
   useCharacterProfileDailySnapshotDetail,
   useCharacterProfileDailySnapshotSummaries,
@@ -511,10 +511,7 @@ export function MembersPage() {
                     {char && (
                       <div className="mt-2">
                         <AscendancyArt
-                          game={game ?? 'poe1'}
-                          ascendancy={getAscendancyLabel(char.class, char.ascendancy_class, game ?? 'poe1')}
-                          poeClass={char.class}
-                          imagePath={getPoePortraitImagePath(char.class, char.ascendancy_class, game ?? 'poe1')}
+                          portrait={getPoePortrait(char.class, char.ascendancy_class, game ?? 'poe1')}
                           heightClass="h-20"
                         />
                       </div>

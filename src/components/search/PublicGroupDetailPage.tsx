@@ -15,7 +15,7 @@ import {
   useRecordPublicDirectoryView,
 } from '../../hooks/usePublicDirectory'
 import { formatRelativeTimestamp, getAscendancyLabel } from '../../lib/character-profile'
-import { getPoePortraitImagePath } from '../../lib/poe-class-art'
+import { getPoePortrait } from '../../lib/poe-class-art'
 import { getPoeGameShortLabel } from '../../lib/poe-game'
 import { DetailPageSkeleton } from '../layout/Skeletons'
 import { MemberCharacterDetails } from '../members/MemberCharacterDetails'
@@ -125,19 +125,12 @@ export function PublicGroupDetailView({
             <div className="flex min-w-max gap-3 px-1">
               {publicCharacters.map((character) => {
                 const isSelected = character.profile_id === selectedProfileId
-                const ascendancy = getAscendancyLabel(
+                const portrait = getPoePortrait(
                   character.class,
                   character.ascendancy_class,
                   groupGame,
                 )
-                const portraitImagePath =
-                  character.class && character.ascendancy_class != null
-                    ? getPoePortraitImagePath(
-                        character.class,
-                        character.ascendancy_class,
-                        groupGame,
-                      )
-                    : null
+                const ascendancy = groupGame === 'poe1' ? portrait.ascendancy : null
 
                 return (
                   <Card
@@ -174,10 +167,9 @@ export function PublicGroupDetailView({
                         onClick={() => setSelectedCharacterId(character.profile_id)}
                       >
                         <AscendancyArt
-                          game={groupGame}
-                          ascendancy={ascendancy}
-                          poeClass={character.class}
-                          imagePath={portraitImagePath}
+                          portrait={groupGame === 'poe1' && character.ascendancy_class == null
+                            ? { ...portrait, image: null }
+                            : portrait}
                         />
 
                         <div className="flex flex-wrap gap-2">

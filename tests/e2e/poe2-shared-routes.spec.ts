@@ -1,5 +1,7 @@
-import { expect, test } from './fixture'
+import { expect, test, userId } from './fixture'
 import { mockApp, poe2GroupId, profileId, serviceId, strategyId } from './ui-data'
+
+const portraitExport = 'https://raw.githubusercontent.com/grindinggear/poe2-skilltree-export/73854d1d3484e99dac5a4f82f3b6e0ab9ee45c18/assets'
 
 test('PoE2 map services use general map pricing and save to the PoE2 workspace', async ({ page }) => {
   await mockApp(page, 'poe1')
@@ -64,20 +66,76 @@ test('PoE2 public services retain Divine pricing when currency artwork fails', a
   expect(artworkRequested).toBe(true)
 })
 
-test('PoE2 Directory portraits retain class text and avoid PoE1 art and labels', async ({ page }) => {
+test('PoE2 Members load base-class and named ascendancy portraits', async ({ page }) => {
+  await mockApp(page, 'poe1')
+  const warriorId = '10000000-0000-0000-0000-000000000002'
+  const members = [
+    { role: 'admin', user: { id: userId, display_name: 'Ash Player' } },
+    { role: 'viewer', user: { id: warriorId, display_name: 'Stone Player' } },
+  ]
+  const baseCharacter = { group_id: poe2GroupId, level: 81, is_active: true, league: 'Fixture League 2', ascendancy_class: null }
+  await page.route('**/rest/v1/group_members?*', (route) => {
+    const query = new URL(route.request().url()).searchParams
+    if (query.get('group_id') !== `eq.${poe2GroupId}` || !query.get('select')?.includes('user:users')) return route.fallback()
+    return route.fulfill({ json: members })
+  })
+  await page.route('**/rest/v1/characters?*', (route) => {
+    if (new URL(route.request().url()).searchParams.get('group_id') !== `eq.${poe2GroupId}`) return route.fallback()
+    return route.fulfill({ json: [
+      { ...baseCharacter, id: '70000000-0000-0000-0000-000000000001', user_id: userId, class: 'Infernalist', name: 'Ash Exile' },
+      { ...baseCharacter, id: '70000000-0000-0000-0000-000000000002', user_id: warriorId, class: 'Warrior', name: 'Stone Exile' },
+    ] })
+  })
+
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto('/dashboard/members')
+  await page.getByRole('button', { name: /switch group/i }).click()
+  await page.getByRole('menuitemradio', { name: 'PoE2 Fixture Party' }).click()
+  const roster = page.getByRole('list', { name: 'Party roster' })
+  for (const [label, sheet] of [['Infernalist', 'witch'], ['Warrior', 'warrior']]) {
+    const artwork = roster.getByRole('img', { name: label, exact: true })
+    await artwork.scrollIntoViewIfNeeded()
+    await expect(artwork).toHaveAttribute('src', `${portraitExport}/background-${sheet}.webp`)
+    await expect(artwork).toHaveAttribute('loading', 'lazy')
+    await expect.poll(() => artwork.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+    await expect(roster.getByText(label, { exact: true })).toBeVisible()
+  }
+  expect(errors).toEqual([])
+})
+
+test('PoE2 Directory renders the game-specific ascendancy and keeps labels when artwork fails', async ({ page }) => {
   await mockApp(page)
+  const brokenProfileId = '30000000-0000-0000-0000-000000000002'
   await page.route('**/rest/v1/rpc/get_public_group_detail_preview', (route) => route.fulfill({
-    json: [{ group_id: poe2GroupId, group_name: 'PoE2 Party', game: 'poe2', league: 'Standard', public_character_count: 1 }],
+    json: [{ group_id: poe2GroupId, group_name: 'PoE2 Party', game: 'poe2', league: 'Standard', public_character_count: 2 }],
   }))
   await page.route('**/rest/v1/rpc/list_public_group_characters_preview', (route) => route.fulfill({
-    json: [{ profile_id: profileId, owner_name: 'Player', character_name: 'PoE2 Witch', class: 'Witch', ascendancy_class: 1, level: 81 }],
+    json: [
+      { profile_id: profileId, owner_name: 'Player', character_name: 'PoE2 Ranger', class: 'Ranger', ascendancy_class: 3, level: 81 },
+      { profile_id: brokenProfileId, owner_name: 'Teammate', character_name: 'PoE2 Witch', class: 'Witch', ascendancy_class: 1, level: 81 },
+    ],
   }))
+  let witchArtworkRequested = false
+  await page.route(`${portraitExport}/background-witch.webp`, (route) => {
+    witchArtworkRequested = true
+    return route.abort()
+  })
 
   await page.goto(`/preview/search/groups/${poe2GroupId}`)
-  const portrait = page.getByRole('button', { name: 'View PoE2 Witch' })
-  await expect(portrait.getByText('Witch', { exact: true }).first()).toBeVisible()
-  await expect(portrait.getByText('Unascended')).toHaveCount(0)
-  await expect(portrait.getByRole('img')).toHaveCount(0)
+  const ranger = page.getByRole('button', { name: 'View PoE2 Ranger' })
+  const pathfinderArtwork = ranger.getByRole('img', { name: 'Pathfinder' })
+  await expect(pathfinderArtwork).toHaveAttribute('src', `${portraitExport}/background-ranger.webp`)
+  await expect.poll(() => pathfinderArtwork.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+  await expect(ranger.getByText('Pathfinder', { exact: true }).first()).toBeVisible()
+
+  const witch = page.getByRole('button', { name: 'View PoE2 Witch' })
+  await witch.scrollIntoViewIfNeeded()
+  await expect.poll(() => witchArtworkRequested).toBe(true)
+  await expect(witch.getByRole('img')).toHaveCount(0)
+  await expect(witch.getByText('Witch', { exact: true }).first()).toBeVisible()
+  await expect(witch.getByText('Infernalist', { exact: true }).first()).toBeVisible()
+  await expect(witch.getByText('IN', { exact: true })).toBeVisible()
 })
 
 test('public PoE2 strategy details omit stash benchmarks and PoE1 map setup', async ({ page }) => {

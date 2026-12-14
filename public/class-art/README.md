@@ -1,4 +1,6 @@
-This catalog contains Path of Exile 1 portraits. PoE2 uses the built-in gradient card with class or ascendancy initials until a game-specific portrait catalog is available.
+# Character portraits
+
+## Path of Exile 1
 
 Place PoE1 portrait PNG files here using these exact names.
 
@@ -36,3 +38,9 @@ Behavior:
 - If a member is ascended, the UI looks for the ascendancy image first.
 - If a member is unascended, the UI falls back to the base class image.
 - If no matching image exists yet, the UI falls back to the built-in gradient card art.
+
+## Path of Exile 2
+
+The app loads official class and ascendancy artwork from the [GGG 1.0 passive-tree export](https://github.com/grindinggear/poe2-skilltree-export/tree/73854d1d3484e99dac5a4f82f3b6e0ab9ee45c18). The portrait manifest pairs the class names and ascendancy slots in `data.json` with frames in `assets/background-*.json`. The frame shows class initials and a gradient when the artwork is unavailable.
+
+Grinding Gear Games retains the rights to the artwork. The repository license covers PoE Party source code.

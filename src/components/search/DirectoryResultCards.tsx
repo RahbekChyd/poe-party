@@ -1,8 +1,7 @@
 import { Card } from '@heroui/react/card'
 import { Chip } from '@heroui/react/chip'
 import { ArrowRight } from 'lucide-react'
-import { getAscendancyLabel } from '../../lib/character-profile'
-import { getPoePortraitImagePath } from '../../lib/poe-class-art'
+import { getPoePortrait } from '../../lib/poe-class-art'
 import { getPoeGameShortLabel, type PoeGame } from '../../lib/poe-game'
 import { AscendancyArt } from '../shared/AscendancyArt'
 
@@ -42,23 +41,6 @@ function getCharacterClassLine(character: { class: string | null; level: number 
   return `${character.class}${character.level != null ? ` · Level ${character.level}` : ''}`
 }
 
-function getCharacterPresentation({
-  className,
-  ascendancyClass,
-  game,
-}: {
-  className: string | null
-  ascendancyClass: number | null
-  game: PoeGame
-}) {
-  const ascendancy = getAscendancyLabel(className, ascendancyClass, game)
-
-  return {
-    ascendancy,
-    imagePath: getPoePortraitImagePath(className, ascendancyClass, game),
-  }
-}
-
 export function DirectoryCharacterCardContent({
   character,
   fallbackGame,
@@ -67,11 +49,7 @@ export function DirectoryCharacterCardContent({
   fallbackGame?: PoeGame | null
 }) {
   const game = character.group_game ?? fallbackGame ?? 'poe1'
-  const { ascendancy, imagePath } = getCharacterPresentation({
-    className: character.class,
-    ascendancyClass: character.ascendancy_class,
-    game,
-  })
+  const portrait = getPoePortrait(character.class, character.ascendancy_class, game)
 
   return (
     <Card.Content className="flex h-full flex-col gap-3 text-left">
@@ -83,13 +61,7 @@ export function DirectoryCharacterCardContent({
         </p>
       </div>
 
-      <AscendancyArt
-        game={game}
-        ascendancy={ascendancy}
-        poeClass={character.class}
-        imagePath={imagePath}
-        heightClass="h-24"
-      />
+      <AscendancyArt portrait={portrait} heightClass="h-24" />
 
       <div className="flex flex-wrap gap-1.5">
         {character.class ? (
@@ -97,9 +69,9 @@ export function DirectoryCharacterCardContent({
             {getCharacterClassLine(character)}
           </Chip>
         ) : null}
-        {ascendancy ? (
+        {game === 'poe1' && portrait.ascendancy ? (
           <Chip size="sm" variant="soft">
-            {ascendancy}
+            {portrait.ascendancy}
           </Chip>
         ) : null}
         <Chip size="sm" variant="soft">
@@ -140,33 +112,22 @@ export function DirectoryGroupCardContent({
 
       {visibleCharacters.length > 0 ? (
         <div className="-mx-1 flex min-w-0 gap-2 overflow-x-auto px-1 pb-1">
-          {visibleCharacters.map((character) => {
-            const { ascendancy, imagePath } = getCharacterPresentation({
-              className: character.class,
-              ascendancyClass: character.ascendancy_class,
-              game,
-            })
-
-            return (
-              <div key={character.profile_id} className="w-28 shrink-0">
-                <AscendancyArt
-                  game={game}
-                  ascendancy={ascendancy}
-                  poeClass={character.class}
-                  imagePath={imagePath}
-                  heightClass="h-20"
-                />
-                <div className="mt-1.5 min-w-0">
-                  <p className="text-foreground truncate text-xs font-semibold">
-                    {character.character_name}
-                  </p>
-                  <p className="text-default-500 mt-0.5 truncate text-xs">
-                    {getCharacterClassLine(character)}
-                  </p>
-                </div>
+          {visibleCharacters.map((character) => (
+            <div key={character.profile_id} className="w-28 shrink-0">
+              <AscendancyArt
+                portrait={getPoePortrait(character.class, character.ascendancy_class, game)}
+                heightClass="h-20"
+              />
+              <div className="mt-1.5 min-w-0">
+                <p className="text-foreground truncate text-xs font-semibold">
+                  {character.character_name}
+                </p>
+                <p className="text-default-500 mt-0.5 truncate text-xs">
+                  {getCharacterClassLine(character)}
+                </p>
               </div>
-            )
-          })}
+            </div>
+          ))}
           {hiddenCharacterCount > 0 ? (
             <div className="bg-default-100/70 border-divider/70 flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-lg border text-center">
               <p className="text-foreground text-sm font-semibold">+{hiddenCharacterCount}</p>

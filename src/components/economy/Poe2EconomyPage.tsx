@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { Button } from '@heroui/react/button'
 import { Chip } from '@heroui/react/chip'
-import { Coins, Search } from 'lucide-react'
+import { Coins, Info, Search } from 'lucide-react'
 import { useNinjaMarketOverview } from '../../hooks/useNinjaMarketOverview'
 import { useCurrencyStore } from '../../store/currency-store'
 import { formatNinjaMarketPrice, getNinjaConversionRate, POE2_EXCHANGE_CATEGORIES } from '../../lib/poe-ninja-client'
 import { PoeItemImage } from '../shared/PoeItemImage'
-import { DashboardEmptyState, DashboardPage, DashboardPageHeader } from '../ui/dashboard'
+import { DashboardEmptyState, DashboardNotice, DashboardPage, DashboardPageHeader } from '../ui/dashboard'
 import { FieldInput } from '../ui/heroui-native'
 import { QueryFreshnessNotice, QueryStatePanel } from '../ui/QueryStatePanel'
 
@@ -35,10 +35,12 @@ export function Poe2EconomyPage({ league }: Poe2EconomyPageProps) {
 
   return (
     <DashboardPage className="@container">
-      <DashboardPageHeader
-        title="Economy"
-        description="Look up currency exchange prices for your PoE2 league."
-      />
+      <DashboardPageHeader title="Economy" />
+
+      <DashboardNotice icon={Info}>
+        For now, Economy shows public market prices for your league. Stash snapshots and party wealth
+        tracking are pending PoE2 stash access in the Grinding Gear Games API.
+      </DashboardNotice>
 
       <section aria-labelledby="market-prices-heading" className="min-w-0 space-y-3">
         <header className="feature-panel flex flex-wrap items-center justify-between gap-2 px-4 py-3">
