@@ -62,11 +62,12 @@ describe('PoE2 market availability', () => {
     expect(currency.entries).toContainEqual({ id: 'divine', name: 'Divine Orb', icon: null, primaryValue: 1 })
     expect(currency.entries.find(({ id }) => id === 'exalted')?.primaryValue).toBe(0.0005)
     expect(currency.entries.find(({ id }) => id === 'rune')?.icon).toBe('https://web.poecdn.com/gen/image/rune.png')
-    expect(formatNinjaMarketPrice(0.00375, currency, 'exalted')).toMatch(/^7[.,]5 ex$/)
-    expect(formatNinjaMarketPrice(0.00375, currency, 'divine')).toMatch(/^0[.,]0038 div$/)
-    expect(formatNinjaMarketPrice(0.00001, currency, 'divine')).toMatch(/^<0[.,]0001 div$/)
+    expect(formatNinjaMarketPrice(0.00375, currency, 'exalted')).toBe('8 ex')
+    expect(formatNinjaMarketPrice(1.24, currency, 'divine')).toMatch(/^1[.,]2 div$/)
+    expect(formatNinjaMarketPrice(0.00375, currency, 'divine')).toMatch(/^<0[.,]1 div$/)
     expect(getNinjaMarketPriceDisplay(currency, 'exalted')).toEqual({ unit: 'exalted', label: 'ex', rate: 2000 })
-    expect(formatNinjaMarketAmount(0.00001)).toMatch(/^<0[.,]0001$/)
+    expect(formatNinjaMarketAmount(0.2, 'exalted')).toBe('<1')
+    expect(formatNinjaMarketAmount(1, 'divine')).toBe('1')
     expect(fetchPrices).toHaveBeenCalledWith(expect.stringContaining('/poe2/api/economy/exchange/current/overview?league=Same%20Name&type=Verisium'), expect.anything())
     const entries = await fetchNinjaExchangeEntries('Same Name', 'Currency', 'poe2')
     expect(entries.find(({ id }) => id === 'divine')?.primaryValue).toBe(5)
@@ -74,7 +75,7 @@ describe('PoE2 market availability', () => {
 
   it('labels the source unit if the requested exchange rate is missing', () => {
     const exaltedQuote = { primary: 'exalted', primaryLabel: null, rates: {} }
-    expect(formatNinjaMarketPrice(3, exaltedQuote, 'divine')).toBe('3 ex')
+    expect(formatNinjaMarketPrice(3.2, exaltedQuote, 'divine')).toBe('3 ex')
     expect(getNinjaMarketPriceDisplay(exaltedQuote, 'divine')).toEqual({ unit: 'exalted', label: 'ex', rate: 1 })
     expect(formatNinjaMarketPrice(3, { primary: 'chaos', primaryLabel: null, rates: { divine: 0.2 } }, 'divine')).toMatch(/^0[.,]6 div$/)
     expect(formatNinjaMarketPrice(3, { primary: null, primaryLabel: null, rates: { divine: 0.2 } }, 'divine')).toBeNull()

@@ -66,7 +66,7 @@ function MarketPriceTable({ section, displayUnit }: {
                 </div>
               </td>
               <td className="text-foreground px-4 py-2 text-right text-sm font-semibold tabular-nums wrap-anywhere">
-                {(price && formatNinjaMarketAmount(entry.primaryValue * price.rate)) ?? 'Price unavailable'}
+                {(price && formatNinjaMarketAmount(entry.primaryValue * price.rate, price.unit)) ?? 'Price unavailable'}
               </td>
             </tr>
           ))}

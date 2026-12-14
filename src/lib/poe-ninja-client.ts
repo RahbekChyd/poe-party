@@ -172,11 +172,14 @@ export function getNinjaMarketPriceDisplay(
   return label ? { unit, label, rate: rate ?? 1 } : null
 }
 
-export function formatNinjaMarketAmount(amount: number): string | null {
+export function formatNinjaMarketAmount(amount: number, unit: string): string | null {
   if (!Number.isFinite(amount) || amount <= 0) return null
-  return amount < 0.0001
-    ? `<${(0.0001).toLocaleString(undefined, { maximumFractionDigits: 4 })}`
-    : amount.toLocaleString(undefined, { maximumFractionDigits: amount < 1 ? 4 : 1 })
+  const isDivine = unit === 'divine'
+  const minimum = isDivine ? 0.1 : 1
+  const format = { maximumFractionDigits: isDivine ? 1 : 0 }
+  return amount < minimum
+    ? `<${minimum.toLocaleString(undefined, format)}`
+    : amount.toLocaleString(undefined, format)
 }
 
 export function formatNinjaMarketPrice(
@@ -186,7 +189,7 @@ export function formatNinjaMarketPrice(
 ): string | null {
   const price = getNinjaMarketPriceDisplay(quote, display)
   if (!price) return null
-  const value = formatNinjaMarketAmount(primaryValue * price.rate)
+  const value = formatNinjaMarketAmount(primaryValue * price.rate, price.unit)
   return value == null ? null : `${value} ${price.label}`
 }
 
