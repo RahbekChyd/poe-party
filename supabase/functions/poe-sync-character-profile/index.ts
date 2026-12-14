@@ -12,11 +12,10 @@ import { requireAuthenticatedUser } from '../_shared/request-auth.ts'
 import { normalizeCharacterClassInfo } from '../_shared/poe-character-class.ts'
 import { getPoeRealm, normalizePoeGame, type PoeGame } from '../_shared/poe-game.ts'
 import { getPoe2EquipmentSlot, mapPoe2ItemDetails } from '../_shared/poe2-character-profile.ts'
-import { normalizePoeItemModLines, getPoeItemModLinesByFlag } from '../_shared/poe-item-mods.ts'
+import { getPoe1ExtraSlot, mapPoe1ItemDetails } from '../_shared/poe1-character-profile.ts'
+import { normalizePoeItemModLines } from '../_shared/poe-item-mods.ts'
 
 const EQUIPMENT_SLOTS = new Set([
-  'VisceraHead', 'VisceraBody', 'VisceraArm', 'VisceraLeg',
-  'VisceraHead', 'VisceraBody', 'VisceraArm', 'VisceraLeg',
   'Helm',
   'Amulet',
   'BodyArmour',
@@ -73,34 +72,6 @@ function sortNumberArray(values: number[]) {
 
 function sortStringArray(values: string[]) {
   return [...values].sort((a, b) => a.localeCompare(b))
-}
-
-function compareEmbeddedGems(
-  a: {
-    id: string | null
-    name: string
-    typeLine: string
-    support: boolean
-    level: number | null
-    quality: string | null
-  },
-  b: {
-    id: string | null
-    name: string
-    typeLine: string
-    support: boolean
-    level: number | null
-    quality: string | null
-  },
-) {
-  return (
-    compareNullableStrings(a.id, b.id) ||
-    compareNullableStrings(a.name, b.name) ||
-    compareNullableStrings(a.typeLine, b.typeLine) ||
-    Number(a.support) - Number(b.support) ||
-    compareNullableNumbers(a.level, b.level) ||
-    compareNullableStrings(a.quality, b.quality)
-  )
 }
 
 function compareProfileItems(
@@ -289,56 +260,6 @@ function collectModifierLines(item: PoeItem): string[] {
   ].slice(0, 8)
 }
 
-function mapProperty(property: { name: string; values?: [string, number][] }) {
-  return {
-    name: property.name,
-    values: (property.values ?? []).map(([value]) => value),
-  }
-}
-
-function mapSockets(item: PoeItem) {
-  if (item.gemSockets?.length) {
-    return item.gemSockets.map((color) => ({ group: 0, color }))
-  }
-  return (item.sockets ?? []).map((socket) => ({
-    group: socket.group,
-    color: socket.sColour ?? socket.attr ?? null,
-  }))
-}
-
-function findPropertyValue(item: PoeItem, name: string): string | null {
-  const match = (item.properties ?? []).find((property) => property.name === name)
-  return match?.values?.[0]?.[0] ?? null
-}
-
-function mapSocketedItems(item: PoeItem) {
-  return (item.socketedItems ?? [])
-    .map((socketedItem) => ({
-      id: socketedItem.id ?? null,
-      name: socketedItem.name ?? '',
-      typeLine: socketedItem.typeLine ?? '',
-      icon: socketedItem.socketedIcon || socketedItem.icon || null,
-      support: !!socketedItem.support,
-      level: Number(findPropertyValue(socketedItem, 'Level')) || null,
-      quality: findPropertyValue(socketedItem, 'Quality'),
-    }))
-    .sort(compareEmbeddedGems)
-}
-
-function mapPoe1ItemDetails(item: PoeItem) {
-  return {
-    sockets: mapSockets(item),
-    socketedItems: mapSocketedItems(item),
-    properties: (item.properties ?? []).map(mapProperty).slice(0, 5),
-    requirements: (item.requirements ?? []).map(mapProperty).slice(0, 4),
-    implicitMods: normalizeModifierLines(item.implicitMods),
-    explicitMods: normalizeModifierLines(item.explicitMods?.filter((mod) => typeof mod === 'string' || (!mod.flags?.crafted && !mod.flags?.fractured))),
-    craftedMods: [...normalizeModifierLines(item.craftedMods), ...getPoeItemModLinesByFlag(item.explicitMods, 'crafted')],
-    fracturedMods: [...normalizeModifierLines(item.fracturedMods), ...getPoeItemModLinesByFlag(item.explicitMods, 'fractured')],
-    enchantMods: normalizeModifierLines(item.enchantMods),
-  }
-}
-
 function mapItem(item: PoeItem, game: PoeGame, isSkill = false) {
   return {
     id: item.id ?? null,
@@ -355,15 +276,17 @@ function mapItem(item: PoeItem, game: PoeGame, isSkill = false) {
     fractured: !!item.fractured,
     synthesised: !!item.synthesised,
     veiled: !!item.veiled || (item.veiledMods?.length ?? 0) > 0,
-    influences: sortStringArray(
-      Object.entries(item.influences ?? {})
-        .filter(([, active]) => !!active)
-        .map(([name]) => name),
-    ),
     note: item.note ?? null,
     width: item.w ?? null,
     height: item.h ?? null,
-    ...(game === 'poe2' ? mapPoe2ItemDetails(item, isSkill) : mapPoe1ItemDetails(item)),
+    ...(game === 'poe2' ? {
+      influences: sortStringArray(
+        Object.entries(item.influences ?? {})
+          .filter(([, active]) => !!active)
+          .map(([name]) => name),
+      ),
+      ...mapPoe2ItemDetails(item, isSkill),
+    } : mapPoe1ItemDetails(item)),
     veiledMods: mapVeiledMods(item),
     modifiers: collectModifierLines(item),
   }
@@ -386,7 +309,7 @@ function extractItems(character: PoeCharacterDetail, game: PoeGame): PoeItem[] {
 
   for (const candidate of candidateArrays) {
     for (const item of candidate ?? []) {
-      const position = game === 'poe2' ? `:${item.x ?? ''}:${item.y ?? ''}` : ''
+      const position = game === 'poe2' || item.inventoryId === 'Flask' ? `:${item.x ?? ''}:${item.y ?? ''}` : ''
       const key = item.id ?? `${item.inventoryId ?? 'unknown'}:${item.name}:${item.typeLine}${position}`
       if (!itemMap.has(key)) itemMap.set(key, item)
     }
@@ -412,6 +335,11 @@ function normalizeItemGroups(character: PoeCharacterDetail, game: PoeGame) {
     }
     if (poe2Equipped.has(item)) {
       gear.push({ ...normalized, slot: getPoe2EquipmentSlot(item.inventoryId, item.x) })
+      continue
+    }
+    const extraSlot = game === 'poe1' && getPoe1ExtraSlot(slot, item.x)
+    if (extraSlot) {
+      gear.push({ ...normalized, slot: extraSlot })
       continue
     }
     if (slot && EQUIPMENT_SLOTS.has(slot)) {

@@ -14,7 +14,7 @@ import type {
 } from '../../lib/character-profile'
 import { addPassiveTreeProfileContext, buildAtlasTreeUrl, buildPassiveTreeUrl, countPassiveTreeClusterJewels, EQUIPMENT_SLOT_ORDER, formatRelativeTimestamp, getAscendancyLabel, getCharacterClassId, getCharacterProfileSlotLabel, getFrameTypeLabel, hasPassiveTreeClusterSubgraphs } from '../../lib/character-profile'
 import { getPoeGameCapabilities, type PoeGame } from '../../lib/poe-game'
-import { indexItems, matchIdlessSkill, profileItemName } from '../../lib/item-presentation'
+import { indexItems, matchIdlessSkill, profileItemName, recoverPoe1Equipment } from '../../lib/item-presentation'
 import { useActiveGroupContext } from '../../hooks/useGroups'
 import { NativeCheckbox } from '../ui/heroui-native'
 import { PoeItemImage } from '../shared/PoeItemImage'
@@ -305,9 +305,9 @@ function EquipmentLayout({
   game: PoeGame | null
 }) {
   const gearBySlot = new Map(gear.filter((item) => !!item.slot).map((item) => [item.slot!, item]))
-  const additionalGear = game === 'poe2' ? gear.filter(({ slot }) =>
-    slot !== 'Skill' && !EQUIPMENT_SLOT_ORDER.some((equipmentSlot) => slot === equipmentSlot),
-  ) : []
+  const additionalGear = gear.filter(({ slot }) =>
+    slot && slot !== 'Skill' && !EQUIPMENT_SLOT_ORDER.some((equipmentSlot) => slot === equipmentSlot),
+  )
   const PlaceholderCell = () => <div aria-hidden="true" className="hidden @min-[34rem]:block" />
 
   return (
@@ -393,7 +393,7 @@ function EquipmentLayout({
             {additionalGear.map((item, index) => (
               <VisibleItemCard
                 key={item.id ?? `${item.slot}:${index}`}
-                slotLabel={item.slot ?? ''}
+                slotLabel={game === 'poe2' ? item.slot ?? '' : getCharacterProfileSlotLabel(item.slot)}
                 item={item}
                 compact
                 className="h-full w-full"
@@ -490,6 +490,8 @@ export function MemberCharacterDetails({
   }
 
   const ascendancy = getAscendancyLabel(profile.class, profile.ascendancy_class, game ?? 'poe1')
+  const equipment = game === 'poe2' ? profile.gear
+    : recoverPoe1Equipment(profile.gear, profile.inventory, profileItems.rawItems)
   const skills = game === 'poe2' ? profile.gear.filter(({ slot }) => slot === 'Skill') : []
   const specialisations = profile.passive_tree.specialisations
   const weaponSetAllocationCounts = [specialisations?.set1, specialisations?.set2, specialisations?.set3]
@@ -690,7 +692,7 @@ export function MemberCharacterDetails({
                   </NativeCheckbox>
                 </div>
                 <div className="mt-3">
-                  <EquipmentLayout gear={profile.gear} showWeaponSwap={showWeaponSwap} game={game} />
+                  <EquipmentLayout gear={equipment} showWeaponSwap={showWeaponSwap} game={game} />
                 </div>
               </div>
 

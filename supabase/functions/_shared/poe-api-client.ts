@@ -260,6 +260,7 @@ export interface PoeItemProperty {
   values: [string, number][]
   displayMode?: number
   suffix?: string
+  progress?: number
 }
 
 export interface PoeItem {
@@ -276,17 +277,29 @@ export interface PoeItem {
   frameTypeId?: string
   icon: string
   socket?: number
+  colour?: string
   socketedIcon?: string
   socketedItems?: PoeItem[]
   stackSize?: number
   maxStackSize?: number
   corrupted?: boolean
+  duplicated?: boolean
+  mirrored?: boolean
+  foilVariation?: number
+  split?: boolean
+  isRelic?: boolean
+  abyssJewel?: boolean
+  hybrid?: { baseTypeName: string; isVaalGem?: boolean }
   sanctified?: boolean
   desecrated?: boolean
   mutated?: boolean
   fractured?: boolean
   synthesised?: boolean
   influences?: Record<string, boolean>
+  elder?: boolean
+  shaper?: boolean
+  searing?: boolean
+  tangled?: boolean
   sockets?: { group: number; attr?: string; sColour?: string; type?: string; item?: string }[]
   gemSockets?: string[]
   secDescrText?: string
@@ -295,6 +308,8 @@ export interface PoeItem {
     pages: { skillName?: string; description?: string; properties?: PoeItemProperty[]; stats?: string[] }[]
   }[]
   properties?: PoeItemProperty[]
+  notableProperties?: PoeItemProperty[]
+  additionalProperties?: PoeItemProperty[]
   requirements?: PoeItemProperty[]
   weaponRequirements?: PoeItemProperty[]
   supportGemRequirements?: PoeItemProperty[]
@@ -304,6 +319,8 @@ export interface PoeItem {
   explicitMods?: import('./poe-item-mods.ts').PoeItemMod[]
   craftedMods?: string[]
   fracturedMods?: string[]
+  mutatedMods?: string[]
+  crucibleMods?: string[]
   desecratedMods?: string[]
   enchantMods?: string[]
   runeMods?: import('./poe-item-mods.ts').PoeItemMod[]

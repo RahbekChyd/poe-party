@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { mapPoe1ItemDetails } from '../../supabase/functions/_shared/poe1-character-profile'
 import { mapPoe2ItemDetails } from '../../supabase/functions/_shared/poe2-character-profile'
 import type { CharacterProfileItem } from './character-profile'
-import { buildItemPresentation as present, indexItems, matchIdlessSkill } from './item-presentation'
+import { buildItemPresentation as present, indexItems, matchIdlessSkill, recoverPoe1Equipment } from './item-presentation'
 
 const item: CharacterProfileItem = {
   id: 'shield', slot: 'Offhand', name: 'Glyph Charm', typeLine: 'Thorium Spirit Shield',
@@ -16,7 +17,7 @@ const item: CharacterProfileItem = {
 describe('PoE1 item presentation', () => {
   it('leaves PoE2-specific annotations and socket metadata out of the PoE1 formatter', () => {
     const data = present({ ...item, explicitMods: ['[Rune] First', '[Sanctified] Second'] }, {
-      gemSockets: ['W'], utilityMods: ['Other'], sanctified: true,
+      gemSockets: ['W'], runeMods: ['Other'], sanctified: true,
     })
     expect(data.sections.flat().map(line => line.text)).toEqual(['[Rune] First', '[Sanctified] Second'])
     expect(data.sockets).toEqual([])
@@ -30,6 +31,96 @@ describe('PoE1 item presentation', () => {
     expect(current.size).toBe(2)
     expect(present(item, current.get('shield')).properties[0][1]).toEqual({ text: '77', color: 'augmented' })
     expect(present(item, previous.get('shield')).properties[0][1]).toEqual({ text: '77', color: 'default' })
+  })
+
+  it('recovers only equipped flasks from old inventory rows with a matching ID and slot', () => {
+    const index = indexItems({ equipment: [
+      { id: 'flask', inventoryId: 'Flask', x: 2 },
+      { id: 'other', inventoryId: 'MainInventory', x: 1 },
+    ] })
+    const flask = { ...item, id: 'flask', slot: 'Flask' }
+    const inventory = [flask, { ...flask, id: 'other' }, { ...flask, id: 'missing' }, { ...flask, slot: 'MainInventory' }]
+    expect(recoverPoe1Equipment([item], inventory, index)).toEqual([item, { ...flask, slot: 'Flask 3' }])
+    expect(recoverPoe1Equipment([flask], inventory, index)).toEqual([flask])
+    expect(recoverPoe1Equipment([], inventory, new Map())).toEqual([])
+  })
+
+  it('preserves actual gem positions, imbued supports and max levels across raw and projected items', () => {
+    const raw = {
+      sockets: [{ group: 0, attr: 'G' }, { group: 0, sColour: 'G' }, { group: 1, attr: 'A' }],
+      socketedItems: [
+        { socket: 2, typeLine: 'Eye', abyssJewel: true, explicitMods: ['Life'] },
+        { socket: 0, typeLine: 'Vaal Clarity', corrupted: true, hybrid: { baseTypeName: 'Clarity', isVaalGem: true },
+          builtInSupport: 'Supported by Level 1 [SupportExample|Example]',
+          properties: [{ name: 'Level', values: [['20 (Max)', 0]] }, { name: 'Quality', values: [['+20%', 1]] }] },
+      ],
+    }
+    const data = present({ ...item, ...mapPoe1ItemDetails(raw) })
+    expect(data).toEqual(present({ ...item, properties: [] }, raw))
+    expect(data.socketLayout.map(s => s.color)).toEqual(['W', 'G', 'A'])
+    expect(data.sockets.map(s => s.item?.typeLine)).toEqual(['Vaal Clarity', undefined, 'Eye'])
+    expect(data.sockets[0].item).toMatchObject({
+      level: 20, quality: '+20%', corrupted: true, builtInSupport: 'Supported by Level 1 Example',
+    })
+    expect(data.sockets[2].item?.modifiers).toEqual(['Life'])
+    const missing = present({ ...item, ...mapPoe1ItemDetails({
+      ...raw, socketedItems: [{ typeLine: 'Awakened Support' }, { typeLine: 'Skill of Testing' }],
+    }) })
+    expect(missing.sockets.map(s => s.position)).toEqual([null, null, null])
+    expect(missing.sockets.map(s => s.item?.typeLine)).toEqual(['Awakened Support', 'Skill of Testing', undefined])
+  })
+
+  it('keeps utility and allocated legacy effects with their affixes, templates and properties', () => {
+    const raw = {
+      properties: [{ name: 'Consumes {0} of {1} Charges on use', values: [['20', 1], ['60', 0]], displayMode: 3 }],
+      additionalProperties: [
+        { name: 'Quality (Attribute Modifiers)', values: [['+20%', 1]] }, { displayMode: 4 },
+        { name: 'Experience', values: [['20/100', 0]], displayMode: 2, progress: 0.2 },
+      ],
+      requirements: [{ name: 'Level', values: [['65', 0]], suffix: '(gem)' }],
+      utilityMods: ['Onslaught'], explicitMods: ['Charges'], scourgeMods: ['Other'], crucibleMods: ['Passive'],
+    }
+    const current = present({ ...item, ...mapPoe1ItemDetails(raw) })
+    expect(current).toEqual(present(item, raw))
+    expect(current.sections.flat().map(m => m.kind)).toEqual(['utility', 'scourge', 'explicit', 'crucible'])
+    expect(current.properties.slice(0, 3).map(parts => parts.map(p => p.text).join(''))).toEqual([
+      'Consumes 20 of 60 Charges on use', 'Quality (Attribute Modifiers): +20%', '',
+    ])
+    expect(current.properties[3]).toMatchObject([{ text: 'Experience', progress: 0.2 }, { text: '20/100' }])
+    expect(current.requirements.map(p => p.text).join('')).toBe('Requires Level\u00a065 (gem)')
+  })
+
+  it('matches modern and legacy affix copies just once while retaining state and influence data', () => {
+    const raw = {
+      implicitMods: [{ description: 'First\nSecond', flags: { vestigial: true } }],
+      explicitMods: [
+        { description: 'Changed', flags: { mutated: true } },
+        { description: 'Crafted', flags: { crafted: true } },
+      ],
+      mutatedMods: ['Changed', 'Mana per level'], craftedMods: ['Crafted', 'Crafted'],
+      searing: true, tangled: true, influences: { searing: true }, split: true, duplicated: true,
+      doubleCorrupted: true, vestigial: true, mutated: true, isRelic: true,
+    }
+    const current = present({ ...item, ...mapPoe1ItemDetails(raw) })
+    expect(current).toEqual(present({ ...item, properties: [] }, raw))
+    expect(current.sections.flat().map(m => [m.kind, m.text])).toEqual([
+      ['vestigial', 'First'], ['vestigial', 'Second'], ['mutated', 'Changed'], ['crafted', 'Crafted'],
+      ['mutated', 'Mana per level'], ['crafted', 'Crafted'],
+    ])
+    expect(current.rarity).toBe('relic')
+    expect(current.statuses.map(s => s.text)).toEqual(['Searing Exarch · Eater of Worlds', 'Split', 'Mirrored', 'Double Corrupted'])
+  })
+
+  it('retains cluster enchants and timeless jewel seeds with radius and limits', () => {
+    const cluster = present({ ...item, slot: 'Jewel', enchantMods: [
+      'Adds 8 Passive Skills', '2 Added Passive Skills are Jewel Sockets',
+    ], explicitMods: ['1 Added Passive Skill is a Notable'] })
+    expect(cluster.sections.map(section => section.length)).toEqual([2, 1])
+    const timeless = present({ ...item, slot: 'Jewel', properties: [
+      { name: 'Limited to', values: ['1'] }, { name: 'Radius', values: ['Large'] },
+    ], explicitMods: ['Commanded leadership over 12345 warriors'] })
+    expect(timeless.properties).toHaveLength(2)
+    expect(timeless.sections[0][0].text).toContain('12345')
   })
 
   it('formats mixed damage values and saved requirements without duplicating Requires', () => {
@@ -283,7 +374,7 @@ describe('PoE2 item presentation', () => {
     expect(data).toEqual(present({ ...item, properties: [] }, raw, 'poe2'))
     expect(data.sections).toEqual([['Gain Life', 'Gain Life', 'Gain Mana'].map(text => ({ kind: 'desecrated', text }))])
     expect(data.statuses).toEqual([{ kind: 'corrupted', text: 'Double Corrupted' }])
-    expect(present(item, raw).statuses).toEqual([{ kind: 'corrupted', text: 'Corrupted' }])
+    expect(present(item, raw).statuses).toEqual([{ kind: 'corrupted', text: 'Double Corrupted' }])
   })
 
   it('keeps linked words in conditions and style-wrapped property templates', () => {

@@ -61,6 +61,7 @@ export interface PoeProperty {
   values: [string, number][]
   displayMode?: number
   suffix?: string
+  progress?: number
   type?: number
 }
 
@@ -83,6 +84,9 @@ export interface PoeItem {
   icon: string
   socketedIcon?: string
   socket?: number
+  colour?: string
+  hybrid?: { baseTypeName: string; isVaalGem?: boolean }
+  abyssJewel?: boolean
   socketedItems?: PoeItem[]
   stackSize?: number
   maxStackSize?: number
@@ -90,12 +94,24 @@ export interface PoeItem {
   sanctified?: boolean
   desecrated?: boolean
   mutated?: boolean
+  vestigial?: boolean
+  split?: boolean
+  duplicated?: boolean
+  mirrored?: boolean
+  foilVariation?: number
+  isRelic?: boolean
+  searing?: boolean
+  tangled?: boolean
+  shaper?: boolean
+  elder?: boolean
   fractured?: boolean
   synthesised?: boolean
   influences?: Record<string, boolean>
   sockets?: PoeItemSocket[]
   gemSockets?: string[]
   properties?: PoeProperty[]
+  additionalProperties?: PoeProperty[]
+  notableProperties?: PoeProperty[]
   requirements?: PoeProperty[]
   weaponRequirements?: PoeProperty[]
   supportGemRequirements?: PoeProperty[]
@@ -110,6 +126,8 @@ export interface PoeItem {
   craftedMods?: string[]
   fracturedMods?: string[]
   desecratedMods?: string[]
+  mutatedMods?: string[]
+  crucibleMods?: string[]
   enchantMods?: string[]
   runeMods?: string[]
   bondedMods?: string[]

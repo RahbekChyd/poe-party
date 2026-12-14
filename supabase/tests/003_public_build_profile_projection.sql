@@ -3,7 +3,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path = public, extensions;
 
-SELECT plan(6);
+SELECT plan(7);
 
 INSERT INTO auth.users (id, email)
 VALUES ('11000000-0000-0000-0000-000000000001', 'public-profile@example.invalid');
@@ -52,7 +52,12 @@ VALUES (
   '21000000-0000-0000-0000-000000000001',
   'PublicCharacter',
   'public',
-  '[{"id":"gear-secret","note":"gear-note","name":"Body Armour","socketedItems":[{"id":"socket-secret","note":"socket-note","name":"Skill Gem"}]}]'::JSONB,
+  '[{"id":"gear-secret","note":"gear-note","name":"Body Armour",
+    "implicitMods":["Armour"],"implicitModFlags":[{"vestigial":true}],
+    "socketedItems":[{"id":"socket-secret","note":"socket-note","name":"Skill Gem","socket":2,
+      "level":20,"builtInSupport":"Spell Echo","hybrid":{"baseTypeName":"Example","isVaalGem":true}},
+      {"id":"eye-secret","note":"eye-note","socket":3,"abyssJewel":true,"modifiers":["Life"]}]},
+    {"slot":"Flask 3","utilityMods":["Onslaught"]}]'::JSONB,
   '[{"id":"jewel-secret","note":"jewel-note","name":"Jewel","socketedItems":[{"id":"jewel-socket-secret","note":"jewel-socket-note","name":"Support Gem"}]}]'::JSONB,
   '{"hashes":[1,2,3]}'::JSONB,
   '{"sensitive":"atlas"}'::JSONB,
@@ -68,6 +73,15 @@ SELECT results_eq(
   $$ VALUES (1::BIGINT) $$,
   'anonymous users can read an explicitly public build profile'
 );
+SELECT ok((
+  SELECT profile.gear = '[{"name":"Body Armour",
+    "implicitMods":["Armour"],"implicitModFlags":[{"vestigial":true}],
+    "socketedItems":[{"name":"Skill Gem","socket":2,"level":20,"builtInSupport":"Spell Echo",
+      "hybrid":{"baseTypeName":"Example","isVaalGem":true}},
+      {"socket":3,"abyssJewel":true,"modifiers":["Life"]}]},
+    {"slot":"Flask 3","utilityMods":["Onslaught"]}]'::JSONB
+  FROM public.get_public_build_profile_preview('61000000-0000-0000-0000-000000000001') profile
+), 'PoE1 build previews retain socket positions, jewel effects and item flags without IDs or notes');
 SELECT ok(
   NOT EXISTS (
     SELECT 1

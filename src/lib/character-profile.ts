@@ -14,6 +14,7 @@ export interface CharacterProfileProperty {
   valueColors?: number[]
   displayMode?: number
   suffix?: string
+  progress?: number
 }
 
 export interface CharacterProfileSocketedItem {
@@ -25,6 +26,12 @@ export interface CharacterProfileSocketedItem {
   support: boolean
   level: number | null
   quality: string | null
+  colour?: string
+  hybrid?: { baseTypeName: string; isVaalGem: boolean }
+  corrupted?: boolean
+  abyssJewel?: boolean
+  builtInSupport?: string
+  modifiers?: string[]
   requirements?: CharacterProfileProperty[]
   supportGemRequirements?: CharacterProfileProperty[]
 }
@@ -37,6 +44,8 @@ export interface CharacterProfileSkillPage {
 }
 
 export interface CharacterProfileModFlags {
+  vestigial?: boolean
+  rareonly?: boolean
   crafted?: boolean
   fractured?: boolean
   mutated?: boolean
@@ -57,6 +66,11 @@ export interface CharacterProfileItem {
   identified: boolean
   corrupted: boolean
   doubleCorrupted?: boolean
+  vestigial?: boolean
+  mirrored?: boolean
+  split?: boolean
+  isRelic?: boolean
+  builtInSupport?: string
   sanctified?: boolean
   desecrated?: boolean
   mutated?: boolean
@@ -70,6 +84,8 @@ export interface CharacterProfileItem {
   sockets: CharacterProfileSocket[]
   socketedItems: CharacterProfileSocketedItem[]
   properties: CharacterProfileProperty[]
+  additionalProperties?: CharacterProfileProperty[]
+  notableProperties?: CharacterProfileProperty[]
   requirements: CharacterProfileProperty[]
   weaponRequirements?: CharacterProfileProperty[]
   supportGemRequirements?: CharacterProfileProperty[]
@@ -83,6 +99,9 @@ export interface CharacterProfileItem {
   craftedMods: string[]
   fracturedMods: string[]
   desecratedMods?: string[]
+  mutatedMods?: string[]
+  crucibleMods?: string[]
+  scourgeMods?: string[]
   enchantMods: string[]
   runeMods?: string[]
   bondedMods?: string[]
@@ -175,6 +194,13 @@ const SLOT_LABELS: Record<string, string> = {
   Boots: 'Boots',
   Ring: 'Ring 1',
   Ring2: 'Ring 2',
+  Ring3: 'Ring 3',
+  BrequelGrafts: 'Graft 1',
+  BrequelGrafts2: 'Graft 2',
+  VisceraHead: 'Wickerman Head',
+  VisceraBody: 'Wickerman Body',
+  VisceraArm: 'Wickerman Arm',
+  VisceraLeg: 'Wickerman Leg',
   Weapon2: 'Swap Main',
   Offhand2: 'Swap Off Hand',
   Amulet: 'Amulet',

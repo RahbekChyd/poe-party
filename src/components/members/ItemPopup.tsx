@@ -4,14 +4,18 @@ import type { CharacterProfileItem } from '../../lib/character-profile'
 import { buildItemPresentation, type ItemModLine, type ItemPresentation, type ItemTextPart } from '../../lib/item-presentation'
 import type { PoeGame } from '../../lib/poe-game'
 import { PoeItemImage } from '../shared/PoeItemImage'
-import { Poe1Sockets } from './Poe1Sockets'
+import { BuiltInSupport, Poe1Sockets } from './Poe1Sockets'
 import './item-popup.css'
 
 function ItemText({ parts }: { parts: ItemTextPart[] }) {
+  if (!parts.length) return <hr className="poe-item__separator" />
   return (
     <p>
-      {parts.map(({ text, color }, index) => (
-        <span key={index} data-color={color}>{text}</span>
+      {parts.map(({ text, color, progress }, index) => (
+        <span key={index} data-color={color}>
+          {text}
+          {progress != null && <progress aria-label={text || 'Progress'} value={progress} max={1} />}
+        </span>
       ))}
     </p>
   )
@@ -93,6 +97,7 @@ export function ItemPopup({ game, item, rawItem, view }: {
   const {
     title, baseLine, rarity, properties, requirements, weaponRequirements,
     supportGemRequirements, grantedSkills, sections, statuses, sockets, skillDescription, skillPages,
+    socketLayout, builtInSupport,
   } = buildItemPresentation(item, rawItem, game)
   const skill = game === 'poe2' && item.slot === 'Skill'
   const requirementLines = [requirements, ...weaponRequirements, ...supportGemRequirements].filter(line => line.length)
@@ -121,6 +126,7 @@ export function ItemPopup({ game, item, rawItem, view }: {
         <TextGroup lines={requirementLines} />
         {skill && <Poe2Sockets sockets={sockets} skill />}
         <TextGroup lines={grantedSkills} />
+        {builtInSupport && <BuiltInSupport support={builtInSupport} />}
         {skillDescription && <p className="poe-item__skill-description">{skillDescription}</p>}
         {skillPages.map((page, index) => {
           const showName = page.name && (skillPages.length > 1 || page.name.toLowerCase() !== title.toLowerCase())
@@ -138,7 +144,7 @@ export function ItemPopup({ game, item, rawItem, view }: {
         {sections.map((lines, index) => <ModifierGroup key={index} lines={lines} />)}
         {statuses.length > 0 && <ModifierGroup lines={statuses} statuses />}
         {game === 'poe2' && !skill && <Poe2Sockets sockets={sockets} skill={false} />}
-        {game === 'poe1' && <Poe1Sockets item={item} />}
+        {game === 'poe1' && <Poe1Sockets layout={socketLayout} sockets={sockets} />}
       </div>
       {clipped && <p className="poe-item__more">Select item for full details</p>}
     </div>

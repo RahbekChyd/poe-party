@@ -1,4 +1,7 @@
 import { normalizePoeItemModLines } from './poe-item-mods.ts'
+import {
+  asArray, asText, isIndex, isRecord, mapPoeModifiers, mapPoeProperties, mapSocketedItem,
+} from './poe-profile-fields.ts'
 
 export function getPoe2EquipmentSlot(inventoryId: string | undefined, x: number | undefined) {
   if (typeof x !== 'number' || !Number.isInteger(x) || x < 0) return inventoryId ?? null
@@ -10,18 +13,6 @@ export function getPoe2EquipmentSlot(inventoryId: string | undefined, x: number 
   }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value)
-}
-
-function asArray(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : []
-}
-
-function asText(value: unknown) {
-  return typeof value === 'string' && value.trim() ? value : null
-}
-
 // PoE2 keyword links carry a lookup key and an optional player-facing label.
 // Keep modifier annotations intact in storage until the popup has classified them.
 export function poe2ItemText(text: string): string {
@@ -31,10 +22,6 @@ export function poe2ItemText(text: string): string {
     .replace(/<[a-zA-Z][\w-]*>\{((?:[^{}]|\{\d+\})+)\}/g, '$1')
     .replace(/\[([a-zA-Z][^[\]|\r\n]*)(?:\|([^[\]|\r\n]+))?\]/g,
       (match, key: string, label?: string) => (label ?? key).trim() || match)
-}
-
-function isIndex(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
 }
 
 export function mapPoe2Sockets(sockets: unknown, gemSockets: unknown) {
@@ -55,41 +42,17 @@ export function mapPoe2Sockets(sockets: unknown, gemSockets: unknown) {
 }
 
 export function mapPoe2Properties(properties: unknown) {
-  return asArray(properties).filter(isRecord).map(property => {
-    const suffix = asText(property.suffix)
-    const values: string[] = []
-    const valueColors: number[] = []
-    for (const pair of asArray(property.values)) {
-      if (!Array.isArray(pair) || typeof pair[0] !== 'string') continue
-      values.push(pair[0])
-      valueColors.push(isIndex(pair[1]) ? pair[1] : 0)
-    }
-    return {
-      name: asText(property.name) ?? '',
-      values,
-      valueColors,
-      displayMode: isIndex(property.displayMode) ? property.displayMode : undefined,
-      ...(suffix && { suffix }),
-    }
-  }).filter(property => property.name || property.values.length)
+  return mapPoeProperties(properties, 'poe2')
 }
 
 export function mapPoe2SocketedItems(items: unknown, isSkill = false) {
   return asArray(items).filter(isRecord).map(item => {
     const properties = mapPoe2Properties(item.properties)
-    const level = properties.find(p => poe2ItemText(p.name) === 'Level')?.values[0]
     const support = item.support === true
     const requirements = isSkill || support ? mapPoe2Properties(item.requirements) : []
     const supportGemRequirements = isSkill || support ? mapPoe2Properties(item.supportGemRequirements) : []
     return {
-      id: asText(item.id),
-      name: asText(item.name) ?? '',
-      typeLine: asText(item.typeLine) ?? asText(item.baseType) ?? '',
-      icon: asText(item.socketedIcon) ?? asText(item.icon),
-      support,
-      socket: isIndex(item.socket) ? item.socket : undefined,
-      level: Number(level?.match(/^\s*(\d+)\b/)?.[1]) || null,
-      quality: properties.find(p => poe2ItemText(p.name) === 'Quality')?.values[0] ?? null,
+      ...mapSocketedItem(item, properties, poe2ItemText),
       ...(requirements.length > 0 && { requirements }),
       ...(supportGemRequirements.length > 0 && { supportGemRequirements }),
     }
@@ -134,30 +97,12 @@ export function mapPoe2SkillDetails(raw: unknown) {
 
 const modifierFlags = ['crafted', 'fractured', 'mutated', 'desecrated'] as const
 
-function mapModifiers(entries: unknown) {
-  const lines: string[] = []
-  const flags: Partial<Record<typeof modifierFlags[number], boolean>>[] = []
-  for (const entry of asArray(entries)) {
-    const source = isRecord(entry) && isRecord(entry.flags) ? entry.flags : {}
-    const selected: typeof flags[number] = {}
-    for (const key of modifierFlags) {
-      if (source[key] === true) selected[key] = true
-    }
-    // One GGG modifier may render as several lines. Each inherits its flags.
-    for (const line of normalizePoeItemModLines([entry])) {
-      lines.push(line)
-      flags.push(selected)
-    }
-  }
-  return { lines, flags }
-}
-
 // Shared by character sync and historical Members snapshots. The public RPC
 // removes item IDs and notes, so never copy nested provider objects here.
 export function mapPoe2ItemDetails(raw: unknown, isSkill = false) {
   const item = isRecord(raw) ? raw : {}
-  const implicit = mapModifiers(item.implicitMods)
-  const explicit = mapModifiers(item.explicitMods)
+  const implicit = mapPoeModifiers(item.implicitMods, modifierFlags)
+  const explicit = mapPoeModifiers(item.explicitMods, modifierFlags)
   const grantedSkills = mapPoe2Properties(item.grantedSkills)
   const socketedItems = mapPoe2SocketedItems(item.socketedItems, isSkill)
   return {

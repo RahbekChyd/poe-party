@@ -83,10 +83,11 @@ jobs:
       - name: Test OAuth token encryption helpers
         run: deno test supabase/functions/_shared/poe-token-crypto.test.ts
 
-      - name: Test PoE API routes and PoE2 equipment
+      - name: Test PoE API routes and character equipment
         run: >-
           deno test --node-modules-dir=none
           supabase/functions/_shared/poe-api-client.test.ts
+          supabase/functions/_shared/poe1-character-profile.test.ts
           supabase/functions/_shared/poe2-character-profile.test.ts
 
       - name: Test public league providers

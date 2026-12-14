@@ -78,6 +78,20 @@
   display: none;
 }
 
+.poe-item__separator {
+  margin: 0.3rem auto;
+  width: 75%;
+  border-color: var(--rim);
+}
+
+.poe-item progress {
+  display: block;
+  margin: 0.25rem auto;
+  width: 70%;
+  height: 0.4rem;
+  accent-color: var(--rarity);
+}
+
 .poe-item__more {
   position: absolute;
   inset: auto 0 0;
@@ -173,6 +187,42 @@
 
 .poe-item__empty + span { color: #999; }
 
+.poe-item__socket {
+  width: 0.875rem;
+  height: 0.875rem;
+  border: 1px solid #fff6;
+  border-radius: 50%;
+  background-color: currentColor;
+  box-shadow: 0 0 10px #ffffff2e;
+}
+
+.poe-item__socket[data-color-name="delve"] {
+  border-radius: 2px;
+  transform: rotate(45deg) scale(0.82);
+}
+
+.poe-item__socket[data-empty="true"] {
+  border: 2px solid currentColor;
+  background-color: transparent;
+}
+
+.poe-item__gems li:has(p) {
+  flex-basis: 100%;
+}
+
+.poe-item__gems p {
+  font: small-caps 0.9375rem/1.2 Georgia, 'Times New Roman', serif;
+}
+
+.poe-item__built-in { color: var(--gem); }
+.poe-item__gem { color: #ddd; }
+.poe-item__gem[data-color-name="red"] { color: #e06a6a; }
+.poe-item__gem[data-color-name="green"] { color: #46a239; }
+.poe-item__gem[data-color-name="blue"] { color: var(--magic); }
+.poe-item__gem[data-color-name="white"] { color: #f5f5f5; }
+.poe-item__gem[data-color-name="abyss"] { color: #f59e0b; }
+.poe-item__gem[data-color-name="delve"] { color: #79d3db; }
+
 .poe-item [data-color="default"],
 .poe-item [data-color="physical"] { color: white; }
 .poe-item [data-color="augmented"],
@@ -195,6 +245,7 @@
 .poe-item [data-mod="sanctified"],
 .poe-item [data-mod="fractured"] { color: #a29162; }
 .poe-item [data-mod="mutated"] { color: #cd2285; }
+.poe-item [data-mod="vestigial"] { color: #dfd4ff; }
 .poe-item[data-game="poe2"] [data-mod="mutated"] { color: #ad3340; }
 .poe-item [data-mod="scourge"] { color: #ff6e25; }
 .poe-item [data-mod="crucible"] { color: #ff7339; }
