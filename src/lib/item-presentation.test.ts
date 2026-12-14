@@ -196,7 +196,7 @@ describe('PoE2 item presentation', () => {
     expect(legacy.statuses.map(line => line.kind)).toEqual(['mutated', 'desecrated'])
   })
 
-  it('recognizes annotated effects without stripping keywords or repeating statuses', () => {
+  it('classifies annotations before resolving keyword links and does not repeat statuses', () => {
     const result = present({ ...item, modifiers: [
       '[rune] First', 'Second [bonded]', '{desecrated} Third', '[Sanctified]', 'Sanctified',
       '[Corrupted] Fourth [mutated]', '[Fire|Fire Damage] while active', 'Fifth (enchanted)',
@@ -204,10 +204,73 @@ describe('PoE2 item presentation', () => {
     expect(result.sections.flat()).toEqual([
       { kind: 'enchant', text: 'Fifth' }, { kind: 'rune', text: 'First' },
       { kind: 'bonded', text: 'Second' }, { kind: 'mutated', text: 'Fourth' },
-      { kind: 'unclassified', text: '[Fire|Fire Damage] while active' },
+      { kind: 'unclassified', text: 'Fire Damage while active' },
       { kind: 'desecrated', text: 'Third' },
     ])
     expect(result.statuses.map(line => line.kind)).toEqual(['sanctified', 'corrupted'])
+  })
+
+  it('renders keyword links before formatting attributes, property templates and skill requirements', () => {
+    const linked = {
+      properties: [
+        { name: '[Bow]', values: [] },
+        { name: '[Critical|Critical Hit] Chance', values: [['5.00%', 1]] },
+        { name: 'Adds {0} [Cold|Cold] Damage', values: [['28-36', 5]], displayMode: 3 },
+      ],
+      requirements: [{ name: 'Level', values: [['61', 0]] }, { name: '[Dexterity|Dex]', values: [['75', 0]] }],
+      grantedSkills: [{ name: 'Grants Skill', values: [['[MarkSkill|Sniper’s Mark]', 0]] }],
+      weaponRequirements: [{ name: 'Weapon', values: [['[Bow]', 0]] }],
+      supportGemRequirements: [{ name: '[Dexterity|Dex]', values: [['15', 2]], displayMode: 1 }],
+      socketedItems: [{ typeLine: '[Skill|Tempo]', properties: [{ name: '[Quality]', values: [['+10%', 1]] }] }],
+    }
+    const bow = { ...item, name: '', typeLine: '[Bow]' }
+    const result = present(bow, linked, 'poe2')
+    expect(result).toEqual(present({ ...bow, ...mapPoe2ItemDetails(linked) }, undefined, 'poe2'))
+    expect(result.title).toBe('Bow')
+    expect(result.baseLine).toBeNull()
+    expect(result.properties.map(row => row.map(part => part.text).join(''))).toEqual([
+      'Bow', 'Critical Hit Chance: 5.00%', 'Adds 28-36 Cold Damage',
+    ])
+    expect(result.properties[2][1].color).toBe('cold')
+    expect(result.requirements.map(p => p.text).join('')).toBe('Requires Level\u00a061, 75\u00a0Dex')
+    expect(result.grantedSkills[0][1].text).toBe('Sniper’s Mark')
+    expect(result.weaponRequirements[0][1].text).toBe('Bow')
+    expect(result.supportGemRequirements[0].map(p => p.text).join('')).toBe('Support requirements: 15 Dex')
+    expect(result.sockets[0].item).toMatchObject({ typeLine: 'Tempo', quality: '+10%' })
+  })
+
+  it('separates embedded Bonded lines and preserves repeated effects, flags and partial markup', () => {
+    const result = present({
+      ...item,
+      runeMods: [
+        '[Gain] 5% of Damage as Extra Damage of all [ElementalDamage|Elements]',
+        '[ShamanOnlyMods|Bonded]: +40 to maximum Life\n[ShamanOnlyMods|Bonded]: +40 to maximum Life',
+      ],
+      bondedMods: ['+40 to maximum Life', '[Bonded]: +40 to maximum Mana'],
+      explicitMods: ['[Mark|Mark] Skills have +1 to [Limit]', 'Gain [Deflect|Deflection Rating] equal to 19% of [Evasion|Evasion Rating]'],
+      explicitModFlags: [{ fractured: true }, { desecrated: true }],
+      utilityMods: ['[Unfinished', 'Gain [Charges|Charge] [missing|]', '[1-3] [Charges]'],
+    }, undefined, 'poe2')
+    expect(result.sections).toEqual([
+      [{ kind: 'rune', text: 'Gain 5% of Damage as Extra Damage of all Elements' }],
+      [
+        { kind: 'bonded', text: '+40 to maximum Life' }, { kind: 'bonded', text: '+40 to maximum Life' },
+        { kind: 'bonded', text: '+40 to maximum Mana' },
+      ],
+      [
+        { kind: 'utility', text: '[Unfinished' }, { kind: 'utility', text: 'Gain Charge [missing|]' },
+        { kind: 'utility', text: '[1-3] Charges' },
+      ],
+      [{ kind: 'fractured', text: 'Mark Skills have +1 to Limit' }],
+      [{ kind: 'desecrated', text: 'Gain Deflection Rating equal to 19% of Evasion Rating' }],
+    ])
+    const legacy = present({ ...item, enchantMods: [
+      'Bow [Attack|Attacks] fire an additional Arrow', '[ShamanOnlyMods|Bonded]: 20% increased [Projectile] Speed',
+    ] }, undefined, 'poe2')
+    expect(legacy.sections).toEqual([
+      [{ kind: 'combined', text: 'Bow Attacks fire an additional Arrow' }],
+      [{ kind: 'bonded', text: '20% increased Projectile Speed' }],
+    ])
   })
 
   it('retains utility modifiers together with flask or charm affixes', () => {

@@ -47,7 +47,9 @@ Deno.test('PoE2 skills preserve capacity and available support details without g
       { support: true, typeLine: 'Tempo', socket: 2, properties: [
         { name: 'Level', values: [['20 (Max)', 0]] }, { name: 'Quality', values: [['+10%', 1]] },
       ] },
-      { support: true, typeLine: 'Focus', socket: -1 },
+      { support: true, typeLine: 'Focus', socket: -1, properties: [
+        { name: '[GemLevel|Level]', values: [['17', 0]] }, { name: '[Quality]', values: [['+15%', 1]] },
+      ] },
       { support: true, typeLine: 'Fire' },
     ],
     weaponRequirements: [{ name: 'Bow', values: [] }],
@@ -56,7 +58,7 @@ Deno.test('PoE2 skills preserve capacity and available support details without g
   })
   deepStrictEqual(skill.sockets.length, 4)
   deepStrictEqual(skill.socketedItems.map(s => [s.socket, s.level, s.quality]), [
-    [2, 20, '+10%'], [undefined, null, null], [undefined, null, null],
+    [2, 20, '+10%'], [undefined, 17, '+15%'], [undefined, null, null],
   ])
   deepStrictEqual(skill.weaponRequirements[0].name, 'Bow')
   deepStrictEqual(skill.supportGemRequirements[0], { name: 'Dex', values: ['20'], valueColors: [2], displayMode: 1 })

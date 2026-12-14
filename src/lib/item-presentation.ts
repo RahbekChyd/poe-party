@@ -1,4 +1,4 @@
-import { mapPoe2SocketedItems, mapPoe2Sockets } from '../../supabase/functions/_shared/poe2-character-profile'
+import { mapPoe2SocketedItems, mapPoe2Sockets, poe2ItemText } from '../../supabase/functions/_shared/poe2-character-profile'
 import {
   getFrameTypeLabel, getItemDisplayName, type CharacterProfileItem, type CharacterProfileProperty,
   type CharacterProfileSocketedItem,
@@ -50,11 +50,17 @@ function joinParts(groups: ItemTextPart[][]): ItemTextPart[] {
   return groups.flatMap((group, i) => i ? [label(', '), ...group] : group)
 }
 
-function fields(raw: unknown, saved?: CharacterProfileProperty[], requirement = false) {
+export function profileItemName(item: CharacterProfileItem, game: PoeGame) {
+  const name = getItemDisplayName(item)
+  return game === 'poe2' ? poe2ItemText(name) : name
+}
+
+function fields(raw: unknown, saved: CharacterProfileProperty[] | undefined, poe2: boolean, requirement = false) {
   const entries = Array.isArray(raw) && raw.length ? raw : saved ?? []
   return entries.flatMap((entry): ItemTextPart[][] => {
     const field = asRecord(entry)
     let name = readString(field.name)?.trim() ?? ''
+    if (poe2) name = poe2ItemText(name)
     if (requirement) name = name.replace(/^requires\s+/i, '')
     const values: ItemTextPart[] = []
     const colors = Array.isArray(field.valueColors) ? field.valueColors : []
@@ -62,10 +68,13 @@ function fields(raw: unknown, saved?: CharacterProfileProperty[], requirement = 
     for (const [index, value] of rawValues.entries()) {
       const [text, code] = Array.isArray(value) ? value : [value, colors[index]]
       if (typeof text === 'string' && text) {
-        values.push({ text, color: typeof code === 'number' ? valueColors[code] ?? 'default' : 'default' })
+        values.push({
+          text: poe2 ? poe2ItemText(text) : text,
+          color: typeof code === 'number' ? valueColors[code] ?? 'default' : 'default',
+        })
       }
     }
-    if (!values.length) return name && !requirement ? [[label(name)]] : []
+    if (!values.length) return name && (poe2 || !requirement) ? [[label(name)]] : []
     const parts = joinParts(values.map(value => [value]))
     if (!name) return [parts]
     // Indexed property templates can survive even when a snapshot lost displayMode.
@@ -89,7 +98,13 @@ function socketRows(item: CharacterProfileItem, raw: Record<string, unknown>): I
   const occupants = recovered.length ? recovered : item.socketedItems ?? []
   const placed = new Map<number, CharacterProfileSocketedItem>()
   const unknown: CharacterProfileSocketedItem[] = []
-  for (const occupant of occupants) {
+  for (const saved of occupants) {
+    const occupant = {
+      ...saved,
+      name: poe2ItemText(saved.name ?? ''),
+      typeLine: poe2ItemText(saved.typeLine ?? ''),
+      quality: saved.quality ? poe2ItemText(saved.quality) : null,
+    }
     const position = occupant.socket
     if (position != null && Number.isSafeInteger(position) && position >= 0 &&
       (!capacity || position < capacity) && !placed.has(position)) {
@@ -109,10 +124,11 @@ function socketRows(item: CharacterProfileItem, raw: Record<string, unknown>): I
   return rows
 }
 
-// Only consume known, standalone annotations at the edges of a mod. Keywords
-// inside a description and unknown bracketed expressions are player-facing text.
+// Classify modifier annotations before rendering keyword labels. A link such as
+// [Mark|Mark] at the start of a line is part of the description.
 const leadingMarker = /^(?:\[([^\]]+)\]|\{([^}]+)\})/
 const trailingMarker = /(?:\[([^\]]+)\]|\(([^)]+)\))$/
+const bondedPrefix = /^(?:\[(?:ShamanOnlyMods\|)?Bonded\]|Bonded)\s*:\s*/i
 
 function parseLine(text: string, fallback: ModKind, poe2: boolean, flagged?: ModKind) {
   let marker: ModKind | undefined
@@ -120,6 +136,12 @@ function parseLine(text: string, fallback: ModKind, poe2: boolean, flagged?: Mod
   let sanctified = false
   for (const pattern of [leadingMarker, trailingMarker]) {
     while (text) {
+      // Some runeMods contain conditional Bonded effects alongside the rune itself.
+      if (poe2 && pattern === leadingMarker && bondedPrefix.test(text)) {
+        marker = 'bonded'
+        text = text.replace(bondedPrefix, '')
+        continue
+      }
       const match = text.match(pattern)
       if (!match) break
       const token = (match[1] ?? match[2]).trim().toLowerCase()
@@ -140,7 +162,7 @@ function parseLine(text: string, fallback: ModKind, poe2: boolean, flagged?: Mod
     else if (/^suffix/i.test(text)) text = 'Veiled Suffix'
     else if (!/^veiled\b/i.test(text)) text = 'Veiled Modifier'
   }
-  return { text, kind, corrupted, sanctified }
+  return { text: poe2 ? poe2ItemText(text) : text, kind, corrupted, sanctified }
 }
 
 function modifiers(item: CharacterProfileItem, raw: Record<string, unknown>, poe2: boolean) {
@@ -160,11 +182,12 @@ function modifiers(item: CharacterProfileItem, raw: Record<string, unknown>, poe
     return parsed.length ? parsed : modLines(saved, kind, flags)
   }
   const explicit = source(raw.explicitMods, item.explicitMods, 'explicit', item.explicitModFlags)
-  // Older syncs split flagged affixes out of explicitMods. Restore source order when
-  // available and avoid showing the split copies as additional modifiers.
-  function separateAffixes(kind: 'crafted' | 'fractured', saved: string[]) {
-    const copies = explicit.filter(line => line.kind === kind).map(line => line.text)
-    return source(raw[kind + 'Mods'], saved, kind).filter(line => {
+  // An annotated line can also appear in its own modifier array. Match copies
+  // one-for-one so two identical effects in a single source still show twice.
+  function separateMods(kind: 'crafted' | 'fractured' | 'bonded', original: typeof explicit) {
+    const copies = original.filter(line => line.kind === kind).map(line => line.text)
+    const key = `${kind}Mods` as const
+    return source(raw[key], item[key], kind).filter(line => {
       const index = copies.indexOf(line.text)
       if (index < 0) return true
       copies.splice(index, 1)
@@ -175,7 +198,7 @@ function modifiers(item: CharacterProfileItem, raw: Record<string, unknown>, poe
   // recover the originals, never also render that combined list.
   const combined = poe2 && !item.runeMods && !item.bondedMods
   const runes = poe2 ? source(raw.runeMods, item.runeMods, 'rune') : []
-  const bonded = poe2 ? source(raw.bondedMods, item.bondedMods, 'bonded') : []
+  const bonded = poe2 ? separateMods('bonded', runes) : []
   const enchants = modLines(raw.enchantMods, 'enchant')
   const useSaved = !enchants.length && !(combined && (runes.length || bonded.length))
   const lines = [
@@ -185,9 +208,9 @@ function modifiers(item: CharacterProfileItem, raw: Record<string, unknown>, poe
     ...(poe2 ? source(raw.utilityMods, item.utilityMods, 'utility') : []),
     ...source(raw.implicitMods, item.implicitMods, 'implicit', item.implicitModFlags),
     ...modLines(raw.scourgeMods, 'scourge'),
-    ...separateAffixes('fractured', item.fracturedMods),
+    ...separateMods('fractured', explicit),
     ...explicit,
-    ...separateAffixes('crafted', item.craftedMods),
+    ...separateMods('crafted', explicit),
     ...source(raw.veiledMods, item.veiledMods, 'veiled'),
     ...modLines(raw.crucibleMods, 'crucible'),
   ]
@@ -226,13 +249,14 @@ export function buildItemPresentation(
 ): ItemPresentation {
   const raw = asRecord(rawItem)
   const poe2 = game === 'poe2'
-  const title = getItemDisplayName(item)
-  const type = item.typeLine.trim() || item.baseType?.trim()
+  const title = profileItemName(item, game)
+  const base = item.typeLine.trim() || item.baseType?.trim() || ''
+  const type = poe2 ? poe2ItemText(base) : base
   const frame = item.rarity || readString(raw.frameTypeId) || item.frameTypeId || getFrameTypeLabel(item.frameType, null)
-  const requirements = fields(raw.requirements, item.requirements, true)
+  const requirements = fields(raw.requirements, item.requirements, poe2, true)
   function extraFields(key: 'weaponRequirements' | 'supportGemRequirements' | 'grantedSkills', prefix: string, hasLabel: RegExp) {
     if (!poe2) return []
-    return fields(raw[key], item[key]).map(parts => {
+    return fields(raw[key], item[key], poe2).map(parts => {
       // Keep a granted skill's level together on narrow screens.
       for (const part of parts) part.text = part.text.replace(/\bLevel (?=\d)/g, 'Level\u00a0')
       return hasLabel.test(parts[0].text) ? parts : [label(prefix), ...parts]
@@ -242,7 +266,7 @@ export function buildItemPresentation(
     title,
     baseLine: type && type !== title ? type : null,
     rarity: poe2 && item.slot === 'Skill' ? 'gem' : rarities.find(r => r === frame.toLowerCase()) ?? 'normal',
-    properties: fields(raw.properties, item.properties),
+    properties: fields(raw.properties, item.properties, poe2),
     requirements: requirements.length ? [label('Requires '), ...joinParts(requirements)] : [],
     weaponRequirements: extraFields('weaponRequirements', 'Requires ', /^(?:requires|weapons?)\b/i),
     supportGemRequirements: extraFields('supportGemRequirements', 'Support requirements: ', /^support\b/i),

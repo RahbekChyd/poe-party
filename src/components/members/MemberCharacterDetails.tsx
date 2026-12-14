@@ -12,9 +12,9 @@ import type {
   CharacterProfileSnapshot,
   CharacterProfileVisibility,
 } from '../../lib/character-profile'
-import { addPassiveTreeProfileContext, buildAtlasTreeUrl, buildPassiveTreeUrl, countPassiveTreeClusterJewels, EQUIPMENT_SLOT_ORDER, formatRelativeTimestamp, getAscendancyLabel, getCharacterClassId, getCharacterProfileSlotLabel, getFrameTypeLabel, getItemDisplayName, hasPassiveTreeClusterSubgraphs } from '../../lib/character-profile'
+import { addPassiveTreeProfileContext, buildAtlasTreeUrl, buildPassiveTreeUrl, countPassiveTreeClusterJewels, EQUIPMENT_SLOT_ORDER, formatRelativeTimestamp, getAscendancyLabel, getCharacterClassId, getCharacterProfileSlotLabel, getFrameTypeLabel, hasPassiveTreeClusterSubgraphs } from '../../lib/character-profile'
 import { getPoeGameCapabilities, type PoeGame } from '../../lib/poe-game'
-import { indexItems } from '../../lib/item-presentation'
+import { indexItems, profileItemName } from '../../lib/item-presentation'
 import { useActiveGroupContext } from '../../hooks/useGroups'
 import { NativeCheckbox } from '../ui/heroui-native'
 import { PoeItemImage } from '../shared/PoeItemImage'
@@ -210,7 +210,7 @@ function VisibleItemCard({
   const artSizeClass = large ? 'min-h-44' : tiny ? 'min-h-12' : compact ? 'min-h-14' : 'min-h-28'
   const iconSizeClass = large ? 'h-32 w-32' : tiny ? 'h-7 w-7' : compact ? 'h-8 w-8' : 'h-20 w-20'
 
-  const itemName = item ? getItemDisplayName(item) : null
+  const itemName = item ? profileItemName(item, game) : null
   const shellClassName = `rounded-large bg-content1 min-w-0 max-w-full border text-left ${shellSizeClass} ${className}`
   const content = (
     <>

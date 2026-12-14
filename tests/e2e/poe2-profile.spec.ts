@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test'
 import { expect, test, userId } from './fixture'
 import { mockApp, poe2GroupId, profileId } from './ui-data'
 
@@ -100,11 +101,45 @@ const historical = {
   },
 }
 
+async function openProfile(page: Page, profile: { visibility: string; gear: unknown[]; jewels: unknown[] }) {
+  const { visibility } = profile
+  await mockApp(page, visibility === 'public' ? 'guest' : 'poe1')
+  if (visibility === 'public') {
+    await page.route('**/rest/v1/rpc/get_public_character_detail_preview', route => route.fulfill({ json: [profile] }))
+    await page.goto(`/preview/search/characters/${profileId}`)
+    await expect(page.getByRole('heading', { name: build.character_name })).toBeVisible()
+  } else {
+    await page.route('**/rest/v1/characters?*', route => route.fulfill({ json: [{
+      id: characterId, user_id: userId, name: build.character_name, class: build.class,
+      level: build.level, group_id: poe2GroupId, league: build.league, is_active: true,
+    }] }))
+    await page.route('**/rest/v1/character_profile_snapshots?*', route => route.fulfill({
+      json: [{ ...build, visibility, gear: [], jewels: [] }],
+    }))
+    await page.route('**/rest/v1/character_profile_daily_snapshots?*', route => route.fulfill({
+      json: new URL(route.request().url()).searchParams.has('id') ? profile : [profile],
+    }))
+    await page.goto('/dashboard/members')
+    await page.getByRole('button', { name: /switch group/i }).click()
+    await page.getByRole('menuitemradio', { name: 'PoE2 Fixture Party' }).click()
+    await expect(page.getByText('Viewing 2026-12-10 UTC')).toBeVisible()
+  }
+}
+
+async function captureAndClose(page: Page, path: string) {
+  const dialog = page.getByRole('dialog')
+  const close = dialog.getByRole('button', { name: 'Close' })
+  await expect(close).toBeInViewport({ ratio: 0.99 })
+  expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await page.screenshot({ path, animations: 'disabled' })
+  await close.click()
+  await expect(dialog).toHaveCount(0)
+}
+
 for (const visibility of ['public', 'group_only'] as const) {
   test(`${visibility} PoE2 builds separate equipment sockets, skill supports and jewel modifiers`, async ({ page }, testInfo) => {
     const mobile = testInfo.project.name === 'chromium-mobile'
     await page.setViewportSize(mobile ? { width: 320, height: 844 } : { width: 1440, height: 900 })
-    await mockApp(page, visibility === 'public' ? 'guest' : 'poe1')
     const errors: string[] = []
     page.on('pageerror', error => errors.push(error.message))
     await page.route('https://web.poecdn.com/gen/image/fixture/*', route => {
@@ -116,38 +151,10 @@ for (const visibility of ['public', 'group_only'] as const) {
       })
     })
 
-    if (visibility === 'public') {
-      await page.route('**/rest/v1/rpc/get_public_character_detail_preview', route => route.fulfill({ json: [projected] }))
-      await page.goto(`/preview/search/characters/${profileId}`)
-      await expect(page.getByRole('heading', { name: build.character_name })).toBeVisible()
-    } else {
-      await page.route('**/rest/v1/characters?*', route => route.fulfill({ json: [{
-        id: characterId, user_id: userId, name: build.character_name, class: build.class,
-        level: build.level, group_id: poe2GroupId, league: build.league, is_active: true,
-      }] }))
-      await page.route('**/rest/v1/character_profile_snapshots?*', route => route.fulfill({
-        json: [{ ...build, visibility, gear: [], jewels: [] }],
-      }))
-      await page.route('**/rest/v1/character_profile_daily_snapshots?*', route => route.fulfill({
-        json: new URL(route.request().url()).searchParams.has('id') ? historical : [historical],
-      }))
-      await page.goto('/dashboard/members')
-      await page.getByRole('button', { name: /switch group/i }).click()
-      await page.getByRole('menuitemradio', { name: 'PoE2 Fixture Party' }).click()
-      await expect(page.getByText('Viewing 2026-12-10 UTC')).toBeVisible()
-    }
-
+    await openProfile(page, visibility === 'public' ? projected : historical)
     await expect(page.getByText('Weapon set 2 · 1 passive')).toBeVisible()
     const dialog = page.getByRole('dialog')
     const rows = dialog.getByRole('listitem')
-    async function captureAndClose(name: string) {
-      const close = dialog.getByRole('button', { name: 'Close' })
-      await expect(close).toBeInViewport({ ratio: 0.99 })
-      expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
-      await page.screenshot({ path: testInfo.outputPath(name + '.png'), animations: 'disabled' })
-      await close.click()
-      await expect(dialog).toHaveCount(0)
-    }
 
     const staff = page.getByRole('button', { name: 'Main Hand: Fate Branch' })
     if (mobile) {
@@ -171,7 +178,7 @@ for (const visibility of ['public', 'group_only'] as const) {
     await expect(rows).toHaveText(['Iron Rune', 'Empty socket', 'Soul Core of Azcapa', 'Primal Talisman'])
     await expect(rows.locator('img')).toHaveCount(3)
     await expect(dialog.locator('[title="Unknown"]')).toHaveCount(0)
-    await captureAndClose('equipment')
+    await captureAndClose(page, testInfo.outputPath('equipment.png'))
 
     const trigger = page.getByRole('button', { name: skill.typeLine })
     const art = trigger.locator('img')
@@ -187,17 +194,120 @@ for (const visibility of ['public', 'group_only'] as const) {
     await expect(rows.last().locator('img')).toHaveAttribute('src', /blind\.png$/)
     await expect(dialog.locator('img[src$="support.png"], [title="W"]')).toHaveCount(0)
     await expect(rows.first().locator('[aria-hidden="true"]').first()).toBeVisible()
-    await captureAndClose('supports')
+    await captureAndClose(page, testInfo.outputPath('supports.png'))
 
     await page.getByRole('button', { name: 'Jewel: Storm Splinter' }).click()
     await expect(dialog.getByText(mutation, { exact: true })).toHaveCSS('color', 'rgb(173, 51, 64)')
     await expect(dialog.getByText('Corrupted')).toHaveCSS('color', 'rgb(210, 0, 0)')
-    await captureAndClose('jewel')
+    await captureAndClose(page, testInfo.outputPath('jewel.png'))
 
     await page.getByRole('button', { name: 'Charm 1: Thawing Charm' }).click()
     await expect(dialog.getByText(charm.utilityMods[0])).toBeVisible()
-    await captureAndClose('charm')
+    await captureAndClose(page, testInfo.outputPath('charm.png'))
     expect(errors).toEqual([])
+  })
+}
+
+const quality = { name: '[Quality]', values: ['+20%'], valueColors: [1] }
+const level = { name: 'Level', values: ['61'], valueColors: [0] }
+const keywordGear = [
+  {
+    ...item, slot: 'BodyArmour', name: 'Dusk Mantle', typeLine: 'Expert Waxed Jacket', rarity: 'Rare',
+    properties: [quality, { name: '[Evasion|Evasion Rating]', values: ['1630'], valueColors: [1] }],
+    requirements: [level, { name: '[Dexterity|Dex]', values: ['113'], valueColors: [0] }],
+    runeMods: [
+      '36% increased [Armour|Armour], [Evasion|Evasion] and [EnergyShield|Energy Shield]',
+      '[ShamanOnlyMods|Bonded]: +40 to maximum Life',
+      '[ShamanOnlyMods|Bonded]: +40 to maximum Mana',
+    ],
+    implicitMods: ['Ignore all [ArmourPenalties|Movement Penalties] from [EquipArmour|Armour]'],
+    explicitMods: [
+      '+228 to [Evasion] Rating', '72% increased [Evasion|Evasion] Rating', '+126 to maximum Life',
+      '+19 to [Dexterity|Dexterity]', '+34% to [Resistances|Cold Resistance]',
+      'Gain [Deflect|Deflection Rating] equal to 19% of [Evasion|Evasion Rating]',
+    ],
+  },
+  {
+    ...item, slot: 'Weapon', name: 'Gale Barrage', typeLine: 'Expert Dualstring Bow', rarity: 'Rare',
+    properties: [
+      { name: '[Bow]', values: [], valueColors: [] }, quality,
+      { name: '[Physical] Damage', values: ['197-298'], valueColors: [1] },
+      { name: 'Cold Damage', values: ['28-36'], valueColors: [5] },
+      { name: '[Critical|Critical Hit] Chance', values: ['5.00%'], valueColors: [0] },
+      { name: 'Attacks per Second', values: ['1.15'], valueColors: [0] },
+    ],
+    requirements: [level, { name: '[Dexterity|Dex]', values: ['75'], valueColors: [0] }],
+    runeMods: [
+      '[Gain] 5% of Damage as Extra Damage of all [ElementalDamage|Elements]',
+      'Bow [Attack|Attacks] fire an additional Arrow',
+      '[ShamanOnlyMods|Bonded]: 20% increased [Projectile] Speed',
+      '[ShamanOnlyMods|Bonded]: 8% chance to gain an additional random [Charges|Charge] when you gain a Charge',
+    ],
+    implicitMods: ['[Mark|Mark] Skills have +1 to [Limit]'],
+    explicitMods: [
+      '141% increased [Physical] Damage', '+45 to [Accuracy|Accuracy] Rating',
+      '+21% to [CriticalDamageBonus|Critical Damage Bonus]', '30% reduced [Attributes|Attribute] Requirements',
+      '15% increased [LightRadius|Light Radius]', 'Adds 23 to 28 [Physical|Physical] Damage',
+      'Adds 28 to 36 [Cold|Cold] Damage',
+    ],
+  },
+]
+
+// Match both the Directory projection and the original tuple values in older Members snapshots.
+function rawProperty({ name, values, valueColors }: typeof quality) {
+  return { name, values: values.map((text, index) => [text, valueColors[index]]) }
+}
+
+const keywordHistory = {
+  ...historical, jewels: [],
+  gear: keywordGear.map(({ slot, name, typeLine, rarity, runeMods }) => ({
+    ...item, id: slot, slot, name, typeLine, rarity, enchantMods: runeMods,
+  })),
+  raw_character: {
+    equipment: keywordGear.map(entry => ({
+      ...entry, id: entry.slot, properties: entry.properties.map(rawProperty),
+      requirements: entry.requirements.map(rawProperty), explicitMods: entry.explicitMods.map(description => ({ description })),
+    })),
+  },
+}
+
+for (const source of ['Directory', 'Members history']) {
+  test(`${source} shows PoE2 keyword labels and separates Bonded effects`, async ({ page }, testInfo) => {
+    await openProfile(page, source === 'Directory' ? { ...build, gear: keywordGear, jewels: [] } : keywordHistory)
+    const dialog = page.getByRole('dialog')
+    const fields = dialog.locator('p:has([data-color])')
+    const runes = dialog.locator('[data-mod="rune"]')
+    const bonded = dialog.locator('[data-mod="bonded"]')
+    const mods = dialog.locator('[data-mod="implicit"], [data-mod="explicit"]')
+
+    await page.getByRole('button', { name: 'Body Armour: Dusk Mantle' }).click()
+    await expect(fields).toHaveText(['Quality: +20%', 'Evasion Rating: 1630', 'Requires Level 61, 113 Dex'])
+    await expect(runes).toHaveText(['36% increased Armour, Evasion and Energy Shield'])
+    await expect(bonded).toHaveText(['+40 to maximum Life', '+40 to maximum Mana'])
+    await expect(mods).toHaveText([
+      'Ignore all Movement Penalties from Armour', '+228 to Evasion Rating', '72% increased Evasion Rating',
+      '+126 to maximum Life', '+19 to Dexterity', '+34% to Cold Resistance',
+      'Gain Deflection Rating equal to 19% of Evasion Rating',
+    ])
+    await expect(dialog).not.toContainText(/[[\]|]/)
+    await captureAndClose(page, testInfo.outputPath('body-armour.png'))
+
+    await page.getByRole('button', { name: 'Main Hand: Gale Barrage' }).click()
+    await expect(fields).toHaveText([
+      'Bow', 'Quality: +20%', 'Physical Damage: 197-298', 'Cold Damage: 28-36',
+      'Critical Hit Chance: 5.00%', 'Attacks per Second: 1.15', 'Requires Level 61, 75 Dex',
+    ])
+    await expect(runes).toHaveText(['Gain 5% of Damage as Extra Damage of all Elements', 'Bow Attacks fire an additional Arrow'])
+    await expect(bonded).toHaveText([
+      '20% increased Projectile Speed', '8% chance to gain an additional random Charge when you gain a Charge',
+    ])
+    await expect(mods).toHaveText([
+      'Mark Skills have +1 to Limit', '141% increased Physical Damage', '+45 to Accuracy Rating',
+      '+21% to Critical Damage Bonus', '30% reduced Attribute Requirements', '15% increased Light Radius',
+      'Adds 23 to 28 Physical Damage', 'Adds 28 to 36 Cold Damage',
+    ])
+    await expect(dialog).not.toContainText(/[[\]|]/)
+    await captureAndClose(page, testInfo.outputPath('bow.png'))
   })
 }
 

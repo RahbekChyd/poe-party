@@ -22,6 +22,13 @@ function asText(value: unknown) {
   return typeof value === 'string' && value.trim() ? value : null
 }
 
+// PoE2 keyword links carry a lookup key and an optional player-facing label.
+// Keep modifier annotations intact in storage until the popup has classified them.
+export function poe2ItemText(text: string): string {
+  return text.replace(/\[([a-zA-Z][^[\]|\r\n]*)(?:\|([^[\]|\r\n]+))?\]/g,
+    (match, key: string, label?: string) => (label ?? key).trim() || match)
+}
+
 function isIndex(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
 }
@@ -64,7 +71,7 @@ function mapProperties(properties: unknown) {
 export function mapPoe2SocketedItems(items: unknown) {
   return asArray(items).filter(isRecord).map(item => {
     const properties = mapProperties(item.properties)
-    const level = properties.find(p => p.name === 'Level')?.values[0]
+    const level = properties.find(p => poe2ItemText(p.name) === 'Level')?.values[0]
     return {
       id: asText(item.id),
       name: asText(item.name) ?? '',
@@ -73,7 +80,7 @@ export function mapPoe2SocketedItems(items: unknown) {
       support: item.support === true,
       socket: isIndex(item.socket) ? item.socket : undefined,
       level: Number(level?.match(/^\s*(\d+)\b/)?.[1]) || null,
-      quality: properties.find(p => p.name === 'Quality')?.values[0] ?? null,
+      quality: properties.find(p => poe2ItemText(p.name) === 'Quality')?.values[0] ?? null,
     }
   })
 }
