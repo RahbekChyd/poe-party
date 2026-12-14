@@ -1,6 +1,6 @@
 import gemColorLookup from '../../assets/poe_gem_color_lookup.json'
 import { CheckCircle2, Copy, Globe2, Sparkles, Users } from 'lucide-react'
-import { useState } from 'react'
+import { createContext, useContext, useMemo, useState } from 'react'
 import { Button } from '@heroui/react/button'
 import { Chip } from '@heroui/react/chip'
 import { Modal } from '@heroui/react/modal'
@@ -15,10 +15,15 @@ import type {
 } from '../../lib/character-profile'
 import { addPassiveTreeProfileContext, buildAtlasTreeUrl, buildPassiveTreeUrl, countPassiveTreeClusterJewels, EQUIPMENT_SLOT_ORDER, formatRelativeTimestamp, getAscendancyLabel, getCharacterClassId, getCharacterProfileSlotLabel, getFrameTypeLabel, getItemDisplayName, hasPassiveTreeClusterSubgraphs } from '../../lib/character-profile'
 import { getPoeGameCapabilities, type PoeGame } from '../../lib/poe-game'
+import { indexPoe1Items } from '../../lib/poe1-item-presentation'
 import { getModifierSectionMeta, shouldDisplayTooltipProperty, shouldDisplayTooltipRequirement, stripInlineModifierMarker } from '../../lib/item-modifier-tooltip'
 import { useActiveGroupContext } from '../../hooks/useGroups'
 import { NativeCheckbox } from '../ui/heroui-native'
 import { PoeItemImage } from '../shared/PoeItemImage'
+import { Poe1ItemPopup } from './Poe1ItemPopup'
+
+const Poe1Items = createContext<ReadonlyMap<string, unknown> | null>(null)
+
 function getSocketColorStyle(color: string | null): { backgroundColor: string } {
   const normalized = color?.toUpperCase() ?? null
   switch (normalized) {
@@ -312,7 +317,7 @@ function readAtlasHashes(rawLeagueAccount: Record<string, unknown>): number[] {
 }
 
 function LinkedGemSocketRow({ item }: { item: CharacterProfileItem }) {
-  if (!item.sockets.length) return null
+  if (!item.sockets?.length) return null
 
   return (
     <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
@@ -338,7 +343,7 @@ function SocketedGemList({ item }: { item: CharacterProfileItem }) {
   return (
     <div className="mt-2 flex flex-wrap justify-center gap-1">
       {item.socketedItems.map((gem, index) => {
-        const socket = item.sockets[index]
+        const socket = item.sockets?.[index]
         const colorClass = getGemTextColorClassByName(gem.name || gem.typeLine)
         return (
           <span
@@ -476,6 +481,7 @@ function VisibleItemCard({
   className?: string
 }) {
   const [itemPreviewOpen, setItemPreviewOpen] = useState(false)
+  const poe1Items = useContext(Poe1Items)
   const shellSizeClass = wideCompact
     ? 'w-48 p-2.5'
     : tiny
@@ -531,6 +537,20 @@ function VisibleItemCard({
 
   if (!item) return <div className={`${shellClassName} border-divider`}>{content}</div>
 
+  const details = (view: 'tooltip' | 'dialog') => {
+    if (!poe1Items) return <ItemDetailContent item={item} />
+    return (
+      <Poe1ItemPopup item={item} rawItem={item.id ? poe1Items.get(item.id) : undefined} view={view}>
+        {(item.sockets?.length > 0 || item.socketedItems?.length > 0) && (
+          <div className="font-sans [&>div:first-child]:mt-0">
+            <LinkedGemSocketRow item={item} />
+            {item.socketedItems?.length > 0 && <SocketedGemList item={item} />}
+          </div>
+        )}
+      </Poe1ItemPopup>
+    )
+  }
+
   return (
     <Modal>
       <Tooltip delay={0} isOpen={itemPreviewOpen} onOpenChange={setItemPreviewOpen}>
@@ -548,28 +568,36 @@ function VisibleItemCard({
         <Tooltip.Content
           placement="right"
           offset={8}
-          className="w-80 max-w-[calc(100vw-2rem)] overflow-hidden p-3 wrap-anywhere break-normal [&_div_p]:text-xs"
+          className={poe1Items
+            ? 'poe1-item-tooltip'
+            : 'w-80 max-w-[calc(100vw-2rem)] overflow-hidden p-3 wrap-anywhere break-normal [&_div_p]:text-xs'}
         >
-          <p className="border-divider text-foreground mb-2 border-b pb-2 text-center text-sm font-semibold">
-            {itemName}
-          </p>
-          <ItemDetailContent item={item} />
+          {!poe1Items && (
+            <p className="border-divider text-foreground mb-2 border-b pb-2 text-center text-sm font-semibold">
+              {itemName}
+            </p>
+          )}
+          {details('tooltip')}
         </Tooltip.Content>
       </Tooltip>
       <Modal.Backdrop>
         <Modal.Container>
-          <Modal.Dialog className="max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-md overflow-hidden">
+          <Modal.Dialog
+            className={`max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] overflow-hidden ${poe1Items ? 'max-w-sm p-2' : 'max-w-md'}`}
+          >
             {({ close }) => (
               <>
-                <Modal.Header className="border-divider border-b pb-3">
-                  <Modal.Heading className="wrap-anywhere text-lg font-semibold text-[color:var(--foreground-strong)]">
-                    {itemName}
-                  </Modal.Heading>
-                </Modal.Header>
+                {!poe1Items && (
+                  <Modal.Header className="border-divider border-b pb-3">
+                    <Modal.Heading className="wrap-anywhere text-lg font-semibold text-[color:var(--foreground-strong)]">
+                      {itemName}
+                    </Modal.Heading>
+                  </Modal.Header>
+                )}
                 <Modal.Body className="min-h-0 overflow-y-auto">
-                  <ItemDetailContent item={item} />
+                  {details('dialog')}
                 </Modal.Body>
-                <Modal.Footer className="border-divider border-t pt-3">
+                <Modal.Footer className={poe1Items ? 'mt-2' : 'border-divider border-t pt-3'}>
                   <Button variant="outline" className="min-h-11" onPress={close}>Close</Button>
                 </Modal.Footer>
               </>
@@ -743,6 +771,11 @@ export function MemberCharacterDetails({
 }) {
   const { game: workspaceGame } = useActiveGroupContext()
   const game = profileGame ?? workspaceGame
+  const rawCharacter = profile?.raw_character
+  const poe1Items = useMemo(
+    () => game === 'poe1' ? indexPoe1Items(rawCharacter ?? {}) : null,
+    [game, rawCharacter],
+  )
   const capabilities = game ? getPoeGameCapabilities(game) : null
   const [showWeaponSwap, setShowWeaponSwap] = useState(false)
   const loading = isLoading || isPending
@@ -970,11 +1003,15 @@ export function MemberCharacterDetails({
                 </NativeCheckbox>
               </div>
               <div className="mt-3">
-                <EquipmentLayout gear={profile.gear} showWeaponSwap={showWeaponSwap} game={game} />
+                <Poe1Items value={poe1Items}>
+                  <EquipmentLayout gear={profile.gear} showWeaponSwap={showWeaponSwap} game={game} />
+                </Poe1Items>
               </div>
             </div>
 
-            <JewelStrip items={profile.jewels} />
+            <Poe1Items value={poe1Items}>
+              <JewelStrip items={profile.jewels} />
+            </Poe1Items>
             {skills.length > 0 && (
               <section className="rounded-large border border-divider bg-default-50/60 p-4">
                 <SectionTitle title="Skills" />
