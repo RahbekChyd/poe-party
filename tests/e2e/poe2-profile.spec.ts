@@ -10,7 +10,7 @@ const build = {
   atlas_tree: { url: null, hashes: [], league: 'Fixture League 2' },
   passive_tree: {
     url: null, version: null, hashes: [123, 456], hashesEx: [], masteryEffects: [], jewelData: [],
-    classId: null, ascendancyId: null, specialisations: { set2: [456] },
+    classId: null, ascendancyId: null, specialisations: { set2: [456], set3: [789] },
   },
 }
 
@@ -153,6 +153,7 @@ for (const visibility of ['public', 'group_only'] as const) {
 
     await openProfile(page, visibility === 'public' ? projected : historical)
     await expect(page.getByText('Weapon set 2 · 1 passive')).toBeVisible()
+    await expect(page.getByText('Weapon set 3 · 1 passive')).toBeVisible()
     const dialog = page.getByRole('dialog')
     const rows = dialog.getByRole('listitem')
 
@@ -185,7 +186,8 @@ for (const visibility of ['public', 'group_only'] as const) {
     const art = trigger.locator('img')
     await expect(art).toHaveAttribute('src', 'https://web.poecdn.com/gen/image/fixture/skill.png')
     await expect.poll(() => art.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
-    await trigger.click()
+    if (mobile) await trigger.tap()
+    else await trigger.click()
     await expect(dialog.locator('[data-rarity="gem"]')).toBeVisible()
     await expect(dialog.getByText('Supports', { exact: true })).toBeVisible()
     await expect(dialog).toContainText('Quarterstaff')

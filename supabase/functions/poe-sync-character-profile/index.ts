@@ -12,7 +12,7 @@ import { requireAuthenticatedUser } from '../_shared/request-auth.ts'
 import { normalizeCharacterClassInfo } from '../_shared/poe-character-class.ts'
 import { getPoeRealm, normalizePoeGame, type PoeGame } from '../_shared/poe-game.ts'
 import { getPoe2EquipmentSlot, mapPoe2ItemDetails } from '../_shared/poe2-character-profile.ts'
-import { getPoe1ExtraSlot, mapPoe1ItemDetails } from '../_shared/poe1-character-profile.ts'
+import { getPoe1ExtraSlot, mapPoe1ItemDetails, readPoe1AlternateAscendancy } from '../_shared/poe1-character-profile.ts'
 import { normalizePoeItemModLines } from '../_shared/poe-item-mods.ts'
 
 const EQUIPMENT_SLOTS = new Set([
@@ -418,6 +418,7 @@ function normalizePassiveTree(
             ],
     ),
     jewelData: normalizePassiveTreeJewelData(characterRecord, passives),
+    ...(game === 'poe1' && { alternateAscendancy: readPoe1AlternateAscendancy(characterRecord) }),
     ...(game === 'poe2' && {
       specialisations: Object.fromEntries(['set1', 'set2', 'set3'].map((set) => [
         set,

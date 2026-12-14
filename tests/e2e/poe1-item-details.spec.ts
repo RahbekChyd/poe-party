@@ -5,11 +5,11 @@ import { mockApp, profileId } from './ui-data'
 
 const blue = 'rgb(136, 136, 255)'
 const lavender = 'rgb(180, 180, 255)'
-const shield: CharacterProfileItem = {
-  id: 'shield', slot: 'Offhand', name: 'Glyph Charm', typeLine: 'Thorium Spirit Shield',
+const publicShield = {
+  slot: 'Offhand', name: 'Glyph Charm', typeLine: 'Thorium Spirit Shield',
   baseType: 'Thorium Spirit Shield', icon: null, rarity: 'Rare', frameType: 2, itemLevel: 83,
   identified: true, corrupted: false, fractured: false, synthesised: false, veiled: false,
-  influences: [], note: null, width: 2, height: 2, sockets: [], socketedItems: [],
+  influences: [], width: 2, height: 2, sockets: [], socketedItems: [],
   properties: [{ name: 'Chance to Block', values: ['25%'] }, { name: 'Energy Shield', values: ['77'] }],
   requirements: [
     { name: 'Level', values: ['64'] }, { name: 'Str', values: ['44'] },
@@ -21,6 +21,7 @@ const shield: CharacterProfileItem = {
   ],
   implicitMods: [], enchantMods: [], fracturedMods: [], craftedMods: [], veiledMods: [], modifiers: [],
 }
+const shield: CharacterProfileItem = { ...publicShield, id: 'shield', note: null }
 const character = {
   id: '70000000-0000-0000-0000-000000000001', name: 'Moonveil', class: 'Witch', level: 91,
   user_id: userId, group_id: groupId, league: 'Covens', ascendancy_class: 1, is_active: true,
@@ -29,6 +30,16 @@ const profile = {
   ...character, id: profileId, character_id: character.id, character_name: character.name,
   group_game: 'poe1', last_synced_at: '2026-11-18T00:00:00Z', visibility: 'group_only',
   gear: [shield], inventory: [], jewels: [], atlas_tree: { url: null, hashes: [], league: 'Covens' },
+}
+const publicProfile = {
+  id: profileId, group_id: groupId, group_name: 'Fixture Party', group_game: 'poe1', owner_name: 'Fixture Player',
+  character_name: character.name, class: character.class, ascendancy_class: 1, level: 91, league: character.league,
+  visibility: 'public', last_synced_at: profile.last_synced_at, jewels: [],
+  passive_tree: {
+    version: '3.30.0', hashes: [101, 102, 103, 104], hashesEx: [], masteryEffects: [], jewelData: [],
+    classId: 3, ascendancyId: 1,
+  },
+  atlas_tree: {},
 }
 
 async function checkShield(popup: Locator) {
@@ -55,13 +66,14 @@ async function openMembersSnapshot(page: Page, snapshot: { gear: unknown[]; inve
   await expect(page.getByText('Viewing 2026-11-18 UTC')).toBeVisible()
 }
 
-async function openDirectoryGear(page: Page, gear: unknown[]) {
+async function mockDirectoryGear(page: Page, gear: unknown[], jewels: unknown[] = []) {
   await mockApp(page, 'guest')
   await page.route('**/rest/v1/rpc/get_public_character_detail_preview', route => route.fulfill({
-    json: [{ ...profile, visibility: 'public', gear }],
+    json: [{ ...publicProfile, gear, jewels }],
   }))
-  await page.goto(`/preview/search/characters/${profileId}`)
 }
+
+const directoryPath = `/preview/search/characters/${profileId}`
 
 test('Members uses the selected PoE1 snapshot for item colors and requirements', async ({ page }, testInfo) => {
   const mobile = testInfo.project.name === 'chromium-mobile'
@@ -89,38 +101,27 @@ test('Members uses the selected PoE1 snapshot for item colors and requirements',
 })
 
 test('Directory distinguishes structured PoE1 equipment modifiers and legacy jewel tags', async ({ page }, testInfo) => {
-  await mockApp(page, 'guest')
   const crafted = '+30% to Cold Resistance'
   const fractured = '+95 to maximum Life'
-  const rawItem = {
-    id: shield.id, explicitMods: [
-      { description: fractured, flags: { fractured: true } },
-      ...shield.explicitMods.map(description => ({ description })),
-      { description: crafted, flags: { crafted: true } },
-    ],
-  }
   const jewel = {
-    ...shield, id: null, slot: 'Jewel', name: 'Dusk Spark', typeLine: 'Cobalt Jewel',
+    ...publicShield, slot: 'Jewel', name: 'Dusk Spark', typeLine: 'Cobalt Jewel',
     baseType: 'Cobalt Jewel', width: 1, height: 1, properties: [], requirements: [],
     corrupted: true, modifiers: [
       '[implicit] Corrupted Blood cannot be inflicted on you', '[fractured] 7% increased maximum Life',
       '12% increased Spell Damage', '+12% to Cold Resistance [crafted]', '[corrupted]',
     ], explicitMods: [],
   }
-  await page.route('**/rest/v1/rpc/get_public_character_detail_preview', route => route.fulfill({
-    json: [{
-      ...profile, visibility: 'public', jewels: [jewel], raw_character: { items: [rawItem] },
-      gear: [{
-        ...shield, craftedMods: [crafted], fracturedMods: [fractured],
-        enchantMods: ['Adds 1 to 5 Lightning Damage to Spells per 100 Maximum Mana'],
-        sockets: ['B', 'B', 'B'].map(color => ({ color, group: 0 })),
-        socketedItems: ['Arc', 'Spell Echo Support', 'Lightning Penetration Support'].map((typeLine, i) => ({
-          typeLine, name: '', support: i > 0, level: 20, quality: '+20%', icon: null,
-        })),
-      }],
-    }],
-  }))
-  await page.goto(`/preview/search/characters/${profileId}`)
+  await mockDirectoryGear(page, [{
+    ...publicShield, fractured: true,
+    explicitMods: [fractured, ...publicShield.explicitMods, crafted],
+    explicitModFlags: [{ fractured: true }, ...publicShield.explicitMods.map(() => ({})), { crafted: true }],
+    enchantMods: ['Adds 1 to 5 Lightning Damage to Spells per 100 Maximum Mana'],
+    sockets: ['B', 'B', 'B'].map(color => ({ color, group: 0 })),
+    socketedItems: ['Arc', 'Spell Echo Support', 'Lightning Penetration Support'].map((typeLine, socket) => ({
+      typeLine, name: '', socket, support: socket > 0, level: 20, quality: '+20%', icon: null,
+    })),
+  }], [jewel])
+  await page.goto(directoryPath)
   const trigger = page.getByRole('button', { name: 'Off Hand: Glyph Charm' })
   const viewport = page.viewportSize()!
   const shortViewport = { width: Math.min(viewport.width, 1024), height: 415 }
@@ -162,7 +163,7 @@ test('Directory distinguishes structured PoE1 equipment modifiers and legacy jew
 })
 
 const equipment = {
-  ...shield, id: undefined, note: undefined, properties: [], explicitMods: [],
+  ...publicShield, properties: [], explicitMods: [],
 }
 const staff = {
   ...equipment, slot: 'Weapon', name: 'Rift Singer', typeLine: 'Maelström Staff',
@@ -237,6 +238,73 @@ const publicGear = [
   { ...boots, socketedItems: [{ ...eye, modifiers: eyeMods }] },
 ]
 
+test('Directory switches PoE1 gear and generated tree links with the public snapshot day', async ({ page }, testInfo) => {
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  const summary = {
+    id: '80000000-0000-0000-0000-000000000001', character_name: character.name, class: character.class,
+    ascendancy_class: 1, level: 76, last_synced_at: '2026-11-17T15:00:00Z',
+  }
+  const day = {
+    ...publicProfile, ...summary, gear: publicGear,
+    passive_tree: { ...publicProfile.passive_tree, hashes: [101, 102], alternateAscendancy: 'Oshabi' },
+    atlas_tree: { url: null, league: character.league, hashes: [301, 302, 303] },
+  }
+  await mockDirectoryGear(page, [publicShield])
+  await page.route('**/rest/v1/rpc/get_public_character_daily_snapshot_summaries_preview', route => route.fulfill({
+    json: [{ ...summary, snapshot_date: '2026-11-17' }],
+  }))
+  await page.route('**/rest/v1/rpc/get_public_character_daily_snapshot_detail_preview', route => {
+    const request = route.request().postDataJSON()
+    const matches = request.p_profile_id === profileId && request.p_daily_snapshot_id === day.id
+    return route.fulfill({ json: matches ? [day] : [] })
+  })
+  await page.goto(directoryPath)
+
+  const latest = page.getByRole('button', { name: 'Off Hand: Glyph Charm' })
+  const historical = page.getByRole('button', { name: 'Boots: Dusk Stride' })
+  const links = page.getByRole('link', { name: 'Open official tree' })
+  const picker = page.getByRole('button', { name: /Snapshot day/ })
+  const bloodline = page.getByText('Bloodline Oshabi', { exact: true })
+  await expect(latest).toBeVisible()
+  await expect(bloodline).toHaveCount(0)
+  await expect(page.getByText('Level 91', { exact: true })).toBeVisible()
+  await expect(page.getByText('4 allocated')).toBeVisible()
+  await expect(links).toHaveCount(1)
+  const latestTree = await links.first().getAttribute('href')
+  await expect(page.getByText('Atlas tree', { exact: true })).toHaveCount(0)
+
+  await picker.click()
+  await page.getByRole('option', { name: '2026-11-17 UTC' }).click()
+  await expect(page.getByText('Viewing 2026-11-17 UTC')).toBeVisible()
+  await expect(historical).toBeVisible()
+  await expect(bloodline).toBeVisible()
+  await expect(latest).toHaveCount(0)
+  await expect(page.getByText('Level 76', { exact: true })).toBeVisible()
+  await expect(page.getByText('Level 91', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('2 allocated')).toBeVisible()
+  await expect(page.getByText('3 allocated')).toBeVisible()
+  await expect(links).toHaveCount(2)
+  await expect(links.first()).toHaveAttribute('href', /^https:\/\/www\.pathofexile\.com\/fullscreen-passive-skill-tree\/3\.30\.0\/[\w=-]+$/)
+  await expect(links.last()).toHaveAttribute('href', /^https:\/\/www\.pathofexile\.com\/fullscreen-atlas-skill-tree\/[\w=-]+$/)
+  expect(await links.first().getAttribute('href')).not.toBe(latestTree)
+  await historical.click()
+  const popup = page.getByRole('dialog', { name: boots.name })
+  await expect(popup.locator('[data-kind="abyss"]')).toContainText(eyeMods[0])
+  await page.screenshot({ path: testInfo.outputPath('daily-abyss.png'), animations: 'disabled' })
+  await popup.getByRole('button', { name: 'Close' }).click()
+
+  await picker.click()
+  await page.getByRole('option', { name: 'Latest profile' }).click()
+  await expect(latest).toBeVisible()
+  await expect(historical).toHaveCount(0)
+  await expect(bloodline).toHaveCount(0)
+  await expect(page.getByText('Level 76', { exact: true })).toHaveCount(0)
+  await expect(links).toHaveCount(1)
+  await expect(links).toHaveAttribute('href', latestTree!)
+  expect(errors).toEqual([])
+})
+
 const flask = {
   ...equipment, slot: 'Flask 3', name: '', typeLine: 'Silver Flask', baseType: 'Silver Flask',
   width: 1, height: 2, rarity: 'Normal', frameType: 0, requirements: [{ name: 'Level', values: ['22'] }],
@@ -264,7 +332,8 @@ for (const source of ['Members history', 'Directory']) {
         },
       })
     } else {
-      await openDirectoryGear(page, [shield, { ...flask, properties: flaskProperties, utilityMods: ['Onslaught'] }])
+      await mockDirectoryGear(page, [publicShield, { ...flask, properties: flaskProperties, utilityMods: ['Onslaught'] }])
+      await page.goto(directoryPath)
     }
 
     const trigger = page.getByRole('button', { name: 'Flask 3: Silver Flask', exact: true })
@@ -291,7 +360,8 @@ for (const source of ['Members history', 'Directory']) {
     if (source === 'Members history') {
       await openMembersSnapshot(page, staffHistory)
     } else {
-      await openDirectoryGear(page, publicGear)
+      await mockDirectoryGear(page, publicGear)
+      await page.goto(directoryPath)
     }
 
     await page.getByRole('button', { name: 'Main Hand: Rift Singer' }).click()

@@ -4,6 +4,20 @@ import {
 } from './poe-profile-fields.ts'
 
 const modifierFlags = ['crafted', 'fractured', 'mutated', 'vestigial', 'rareonly'] as const
+
+// Keep only the Bloodline value needed by tree links. Older Members snapshots
+// and the sync function can both use this without sharing provider objects.
+export function readPoe1AlternateAscendancy(raw: Record<string, unknown>) {
+  const tree = isRecord(raw.passive_tree) ? raw.passive_tree : {}
+  for (const passives of [raw.passives, tree.passives]) {
+    if (!isRecord(passives)) continue
+    const value = passives.alternate_ascendancy
+    if (typeof value === 'string' && value.trim()) return value.trim()
+    if (typeof value === 'number' && Number.isFinite(value) && value > 0) return String(value)
+  }
+  return null
+}
+
 const extraSlots = new Set([
   'Ring3', 'BrequelGrafts', 'BrequelGrafts2', 'VisceraHead', 'VisceraBody', 'VisceraArm', 'VisceraLeg',
 ])

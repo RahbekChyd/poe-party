@@ -1,5 +1,13 @@
 import { deepStrictEqual, doesNotMatch } from 'node:assert/strict'
-import { getPoe1ExtraSlot, mapPoe1ItemDetails, mapPoe1SocketedItems, mapPoe1Sockets } from './poe1-character-profile.ts'
+import { getPoe1ExtraSlot, mapPoe1ItemDetails, mapPoe1SocketedItems, mapPoe1Sockets, readPoe1AlternateAscendancy } from './poe1-character-profile.ts'
+
+Deno.test('PoE1 Bloodline keeps only a scalar from modern or historical passives', () => {
+  for (const [value, expected] of [[' Oshabi ', 'Oshabi'], [21, '21'], [0, null], [{ note: 'private' }, null]]) {
+    const passives = { alternate_ascendancy: value, account: 'private' }
+    deepStrictEqual(readPoe1AlternateAscendancy({ passives }), expected)
+    deepStrictEqual(readPoe1AlternateAscendancy({ passive_tree: { passives } }), expected)
+  }
+})
 
 Deno.test('PoE1 distinguishes equipped flask positions, other extra slots and inventory', () => {
   deepStrictEqual([0, 4, undefined, -1, 5].map(x => getPoe1ExtraSlot('Flask', x)),

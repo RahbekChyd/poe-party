@@ -13,6 +13,7 @@ import type {
   CharacterProfileVisibility,
 } from '../../lib/character-profile'
 import { addPassiveTreeProfileContext, buildAtlasTreeUrl, buildPassiveTreeUrl, countPassiveTreeClusterJewels, EQUIPMENT_SLOT_ORDER, formatRelativeTimestamp, getAscendancyLabel, getCharacterClassId, getCharacterProfileSlotLabel, getFrameTypeLabel, hasPassiveTreeClusterSubgraphs } from '../../lib/character-profile'
+import { readPoe1AlternateAscendancy } from '../../../supabase/functions/_shared/poe1-character-profile'
 import { getPoeGameCapabilities, type PoeGame } from '../../lib/poe-game'
 import { indexItems, matchIdlessSkill, profileItemName, recoverPoe1Equipment } from '../../lib/item-presentation'
 import { useActiveGroupContext } from '../../hooks/useGroups'
@@ -112,27 +113,6 @@ function readTreeVersion(rawCharacter: Record<string, unknown>): string | null {
   if (metadata && typeof metadata === 'object' && !Array.isArray(metadata)) {
     const metaValue = (metadata as Record<string, unknown>).version
     if (typeof metaValue === 'string' && metaValue.trim()) return metaValue
-  }
-
-  return null
-}
-
-function readAlternateAscendancy(rawCharacter: Record<string, unknown>): string | null {
-  const passives = rawCharacter.passives
-  if (passives && typeof passives === 'object' && !Array.isArray(passives)) {
-    const value = (passives as Record<string, unknown>).alternate_ascendancy
-    if (typeof value === 'string' && value.trim()) return value
-    if (typeof value === 'number' && Number.isFinite(value) && value > 0) return String(value)
-  }
-
-  const passiveTree = rawCharacter.passive_tree
-  if (passiveTree && typeof passiveTree === 'object' && !Array.isArray(passiveTree)) {
-    const nestedPassives = (passiveTree as Record<string, unknown>).passives
-    if (nestedPassives && typeof nestedPassives === 'object' && !Array.isArray(nestedPassives)) {
-      const value = (nestedPassives as Record<string, unknown>).alternate_ascendancy
-      if (typeof value === 'string' && value.trim()) return value
-      if (typeof value === 'number' && Number.isFinite(value) && value > 0) return String(value)
-    }
   }
 
   return null
@@ -495,7 +475,7 @@ export function MemberCharacterDetails({
   const skills = game === 'poe2' ? profile.gear.filter(({ slot }) => slot === 'Skill') : []
   const specialisations = profile.passive_tree.specialisations
   const weaponSetAllocationCounts = [specialisations?.set1, specialisations?.set2, specialisations?.set3]
-  const alternateAscendancy = readAlternateAscendancy(profile.raw_character)
+  const alternateAscendancy = profile.passive_tree.alternateAscendancy ?? readPoe1AlternateAscendancy(profile.raw_character)
   const generatedPassiveTreeUrl = buildPassiveTreeUrl({
     game: game ?? 'poe1',
     gameVersion: profile.passive_tree.version ?? readTreeVersion(profile.raw_character),

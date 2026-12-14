@@ -10,6 +10,10 @@ The character sync function uses `supabase/functions/_shared/poe1-character-prof
 - Use each nested item's zero-based socket position and the host's socket groups. A gem's attribute and its socket color have different meanings. In particular, attribute G is generic and socket color G is green. Keep hybrid and transfigured names, levels with a maximum suffix, quality, corruption, built-in supports and socketed Abyss jewel effects. Preserve unknown positions as unknown.
 - Use the flask's horizontal coordinate for its slot, including tinctures. Older Members snapshots may have classified equipped flasks as inventory. Only recover a recognized slot when its ID and slot match equipped data from the same snapshot. Never infer equipment from a flask base type or from the position in an inventory array.
 
+## Public profiles
+
+Directory uses saved build fields only. Migration `0113` filters both current and historical public responses in the database. It leaves the original Members snapshots intact. Older public snapshots can lack flask slots, gem levels or Bloodline details when those were only available in private data. Character sync saves the Bloodline value in `passive_tree.alternateAscendancy` so public tree links can use it without the original character payload. The [security checklist](security-checklist.md) covers the public response tests.
+
 ## Repeatable checks
 
 The [Path of Building importer](https://github.com/PathOfBuildingCommunity/PathOfBuilding/blob/55021d35f0c4c60a34a5abc3408966fe219a4174/src/Classes/ImportTab.lua) is a useful cross-check for historical fields and socket indexing. Use the same revision for both sample checks. Keep upstream files outside version control.

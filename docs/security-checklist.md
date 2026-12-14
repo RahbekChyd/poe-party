@@ -25,6 +25,8 @@ This checklist is specific to the current PoE Party stack: Vite frontend, Supaba
 - Confirm group membership checks are enforced in the database, not only in the client.
 - Verify viewers cannot mutate strategies, gear suggestions, assignments, or group settings through direct API calls.
 - Confirm users cannot read snapshot rows, token rows, or derived history for groups they do not belong to.
+- Test public character details as both a guest and a member of an unrelated group. Check current and daily Directory responses and the separate build preview. Inventory and raw character and league-account payloads must be empty or absent. Exclude item IDs and notes from equipment, jewels and socketed items. Public tree links must omit account and character query parameters.
+- Confirm that switching a profile to group-only hides its previously public days. Keep authorized Members history intact. The database regression cases are in `supabase/tests/003_public_build_profile_projection.sql`, `028_public_poe2_character_builds.sql` and `029_public_poe1_character_builds.sql`.
 - Review service-role usage in edge functions and ensure user identity is revalidated before privileged reads or writes.
 - Re-check policies after every migration that adds a table, view, or function.
 

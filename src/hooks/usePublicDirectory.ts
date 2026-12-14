@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from '../lib/supabase'
 import { queryKeys } from '../lib/queryKeys'
+import { asRecord, readNumber, readString } from '../lib/parse-helpers'
 import type { CharacterProfileSnapshot } from '../lib/character-profile'
 import { normalizePoeGame, type PoeGame } from '../lib/poe-game'
 export interface PublicCharacterSearchResult {
@@ -109,6 +110,10 @@ function toPublicGroupSearchResult(row: Record<string, unknown>): PublicGroupSea
 }
 
 function toPublicCharacterDetail(row: Record<string, unknown>): PublicCharacterDetail {
+  const atlas = asRecord(row.atlas_tree)
+  const passive = asRecord(row.passive_tree)
+  const numbers = (value: unknown): number[] => Array.isArray(value) ? value.filter(Number.isFinite) : []
+  const sets = asRecord(passive.specialisations)
   return {
     id: String(row.id),
     user_id: String(row.user_id),
@@ -125,37 +130,31 @@ function toPublicCharacterDetail(row: Record<string, unknown>): PublicCharacterD
     level: row.level == null ? null : Number(row.level),
     visibility: row.visibility === 'public' ? 'public' : 'group_only',
     gear: Array.isArray(row.gear) ? row.gear : [],
-    inventory: Array.isArray(row.inventory) ? row.inventory : [],
+    // Keep the public view independent of private data, including during rollout.
+    inventory: [],
     jewels: Array.isArray(row.jewels) ? row.jewels : [],
-    passive_tree:
-      row.passive_tree && typeof row.passive_tree === 'object'
-        ? (row.passive_tree as CharacterProfileSnapshot['passive_tree'])
-        : {
-            url: null,
-            version: null,
-            hashes: [],
-            hashesEx: [],
-            masteryEffects: [],
-            jewelData: [],
-            classId: null,
-            ascendancyId: null,
-          },
-    atlas_tree:
-      row.atlas_tree && typeof row.atlas_tree === 'object'
-        ? (row.atlas_tree as CharacterProfileSnapshot['atlas_tree'])
-        : {
-            url: null,
-            hashes: [],
-            league: null,
-          },
-    raw_character:
-      row.raw_character && typeof row.raw_character === 'object'
-        ? (row.raw_character as Record<string, unknown>)
-        : {},
-    raw_league_account:
-      row.raw_league_account && typeof row.raw_league_account === 'object'
-        ? (row.raw_league_account as Record<string, unknown>)
-        : {},
+    passive_tree: {
+      url: readString(passive.url),
+      version: readString(passive.version),
+      classId: readNumber(passive.classId),
+      ascendancyId: readNumber(passive.ascendancyId),
+      hashes: numbers(passive.hashes),
+      hashesEx: numbers(passive.hashesEx),
+      masteryEffects: numbers(passive.masteryEffects),
+      jewelData: Array.isArray(passive.jewelData)
+        ? passive.jewelData.filter(entry => Array.isArray(entry?.subgraphNodeIds)) : [],
+      alternateAscendancy: readString(passive.alternateAscendancy),
+      ...(passive.specialisations != null && {
+        specialisations: { set1: numbers(sets.set1), set2: numbers(sets.set2), set3: numbers(sets.set3) },
+      }),
+    },
+    atlas_tree: {
+      url: readString(atlas.url),
+      hashes: numbers(atlas.hashes),
+      league: readString(atlas.league),
+    },
+    raw_character: {},
+    raw_league_account: {},
     last_synced_at: String(row.last_synced_at ?? new Date(0).toISOString()),
   }
 }
