@@ -157,12 +157,13 @@ for (const game of ['poe1', 'poe2'] as const) {
       await page.getByRole('option', { name: 'Path of Exile 2', exact: true }).click()
     }
     await create.getByRole('button', { name: /league/i }).click()
+    await expect(page.getByRole('option', { name: /^Other league/i })).toHaveCount(0)
     if (game === 'poe2') {
       const current = page.getByRole('group', { name: 'Current', exact: true })
       const permanent = page.getByRole('group', { name: 'Permanent', exact: true })
       await expect(current.getByRole('option', { name: founded.league, exact: true })).toBeVisible()
-      await expect(permanent.getByRole('option', { name: 'Early Access', exact: true })).toBeVisible()
-      await expect(permanent.getByRole('option', { name: 'HC Early Access', exact: true })).toBeVisible()
+      await expect(permanent.getByRole('option', { name: 'Standard', exact: true })).toBeVisible()
+      await expect(page.getByRole('option', { name: /early access/i })).toHaveCount(0)
     }
     await page.getByRole('option', { name: founded.league, exact: true }).click()
     await create.getByRole('button', { name: 'Create a party', exact: true }).click()
@@ -199,7 +200,7 @@ for (const marketAvailable of [true, false]) {
       ...covensWorkspace,
       name: 'League Recovery Party',
       game: 'poe2',
-      league: marketAvailable ? challengeLeague : 'Fixture Custom League',
+      league: marketAvailable ? challengeLeague : 'Standard',
     }
     await page.route('**/functions/v1/poe-public-leagues', route => {
       if (route.request().postDataJSON()?.game !== 'poe2') return route.fallback()
@@ -207,7 +208,7 @@ for (const marketAvailable of [true, false]) {
     })
     await page.route('**/api/ninja/poe2/api/economy/leagues', route => {
       if (!marketAvailable) return route.fulfill({ status: 503, json: { error: 'Economy leagues unavailable' } })
-      return route.fulfill({ json: [challengeLeague, `HC ${challengeLeague}`, 'Standard', 'Hardcore'].map(id => ({ id, name: id })) })
+      return route.fulfill({ json: [challengeLeague, `HC ${challengeLeague}`, 'Standard', 'Hardcore', 'Early Access', 'HC Early Access'].map(id => ({ id, name: id })) })
     })
     await page.route('**/rest/v1/groups?*', route => route.fulfill({ json: party }))
     const createCalls: unknown[] = []
@@ -229,25 +230,21 @@ for (const marketAvailable of [true, false]) {
     await expect(create.getByText('League is required', { exact: true })).toHaveCount(0)
     await leaguePicker.click()
     const permanentLeagues = page.getByRole('group', { name: 'Permanent', exact: true })
-    await expect(permanentLeagues.getByRole('option', { name: 'Standard', exact: true })).toBeVisible()
+    const standardLeague = permanentLeagues.getByRole('option', { name: 'Standard', exact: true })
+    await expect(standardLeague).toBeVisible()
     await expect(permanentLeagues.getByRole('option', { name: 'Hardcore', exact: true })).toBeVisible()
-    const customLeague = create.getByRole('textbox', { name: /league name/i })
-    await expect(customLeague).toHaveCount(0)
+    await expect(page.getByRole('option', { name: /early access|^Other league/i })).toHaveCount(0)
     if (marketAvailable) {
       const currentLeagues = page.getByRole('group', { name: 'Current', exact: true })
       await currentLeagues.getByRole('option', { name: challengeLeague, exact: true }).click()
     } else {
-      const otherLeague = page.getByRole('option', { name: /^Other league/ })
-      await otherLeague.click()
-      await customLeague.fill('Previous draft')
+      await standardLeague.click()
+      await expect(leaguePicker).toContainText('Standard')
       await selectGame('Path of Exile 1')
-      await expect(customLeague).toHaveCount(0)
       await selectGame('Path of Exile 2')
-      await expect(customLeague).toHaveCount(0)
+      await expect(leaguePicker).not.toContainText('Standard')
       await leaguePicker.click()
-      await otherLeague.click()
-      await expect(customLeague).toHaveValue('')
-      await customLeague.fill(party.league)
+      await standardLeague.click()
     }
     await create.getByRole('button', { name: 'Create a party', exact: true }).click()
     await expect(page.getByRole('heading', { name: `${party.name} is ready` })).toBeVisible()

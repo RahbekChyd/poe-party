@@ -19,15 +19,16 @@ export interface PoeLeagueOption {
 }
 
 const PUBLIC_PERMANENT_IDS = new Set(['Standard', 'Hardcore'])
-const POE2_PUBLIC_PERMANENT_IDS = new Set([...PUBLIC_PERMANENT_IDS, 'Early Access', 'HC Early Access'])
+export const POE2_EARLY_ACCESS_LEAGUE_IDS = new Set(['Early Access', 'HC Early Access'])
+const POE2_PUBLIC_PERMANENT_IDS = new Set([...PUBLIC_PERMANENT_IDS, ...POE2_EARLY_ACCESS_LEAGUE_IDS])
 const PERMANENT_IDS = new Set([...PUBLIC_PERMANENT_IDS, 'SSF Standard', 'SSF Hardcore'])
 
 function publicPermanentLeagueIds(game: PoeGame) {
   return game === 'poe2' ? POE2_PUBLIC_PERMANENT_IDS : PUBLIC_PERMANENT_IDS
 }
 
-export function getPermanentPoeLeagueOptions(game: PoeGame): PoeLeagueOption[] {
-  return Array.from(publicPermanentLeagueIds(game), (id) => ({ id, label: id, group: 'permanent' }))
+export function getPermanentPoeLeagueOptions(): PoeLeagueOption[] {
+  return Array.from(PUBLIC_PERMANENT_IDS, (id) => ({ id, label: id, group: 'permanent' }))
 }
 
 function isLeagueId(id: unknown): id is string {

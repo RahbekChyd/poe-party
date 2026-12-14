@@ -1,4 +1,6 @@
-Place portrait PNG files here using these exact names.
+This catalog contains Path of Exile 1 portraits. PoE2 uses the built-in gradient card with class or ascendancy initials until a game-specific portrait catalog is available.
+
+Place PoE1 portrait PNG files here using these exact names.
 
 Classes:
 - `classes/Marauder.png`

@@ -7,7 +7,7 @@ import { Header } from '@heroui/react/header'
 import { Modal } from '@heroui/react/modal'
 import { Spinner } from '@heroui/react/spinner'
 import { useCreateGroup } from '../../hooks/useGroups'
-import { getPermanentPoeLeagueOptions, usePoeLeagues, type PoeLeagueOption } from '../../hooks/usePoeLeagues'
+import { getPermanentPoeLeagueOptions, POE2_EARLY_ACCESS_LEAGUE_IDS, usePoeLeagues, type PoeLeagueOption } from '../../hooks/usePoeLeagues'
 import { CharacterPickerStep } from './CharacterPickerStep'
 import { POE_GAME_OPTIONS } from '../../lib/poe-game'
 import { FieldInput, FieldTextArea, ListBox, SelectField } from '../ui/heroui-native'
@@ -19,7 +19,6 @@ const schema = z.object({
 })
 
 type FormValues = z.infer<typeof schema>
-const OTHER_LEAGUE_KEY = '__other_league__'
 
 interface LeagueSection {
   title: string
@@ -34,7 +33,6 @@ interface CreateGroupModalProps {
 export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
   const createGroup = useCreateGroup()
   const [createdGroupId, setCreatedGroupId] = useState<string | null>(null)
-  const [isCustomLeague, setIsCustomLeague] = useState(false)
   const {
     register,
     handleSubmit,
@@ -42,8 +40,6 @@ export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
     resetField,
     control,
     watch,
-    setValue,
-    clearErrors,
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -57,13 +53,15 @@ export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
     data: fetchedLeagues,
     isLoading: leaguesLoading,
   } = usePoeLeagues(selectedGame)
-  const leagues = fetchedLeagues ?? getPermanentPoeLeagueOptions(selectedGame)
+  const availableLeagues = fetchedLeagues?.filter(
+    ({ id }) => selectedGame !== 'poe2' || !POE2_EARLY_ACCESS_LEAGUE_IDS.has(id),
+  )
+  const leagues = availableLeagues?.length ? availableLeagues : getPermanentPoeLeagueOptions()
 
   const handleClose = () => {
     reset()
     createGroup.reset()
     setCreatedGroupId(null)
-    setIsCustomLeague(false)
     onClose()
   }
 
@@ -123,7 +121,6 @@ export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
                           if (key !== 'poe1' && key !== 'poe2') return
                           onChange(key)
                           resetField('league')
-                          setIsCustomLeague(false)
                         }}
                         onBlur={onBlur}
                         isInvalid={!!errors.game}
@@ -141,59 +138,29 @@ export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
                   <Controller
                     name="league"
                     control={control}
-                    render={({ field: { value, onChange, onBlur, ref } }) => (
-                      <>
-                        <SelectField
-                          label="League"
-                          selectedKey={isCustomLeague ? OTHER_LEAGUE_KEY : value || null}
-                          onSelectionChange={(key) => {
-                            if (typeof key !== 'string') return
-                            const custom = key === OTHER_LEAGUE_KEY
-                            setIsCustomLeague(custom)
-                            setValue('league', custom ? '' : key, {
-                              shouldDirty: true,
-                              shouldTouch: true,
-                            })
-                            clearErrors('league')
-                          }}
-                          onBlur={onBlur}
-                          isDisabled={leaguesLoading}
-                          isInvalid={!isCustomLeague && !!errors.league}
-                          errorMessage={isCustomLeague ? undefined : errors.league?.message}
-                          popoverClassName="!max-h-64 overflow-y-auto overscroll-contain"
-                          popoverProps={{ shouldFlip: false }}
-                        >
-                          {leagueSections.map((section) => (
-                            <ListBox.Section key={section.title}>
-                              <Header>{section.title}</Header>
-                              {section.items.map((league) => (
-                                <ListBox.Item
-                                  key={league.id}
-                                  id={league.id}
-                                  textValue={league.label}
-                                >
-                                  {league.label}
-                                </ListBox.Item>
-                              ))}
-                            </ListBox.Section>
-                          ))}
-                          <ListBox.Item id={OTHER_LEAGUE_KEY} textValue="Other league…">
-                            Other league…
-                          </ListBox.Item>
-                        </SelectField>
-                        {isCustomLeague && (
-                          <FieldInput
-                            ref={ref}
-                            label="League name"
-                            placeholder="Enter the exact league name"
-                            value={value}
-                            onValueChange={onChange}
-                            onBlur={onBlur}
-                            isInvalid={!!errors.league}
-                            errorMessage={errors.league?.message}
-                          />
-                        )}
-                      </>
+                    render={({ field: { value, onChange, onBlur } }) => (
+                      <SelectField
+                        label="League"
+                        selectedKey={value || null}
+                        onSelectionChange={(key) => onChange(typeof key === 'string' ? key : '')}
+                        onBlur={onBlur}
+                        isDisabled={leaguesLoading}
+                        isInvalid={!!errors.league}
+                        errorMessage={errors.league?.message}
+                        popoverClassName="!max-h-64 overflow-y-auto overscroll-contain"
+                        popoverProps={{ shouldFlip: false }}
+                      >
+                        {leagueSections.map((section) => (
+                          <ListBox.Section key={section.title}>
+                            <Header>{section.title}</Header>
+                            {section.items.map((league) => (
+                              <ListBox.Item key={league.id} id={league.id} textValue={league.label}>
+                                {league.label}
+                              </ListBox.Item>
+                            ))}
+                          </ListBox.Section>
+                        ))}
+                      </SelectField>
                     )}
                   />
 
