@@ -34,7 +34,7 @@ function BossCarryBody({ service }: { service: PublicServiceRow }) {
               <>
                 <span className="text-default-400">·</span>
                 {boss.price_divine}
-                <DivineOrbIcon size={16} />
+                <DivineOrbIcon game={service.group_game} size={16} />
               </>
             ) : null}
           </span>
@@ -59,8 +59,8 @@ function MapCarryBody({ service }: { service: PublicServiceRow }) {
         {nonVoid ? (
           <Chip size="sm" variant="soft" className={CARD_CHIP_CLASS_NAME}>
             <span className="inline-flex items-center gap-1">
-              Non-void: {nonVoid}
-              <DivineOrbIcon size={16} />
+              {service.group_game === 'poe2' && d.variant === 'general' ? 'Price' : 'Non-void'}: {nonVoid}
+              <DivineOrbIcon game={service.group_game} size={16} />
             </span>
           </Chip>
         ) : null}
@@ -68,7 +68,7 @@ function MapCarryBody({ service }: { service: PublicServiceRow }) {
           <Chip size="sm" variant="soft" className={CARD_CHIP_CLASS_NAME}>
             <span className="inline-flex items-center gap-1">
               Void: {voidRange}
-              <DivineOrbIcon size={16} />
+              <DivineOrbIcon game={service.group_game} size={16} />
             </span>
           </Chip>
         ) : null}
@@ -106,7 +106,7 @@ function FiveWayBody({ service }: { service: PublicServiceRow }) {
           <Chip size="sm" variant="soft" className={CARD_CHIP_CLASS_NAME}>
             <span className="inline-flex items-center gap-1">
               {service.price_divine}
-              <DivineOrbIcon size={16} />
+              <DivineOrbIcon game={service.group_game} size={16} />
               <span className="text-default-400">/ {d.runs_per_bundle} runs</span>
             </span>
           </Chip>
@@ -143,7 +143,7 @@ function GoldRotaBody({ service }: { service: PublicServiceRow }) {
       <div className="flex flex-wrap gap-1.5">
         {service.price_divine != null ? (
           <Chip size="sm" variant="soft" className={CARD_CHIP_CLASS_NAME}>
-            <DivinePrice amount={service.price_divine} iconSize={12} />
+            <DivinePrice game={service.group_game} amount={service.price_divine} iconSize={12} />
           </Chip>
         ) : null}
         {d.maps_per_run ? (

@@ -1,5 +1,6 @@
 import { corsHeaders } from './cors.ts'
 import { PoeApiClient, type PoeLeague } from './poe-api-client.ts'
+import { getPoeRealm, type PoeGame } from './poe-game.ts'
 import { ensureFreshPoeAccessToken } from './poe-token-store.ts'
 import { requireAuthenticatedUser } from './request-auth.ts'
 import { createAdminClient } from './supabase-admin.ts'
@@ -10,6 +11,8 @@ interface FinderLeagueCache {
   public_fresh: boolean
   account_fresh: boolean
 }
+
+type FinderLeague = Omit<PoeLeague, 'realm'> & { realm?: string | null }
 
 function finderResponse(body: object, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -22,32 +25,39 @@ function finderResponse(body: object, status = 200) {
   })
 }
 
-export function eligibleFinderLeagueIds(leagues: PoeLeague[], now = Date.now()): string[] {
+export function eligibleFinderLeagueIds(leagues: FinderLeague[], game: PoeGame, now = Date.now()): string[] {
+  const realm = getPoeRealm(game)
   return [...new Set(leagues.filter((league) =>
     typeof league?.id === 'string' &&
     league.id.length > 0 &&
     league.id.length <= 200 &&
     league.id === league.id.trim() &&
-    (league.realm == null || league.realm === 'pc') &&
+    (league.realm == null || league.realm === realm) &&
     (league.startAt == null || Date.parse(league.startAt) <= now) &&
     (league.endAt == null || Date.parse(league.endAt) > now) &&
     (league.rules == null ||
       (Array.isArray(league.rules) && !league.rules.some(rule => rule?.id === 'NoParties'))) &&
-    !/^(?:HC )?SSF\b/i.test(league.id),
+    !/^(?:(?:HC|Hardcore) )?SSF\b/i.test(league.id) &&
+    (game === 'poe1' || !/\(PL\d+\)$/i.test(league.id)),
   ).map(({ id }) => id))]
 }
 
 async function loadFinderLeagueCache(
   admin: ReturnType<typeof createAdminClient>,
   userId: string | null,
+  game: PoeGame,
 ): Promise<FinderLeagueCache> {
-  const { data, error } = await admin.rpc('get_party_finder_league_directory', { p_user_id: userId })
+  const { data, error } = await admin.rpc('get_party_finder_league_directory', {
+    p_user_id: userId,
+    ...(game === 'poe2' && { p_game: game }),
+  })
   if (error || !data) throw new Error('Could not read the Finder league directory')
   return data as FinderLeagueCache
 }
 
 export async function finderLeagueDirectory(
   req: Request,
+  game: PoeGame,
   includeAccount: boolean,
   suggestCharacter: boolean,
   loadPublicLeagues: () => Promise<PoeLeague[]>,
@@ -56,8 +66,9 @@ export async function finderLeagueDirectory(
   if (user instanceof Response) return user
 
   const userId = user?.id ?? null
+  const accountLeagueUserId = game === 'poe1' ? userId : null
   const admin = createAdminClient()
-  const cached = await loadFinderLeagueCache(admin, userId)
+  const cached = await loadFinderLeagueCache(admin, accountLeagueUserId, game)
   let accountClient: Promise<PoeApiClient> | undefined
   const getAccountClient = (id: string) => {
     accountClient ??= ensureFreshPoeAccessToken(id).then(token => new PoeApiClient(token))
@@ -72,8 +83,9 @@ export async function finderLeagueDirectory(
       (Date.parse(b?.startAt ?? '') || 0) - (Date.parse(a?.startAt ?? '') || 0),
     )
     const { error } = await admin.rpc('sync_party_finder_public_leagues', {
-      p_leagues: eligibleFinderLeagueIds(ordered),
+      p_leagues: eligibleFinderLeagueIds(ordered, game),
       p_verified_at: observedAt,
+      ...(game === 'poe2' && { p_game: game }),
     })
     if (error) throw new Error('Could not refresh public Finder leagues')
   }
@@ -84,18 +96,20 @@ export async function finderLeagueDirectory(
     const { leagues } = await client.getAccountLeagues()
     const { error } = await admin.rpc('sync_party_finder_account_leagues', {
       p_user_id: id,
-      p_leagues: eligibleFinderLeagueIds(leagues),
+      p_leagues: eligibleFinderLeagueIds(leagues, 'poe1'),
       p_verified_at: observedAt,
     })
     if (error) throw new Error('Could not refresh account Finder leagues')
   }
 
+  const needsPublicRefresh = !cached.public_fresh
+  const needsAccountRefresh = accountLeagueUserId != null && !cached.account_fresh
   const [publicRefresh, accountRefresh] = await Promise.allSettled([
-    cached.public_fresh ? undefined : refreshPublicLeagues(),
-    userId && !cached.account_fresh ? refreshAccountLeagues(userId) : undefined,
+    needsPublicRefresh ? refreshPublicLeagues() : undefined,
+    needsAccountRefresh ? refreshAccountLeagues(accountLeagueUserId) : undefined,
   ])
-  const refreshed = !cached.public_fresh || (userId && !cached.account_fresh)
-    ? await loadFinderLeagueCache(admin, userId)
+  const refreshed = needsPublicRefresh || needsAccountRefresh
+    ? await loadFinderLeagueCache(admin, accountLeagueUserId, game)
     : cached
   const accountUnavailable = accountRefresh.status === 'rejected'
   const accountLeagues = accountUnavailable ? [] : refreshed.account_leagues
@@ -112,7 +126,7 @@ export async function finderLeagueDirectory(
   let suggestedLeague: string | null = null
   if (userId && suggestCharacter && !accountUnavailable && leagues.length) {
     try {
-      const { characters } = await (await getAccountClient(userId)).getCharacters()
+      const { characters } = await (await getAccountClient(userId)).getCharacters(getPoeRealm(game))
       const league = characters.find(character => character.current)?.league
       suggestedLeague = leagues.find(option => option.id === league)?.id ?? null
     } catch {

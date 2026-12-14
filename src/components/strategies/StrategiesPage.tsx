@@ -58,6 +58,7 @@ function OwnedStrategyCard({
   threadPriceMap,
   threadIconMap,
   fmt,
+  showsBenchmarks,
   showsPoe1PlanningFields,
 }: {
   strategy: Strategy
@@ -72,6 +73,7 @@ function OwnedStrategyCard({
   threadPriceMap: Map<string, number | null>
   threadIconMap: Map<string, ThreadEntry['icon']>
   fmt: (chaos: number) => string
+  showsBenchmarks: boolean
   showsPoe1PlanningFields: boolean
 }) {
   const diffChip = DIFFICULTY_CHIP[strategy.difficulty] ?? DIFFICULTY_CHIP.normal
@@ -135,9 +137,11 @@ function OwnedStrategyCard({
                 ) : null}
               </Chip>
             ) : null}
-            <Chip size="sm" variant="soft" color={rateColor}>
-              {strategyRate ? `${fmt(strategyRate.chaosPerHour)}/hr` : 'No data'}
-            </Chip>
+            {showsBenchmarks && (
+              <Chip size="sm" variant="soft" color={rateColor}>
+                {strategyRate ? `${fmt(strategyRate.chaosPerHour)}/hr` : 'No data'}
+              </Chip>
+            )}
             <StrategyMetadataBadges
               metadata={strategy.content_metadata}
               includeVerified={false}
@@ -203,6 +207,7 @@ function PublicStrategyCard({
   threadPriceMap,
   threadIconMap,
   fmt,
+  showsBenchmarks,
   showsPoe1PlanningFields,
 }: {
   strategy: PublicStrategy
@@ -215,6 +220,7 @@ function PublicStrategyCard({
   threadPriceMap: Map<string, number | null>
   threadIconMap: Map<string, ThreadEntry['icon']>
   fmt: (chaos: number) => string
+  showsBenchmarks: boolean
   showsPoe1PlanningFields: boolean
 }) {
   const [expanded, setExpanded] = useState(false)
@@ -253,11 +259,13 @@ function PublicStrategyCard({
                 Yours
               </Chip>
             ) : null}
-            <Chip size="sm" variant="soft" color={benchmarkColor}>
-              {strategy.benchmark_chaos_per_hour == null
-                ? 'No benchmark'
-                : `${fmt(strategy.benchmark_chaos_per_hour)}/hr`}
-            </Chip>
+            {showsBenchmarks && (
+              <Chip size="sm" variant="soft" color={benchmarkColor}>
+                {strategy.benchmark_chaos_per_hour == null
+                  ? 'No benchmark'
+                  : `${fmt(strategy.benchmark_chaos_per_hour)}/hr`}
+              </Chip>
+            )}
             {showsPoe1PlanningFields && strategy.map_cost != null ? (
               <Chip size="sm" variant="soft">
                 ~{fmt(strategy.map_cost)}/map
@@ -275,7 +283,7 @@ function PublicStrategyCard({
           </div>
           <p className="text-default-500 mt-1 text-xs">
             {strategy.group_name} · {strategy.group_league}
-            {strategy.benchmark_sample_count > 0
+            {showsBenchmarks && strategy.benchmark_sample_count > 0
               ? ` · ${strategy.benchmark_sample_count.toLocaleString()} benchmark ${strategy.benchmark_sample_count === 1 ? 'sample' : 'samples'}`
               : ''}
           </p>
@@ -417,7 +425,7 @@ export function StrategiesPage() {
   const { mutate: deleteStrategy, isPending: unsubscribePending, isError: unsubscribeFailed } = useDeleteStrategy()
   const currentStrategyId = useCurrentStrategyId(activeGroupId)
   const { mutate: setCurrentStrategy, isPending: settingCurrent, isError: setCurrentFailed } = useSetCurrentStrategy()
-  const { data: strategyEconomy } = useStrategyHourlyEstimates(activeGroupId)
+  const { data: strategyEconomy } = useStrategyHourlyEstimates(capabilities?.supportsGroupEconomy ? activeGroupId : null)
   const [stageFilter, setStageFilter] = useState<StageFilter>('all')
   const [librarySearch, setLibrarySearch] = useState('')
   const [publicSearch, setPublicSearch] = useState('')
@@ -438,7 +446,7 @@ export function StrategiesPage() {
   const display = useCurrencyStore((state) => state.display)
   const threadMarket = useThreadData(activeLeague, game ?? 'poe1')
   const { data: threadData, marketLeague } = threadMarket
-  const { data: ninjaData } = useNinjaPrices(game === 'poe2' ? activeLeague : marketLeague, game ?? 'poe1')
+  const { data: ninjaData } = useNinjaPrices(capabilities?.supportsMapInvestmentPlanning ? marketLeague : null, game ?? 'poe1')
   const divinePrice = ninjaData?.divinePrice ?? null
 
   const threadPriceMap = useMemo(
@@ -473,6 +481,7 @@ export function StrategiesPage() {
   )
 
   const fmt = (chaos: number): string => formatCurrencyAmount(chaos, divinePrice == null ? 'chaos' : display, divinePrice ?? 1)
+  const showsBenchmarks = !!capabilities?.supportsGroupEconomy
   const showsPoe1PlanningFields = !!capabilities?.supportsMapInvestmentPlanning
 
   const handleSubscribe = (strategyId: string) => {
@@ -513,6 +522,7 @@ export function StrategiesPage() {
         threadPriceMap={threadPriceMap}
         threadIconMap={threadIconMap}
         fmt={fmt}
+        showsBenchmarks={showsBenchmarks}
         showsPoe1PlanningFields={showsPoe1PlanningFields}
       />
     )
@@ -649,6 +659,7 @@ export function StrategiesPage() {
                   threadPriceMap={threadPriceMap}
                   threadIconMap={threadIconMap}
                   fmt={fmt}
+                  showsBenchmarks={showsBenchmarks}
                   showsPoe1PlanningFields={showsPoe1PlanningFields}
                 />
               ))}

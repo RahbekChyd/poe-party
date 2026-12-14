@@ -31,7 +31,7 @@ import {
   AVAILABILITY_OPTIONS,
   REGION_OPTIONS,
   SERVICE_TYPE_COLOUR_CLASSES,
-  SERVICE_TYPE_OPTIONS,
+  getServiceTypeOptions,
   buildDefaultDetails,
   buildDefaultWhisperTemplate,
   regionToQuery,
@@ -41,6 +41,7 @@ import {
   type ServiceVisibility,
 } from '../../lib/service-types'
 import { cn } from '../../lib/utils'
+import type { PoeGame } from '../../lib/poe-game'
 const availabilitySchema = z.enum(['available', 'busy', 'offline'])
 const visibilitySchema = z.enum(['group_only', 'public'])
 
@@ -248,13 +249,14 @@ function SelectField({ children, description, label, ...props }: SelectFieldProp
 }
 
 interface Props {
+  game: PoeGame
   isOpen: boolean
   onClose: () => void
 }
 
 type Step = 'type' | 'common' | 'details'
 
-export function CreateServiceModal({ isOpen, onClose }: Props) {
+export function CreateServiceModal({ game, isOpen, onClose }: Props) {
   const activeGroupId = useGroupStore((s) => s.activeGroupId)
   const { data: profile } = useMyProfile()
   const { mutate: createService, isPending } = useCreateService()
@@ -307,7 +309,7 @@ export function CreateServiceModal({ isOpen, onClose }: Props) {
 
   function pickType(type: ServiceType) {
     setValue('service_type', type)
-    setValue('details', buildDefaultDetails(type) as FormValues['details'])
+    setValue('details', buildDefaultDetails(type, game) as FormValues['details'])
     setValue('price_divine', null)
     setStep('common')
   }
@@ -394,9 +396,10 @@ export function CreateServiceModal({ isOpen, onClose }: Props) {
               </Modal.Header>
 
               <Modal.Body key={step} className="@container mt-0 min-h-0 min-w-0 gap-4 overflow-y-auto overscroll-contain">
-                {step === 'type' ? <StepType onPick={pickType} /> : null}
+                {step === 'type' ? <StepType game={game} onPick={pickType} /> : null}
                 {step === 'common' ? (
                   <StepCommon
+                    game={game}
                     form={form}
                     register={register}
                     control={control}
@@ -404,7 +407,7 @@ export function CreateServiceModal({ isOpen, onClose }: Props) {
                     ignPlaceholder={profile?.poe_account_name ?? 'YourIGN'}
                   />
                 ) : null}
-                {step === 'details' ? <StepDetails type={currentType} form={form} /> : null}
+                {step === 'details' ? <StepDetails game={game} type={currentType} form={form} /> : null}
               </Modal.Body>
 
               <Modal.Footer className="mt-0 shrink-0 flex-wrap">
@@ -430,10 +433,10 @@ export function CreateServiceModal({ isOpen, onClose }: Props) {
   )
 }
 
-function StepType({ onPick }: { onPick: (type: ServiceType) => void }) {
+function StepType({ game, onPick }: { game: PoeGame; onPick: (type: ServiceType) => void }) {
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-      {SERVICE_TYPE_OPTIONS.map((option) => {
+      {getServiceTypeOptions(game).map((option) => {
         const Icon = option.icon
         return (
           <Card key={option.id} className="hover:bg-default-100 transition-colors">
@@ -461,12 +464,14 @@ function StepType({ onPick }: { onPick: (type: ServiceType) => void }) {
 }
 
 function StepCommon({
+  game,
   form,
   register,
   control,
   errors,
   ignPlaceholder,
 }: {
+  game: PoeGame
   form: ServiceForm
   register: ServiceForm['register']
   control: ServiceForm['control']
@@ -482,7 +487,7 @@ function StepCommon({
     <div className="flex flex-col gap-4">
       <FieldInput
         label="Title"
-        placeholder="e.g. Aul's Crypt boss kills — cheap & fast"
+        placeholder={game === 'poe2' ? 'e.g. Waystone clears' : "e.g. Aul's Crypt boss kills — cheap & fast"}
         isInvalid={!!errors.title}
         errorMessage={errors.title?.message}
         {...register('title')}
@@ -589,9 +594,9 @@ function StepCommon({
   )
 }
 
-function StepDetails({ type, form }: { type: ServiceType; form: ServiceForm }) {
+function StepDetails({ game, type, form }: { game: PoeGame; type: ServiceType; form: ServiceForm }) {
   if (type === 'boss_carry') return <BossDetailsFields form={form} />
-  if (type === 'map_carry') return <MapDetailsFields form={form} />
+  if (type === 'map_carry') return <MapDetailsFields form={form} showValdoOptions={game === 'poe1'} />
   if (type === 'five_way_host') return <FiveWayDetailsFields form={form} />
   return <GoldRotaDetailsFields form={form} />
 }
@@ -757,7 +762,7 @@ function ServicePriceInput({ form, label }: { form: ServiceForm; label: string }
   )
 }
 
-function MapDetailsFields({ form }: { form: ServiceForm }) {
+function MapDetailsFields({ form, showValdoOptions }: { form: ServiceForm; showValdoOptions: boolean }) {
   const { control, register } = form
   const {
     fields: extraFields,
@@ -783,7 +788,7 @@ function MapDetailsFields({ form }: { form: ServiceForm }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <Controller
+      {showValdoOptions && <Controller
         control={control}
         name="details.variant"
         render={({ field }) => (
@@ -803,23 +808,23 @@ function MapDetailsFields({ form }: { form: ServiceForm }) {
             </ListBox.Item>
           </SelectField>
         )}
-      />
+      />}
 
       <div>
-        <p className="text-foreground mb-2 text-sm font-medium">Non-void pricing</p>
+        <p className="text-foreground mb-2 text-sm font-medium">{showValdoOptions ? 'Non-void pricing' : 'Map pricing'}</p>
         <div className="grid grid-cols-2 gap-3">
           <DivineInput label="Min (div)" form={form} name="details.price_non_void_min_divine" />
           <DivineInput label="Max (div)" form={form} name="details.price_non_void_max_divine" />
         </div>
       </div>
 
-      <div>
+      {showValdoOptions && <div>
         <p className="text-foreground mb-2 text-sm font-medium">Void pricing</p>
         <div className="grid grid-cols-2 gap-3">
           <DivineInput label="Min (div)" form={form} name="details.price_void_min_divine" />
           <DivineInput label="Max (div)" form={form} name="details.price_void_max_divine" />
         </div>
-      </div>
+      </div>}
 
       <FieldInput
         label="Refund policy"

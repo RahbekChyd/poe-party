@@ -1,4 +1,5 @@
 import type { FinderListing } from './usePartyFinder'
+import type { PoeGame } from '../../lib/poe-game'
 
 interface FinderPlayTime {
   days: number[]
@@ -68,6 +69,14 @@ export const finderLanguages = [
 ]
 
 export const listingRoles = [...finderRoles, ...retiredFinderRoles]
+
+const poe2RoleIds = new Set(['carry', 'mapper', 'bosser', 'debuff_support', 'trader', 'flexible'])
+export const poe2FinderRoles = listingRoles.filter(({ id }) => poe2RoleIds.has(id))
+
+export function finderRoleOptions(game: PoeGame, includeRetired = false) {
+  if (game === 'poe2') return poe2FinderRoles
+  return includeRetired ? listingRoles : finderRoles
+}
 
 const legacyRegionNames = new Map(Object.entries({
   na: 'north_america',

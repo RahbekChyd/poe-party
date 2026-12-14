@@ -31,9 +31,9 @@ SELECT pg_temp.version_group(n), pg_temp.version_user(n), 'admin' FROM generate_
 INSERT INTO public.group_members (group_id, user_id, role) VALUES
   (pg_temp.version_group(1), pg_temp.version_user(7), 'viewer'),
   (pg_temp.version_group(2), pg_temp.version_user(7), 'viewer');
-INSERT INTO public.party_finder_public_leagues (singleton, leagues, verified_at)
-VALUES (true, ARRAY['Public Version League', 'Other Public League'], clock_timestamp())
-ON CONFLICT (singleton) DO UPDATE SET leagues = excluded.leagues, verified_at = excluded.verified_at;
+SELECT public.sync_party_finder_public_leagues(
+  ARRAY['Public Version League', 'Other Public League'], clock_timestamp()
+);
 INSERT INTO public.strategies (id, group_id, name, description, visibility, created_by) VALUES
   (pg_temp.version_strategy(1), pg_temp.version_group(1), 'Shared Strongboxes', 'Original setup notes', 'public', pg_temp.version_user(1)),
   (pg_temp.version_strategy(2), pg_temp.version_group(1), 'Private setup', NULL, 'group_only', pg_temp.version_user(1)),

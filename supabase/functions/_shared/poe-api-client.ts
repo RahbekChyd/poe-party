@@ -124,8 +124,9 @@ export class PoeApiClient {
     return this.fetch(`${characterPath(realm)}/${encodeURIComponent(name)}`)
   }
 
-  async getAccountLeagues(signal?: AbortSignal): Promise<{ leagues: PoeLeague[] }> {
-    return this.fetch('/account/leagues', undefined, signal)
+  async getAccountLeagues(signal?: AbortSignal, realm?: PoeRealm): Promise<{ leagues: PoeLeague[] }> {
+    const path = realm === 'poe2' ? '/account/leagues/poe2' : '/account/leagues'
+    return this.fetch(path, undefined, signal)
   }
 
   async getLeagueAccount(
@@ -168,6 +169,7 @@ export interface PoeCharacter {
 export interface PoeCharacterDetail extends PoeCharacter {
   items?: PoeItem[]
   equipment?: PoeItem[]
+  skills?: PoeItem[]
   inventory?: PoeItem[]
   jewels?: PoeItem[]
   guardian?: PoeItem[]
@@ -182,6 +184,7 @@ export interface PoeCharacterDetail extends PoeCharacter {
     pantheon_minor?: string
     alternate_ascendancy?: string | number
     skill_overrides?: Record<string, unknown>
+    specialisations?: Partial<Record<'set1' | 'set2' | 'set3', number[]>>
   }
   metadata?: {
     version?: string
@@ -265,6 +268,7 @@ export interface PoeItem {
   frameType: number
   frameTypeId?: string
   icon: string
+  socketedIcon?: string
   socketedItems?: PoeItem[]
   stackSize?: number
   maxStackSize?: number
@@ -273,6 +277,7 @@ export interface PoeItem {
   synthesised?: boolean
   influences?: Record<string, boolean>
   sockets?: { group: number; attr?: string; sColour?: string }[]
+  gemSockets?: string[]
   properties?: { name: string; values: [string, number][] }[]
   requirements?: { name: string; values: [string, number][] }[]
   implicitMods?: import('./poe-item-mods.ts').PoeItemMod[]
@@ -280,6 +285,8 @@ export interface PoeItem {
   craftedMods?: string[]
   fracturedMods?: string[]
   enchantMods?: string[]
+  runeMods?: import('./poe-item-mods.ts').PoeItemMod[]
+  bondedMods?: import('./poe-item-mods.ts').PoeItemMod[]
   veiledMods?: string[]
   scourgeMods?: string[]
   veiled?: boolean

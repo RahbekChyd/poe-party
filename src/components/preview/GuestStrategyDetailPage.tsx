@@ -73,12 +73,14 @@ export function GuestStrategyDetailPage() {
         <Chip size="sm" variant="soft">
           {diffChip.label}
         </Chip>
-        <Chip size="sm" variant="soft">
-          {strategy.benchmark_chaos_per_hour == null
-            ? 'No benchmark yet'
-            : `${fmt(strategy.benchmark_chaos_per_hour)}/hr`}
-        </Chip>
-        {strategy.benchmark_sample_count > 0 ? (
+        {capabilities.supportsGroupEconomy && (
+          <Chip size="sm" variant="soft">
+            {strategy.benchmark_chaos_per_hour == null
+              ? 'No benchmark yet'
+              : `${fmt(strategy.benchmark_chaos_per_hour)}/hr`}
+          </Chip>
+        )}
+        {capabilities.supportsGroupEconomy && strategy.benchmark_sample_count > 0 ? (
           <Chip size="sm" variant="soft">
             {strategy.benchmark_sample_count} benchmark sample
             {strategy.benchmark_sample_count === 1 ? '' : 's'}

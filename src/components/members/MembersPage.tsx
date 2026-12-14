@@ -21,8 +21,8 @@ import {
 import { useActiveCharacters, useLatestSnapshots } from '../../hooks/useSnapshots'
 import { useMyCharacters, useSetActiveCharacter } from '../../hooks/useCharacters'
 import { useCharacterSyncFlow } from '../../hooks/useCharacterSyncFlow'
-import { formatRelativeTimestamp, getAscendancyLabel } from '../../lib/character-profile'
-import { getPoePortraitImagePath } from '../../lib/poe-class-art'
+import { formatRelativeTimestamp } from '../../lib/character-profile'
+import { getPoePortrait } from '../../lib/poe-class-art'
 import {
   useCharacterProfileDailySnapshotDetail,
   useCharacterProfileDailySnapshotSummaries,
@@ -318,9 +318,11 @@ export function MembersPage() {
   const selectedRoleChip = selectedMember
     ? (ROLE_CHIP[selectedMember.role] ?? ROLE_CHIP.viewer)
     : null
-  const selectedAscendancy = selectedChar
-    ? getAscendancyLabel(selectedChar.class, selectedChar.ascendancy_class, game ?? 'poe1')
+  const selectedPortrait = selectedChar
+    ? getPoePortrait(selectedChar.class, selectedChar.ascendancy_class, game ?? 'poe1')
     : null
+  const selectedClass = selectedPortrait?.className
+  const selectedAscendancy = selectedPortrait?.ascendancy
   const { data: selectedProfileDailySummaries = [], isLoading: profileHistoryLoading } =
     useCharacterProfileDailySnapshotSummaries(
       activeGroupId,
@@ -511,9 +513,7 @@ export function MembersPage() {
                     {char && (
                       <div className="mt-2">
                         <AscendancyArt
-                          ascendancy={getAscendancyLabel(char.class, char.ascendancy_class, game ?? 'poe1')}
-                          poeClass={char.class}
-                          imagePath={getPoePortraitImagePath(char.class, char.ascendancy_class, game ?? 'poe1')}
+                          portrait={getPoePortrait(char.class, char.ascendancy_class, game ?? 'poe1')}
                           heightClass="h-20"
                         />
                       </div>
@@ -565,7 +565,7 @@ export function MembersPage() {
                       </h2>
                       <p className="text-default-500 wrap-anywhere mt-1 text-sm">
                         {selectedChar
-                          ? `${selectedChar.name} · ${selectedChar.class} · Level ${selectedChar.level}`
+                          ? [selectedChar.name, selectedClass, `Level ${selectedChar.level}`].filter(Boolean).join(' · ')
                           : selectedMember.user.poe_account_name}
                       </p>
                     </div>
@@ -590,9 +590,9 @@ export function MembersPage() {
                           {selectedProfile.visibility === 'public' ? 'Public profile' : 'Group-only profile'}
                         </Chip>
                       )}
-                      {selectedChar && (
+                      {selectedClass && (
                         <Chip className="shrink-0" size="sm" variant="soft">
-                          {selectedChar.class}
+                          {selectedClass}
                         </Chip>
                       )}
                       {selectedAscendancy && (

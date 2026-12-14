@@ -15,6 +15,8 @@ describe('PoE capability boundaries', () => {
       supportsGroupEconomy: true,
       supportsAtlasTree: true,
       supportsOptimizer: true,
+      supportsPartyRuns: true,
+      supportsPartyRunLogImport: true,
     })
     expect(poe2).toMatchObject({
       supportsStashSnapshots: false,
@@ -22,6 +24,8 @@ describe('PoE capability boundaries', () => {
       supportsAtlasTree: false,
       supportsOptimizer: false,
       supportsMarketOverview: true,
+      supportsPartyRuns: true,
+      supportsPartyRunLogImport: false,
     })
   })
 

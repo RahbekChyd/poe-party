@@ -24,6 +24,7 @@ import { ArrowLeft, Trash2 } from 'lucide-react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Route } from '../../routes/dashboard/services/$serviceId'
 import { useDeleteService, useOwnedService, useUpdateService } from '../../hooks/useServices'
+import { useActiveGroupContext } from '../../hooks/useGroups'
 import { useServiceAvailabilityControl } from '../../hooks/useServiceAvailabilityControl'
 import {
   REGION_OPTIONS,
@@ -178,6 +179,7 @@ export function ServiceDetailPage() {
   const { serviceId } = Route.useParams()
   const navigate = useNavigate()
   const { data: service, isLoading, isError, refetch } = useOwnedService(serviceId)
+  const { game: serviceGame, league: serviceLeague } = useActiveGroupContext(service?.group_id)
   const updateService = useUpdateService()
   const deleteService = useDeleteService()
   const {
@@ -439,6 +441,7 @@ export function ServiceDetailPage() {
           setServicePrice={setPriceDivine}
           modExclusions={modExclusions}
           setModExclusions={setModExclusions}
+          allowValdo={serviceGame === 'poe1' || (service.details.service_type === 'map_carry' && service.details.variant === 'valdo')}
         />
       ) : null}
 
@@ -468,8 +471,8 @@ export function ServiceDetailPage() {
           mod_exclusions: modExclusions,
           details: details ?? service.details,
           group_name: '',
-          group_game: 'poe1',
-          group_league: '',
+          group_game: serviceGame ?? 'poe1',
+          group_league: serviceLeague ?? '',
           owner_name: '',
         }}
       />
@@ -484,6 +487,7 @@ function ServiceSpecificEditor({
   setServicePrice,
   modExclusions,
   setModExclusions,
+  allowValdo,
 }: {
   details: ServiceDetails
   setDetails: Dispatch<SetStateAction<ServiceDetails | null>>
@@ -491,6 +495,7 @@ function ServiceSpecificEditor({
   setServicePrice: (value: string) => void
   modExclusions: string[]
   setModExclusions: Dispatch<SetStateAction<string[]>>
+  allowValdo: boolean
 }) {
   return (
     <Card>
@@ -505,6 +510,7 @@ function ServiceSpecificEditor({
             setDetails={setDetails}
             modExclusions={modExclusions}
             setModExclusions={setModExclusions}
+            allowValdo={allowValdo}
           />
         ) : null}
         {details.service_type === 'five_way_host' ? (
@@ -705,15 +711,18 @@ function MapCarryEditor({
   setDetails,
   modExclusions,
   setModExclusions,
+  allowValdo,
 }: {
   details: Extract<ServiceDetails, { service_type: 'map_carry' }>
   setDetails: Dispatch<SetStateAction<ServiceDetails | null>>
   modExclusions: string[]
   setModExclusions: Dispatch<SetStateAction<string[]>>
+  allowValdo: boolean
 }) {
+  const showVoidPricing = allowValdo || details.price_void_min_divine != null || details.price_void_max_divine != null
   return (
     <div className="flex flex-col gap-4">
-      <SelectField
+      {allowValdo && <SelectField
         label="Variant"
         selectedKey={details.variant}
         onSelectionChange={(value) => {
@@ -726,29 +735,29 @@ function MapCarryEditor({
         <ListBox.Item id="general" textValue="General maps">
           General maps
         </ListBox.Item>
-      </SelectField>
+      </SelectField>}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <PriceInput
-          label="Non-void min (div)"
+          label={allowValdo ? 'Non-void min (div)' : 'Min (div)'}
           value={details.price_non_void_min_divine}
           onChange={(value) => setDetails({ ...details, price_non_void_min_divine: value })}
         />
         <PriceInput
-          label="Non-void max (div)"
+          label={allowValdo ? 'Non-void max (div)' : 'Max (div)'}
           value={details.price_non_void_max_divine}
           onChange={(value) => setDetails({ ...details, price_non_void_max_divine: value })}
         />
-        <PriceInput
+        {showVoidPricing && <PriceInput
           label="Void min (div)"
           value={details.price_void_min_divine}
           onChange={(value) => setDetails({ ...details, price_void_min_divine: value })}
-        />
-        <PriceInput
+        />}
+        {showVoidPricing && <PriceInput
           label="Void max (div)"
           value={details.price_void_max_divine}
           onChange={(value) => setDetails({ ...details, price_void_max_divine: value })}
-        />
+        />}
       </div>
 
       <FieldInput

@@ -234,12 +234,9 @@ export function ProductHomePage() {
                 </p>
               </div>
               <div>
-                <h3 className="flex flex-wrap items-baseline gap-2 font-semibold">
-                  Path of Exile 2 <span className="text-info text-xs font-medium">Beta</span>
-                </h3>
+                <h3 className="font-semibold">Path of Exile 2</h3>
                 <p className="text-default-500 mt-2 text-sm leading-relaxed">
-                  Sync your characters, share strategy notes, and exchange gear suggestions in a
-                  league workspace where beta access is available.
+                  Find teammates, sync your characters and skills, and share strategies and gear suggestions.
                 </p>
               </div>
             </div>

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, groupId, test, userId } from './fixture'
-import { covensWorkspace, mockApp as mockWorkspaceApp } from './ui-data'
+import { covensWorkspace, mockApp as mockWorkspaceApp, poe2GroupId } from './ui-data'
 import type { PartyRunContribution, PartyRunSession } from '../../src/components/party-runs/usePartyRuns'
 import type { PartyRunLogReview } from '../../src/lib/party-run-log'
 
@@ -375,52 +375,66 @@ test('a party records and reviews a run without sending the client log', async (
     .toContainText(/Time in maps\s*1 min/)
 })
 
-test('a one-member legacy workspace can start and save a manual recap', async ({ page }) => {
-  await mockApp(page, 'poe1', [], { workspaces: [{ ...covensWorkspace, is_solo: true }] })
-  let run: PartyRunSession | undefined
-  const deprecatedRequests: string[] = []
-  page.on('request', request => {
-    if (request.url().endsWith('/party_run_pilot_enabled')) deprecatedRequests.push(request.url())
-  })
-  await page.route('**/rest/v1/rpc/list_party_run_sessions', route => route.fulfill({ json: run ? [run] : [] }))
-  await page.route('**/rest/v1/rpc/start_party_run_session', route => {
-    const body = route.request().postDataJSON()
-    expect(body.p_participant_ids).toEqual([userId])
-    expect(body.p_recorder_id).toBe(userId)
-    expect(body.p_group_id).toBe(groupId)
-    run = {
-      id: body.p_session_id, ...runWorkspace, recorder_id: userId,
-      participant_ids: [userId], strategy_context: null,
-      started_at: runStart, finished_at: null, status: 'active', review_summary: null,
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`a one-member ${game} workspace can start and save a manual recap`, async ({ page }) => {
+    const workspace = game === 'poe1' ? { ...covensWorkspace, is_solo: true } : {
+      ...covensWorkspace, id: poe2GroupId, game, league: 'Fixture League 2',
     }
-    return route.fulfill({ json: run })
-  })
-  await page.route('**/rest/v1/rpc/finish_party_run_session', route => {
-    if (!run) throw new Error('Expected an active run')
-    run = { ...run, status: 'review', finished_at: runFinish }
-    return route.fulfill({ json: run })
-  })
-  await page.route('**/rest/v1/rpc/save_party_run_review', route => {
-    if (!run) throw new Error('Expected a reviewed run')
-    const body = route.request().postDataJSON()
-    expect(body.p_summary).toEqual({ version: 1, source: 'manual', reported_map_count: 2, reported_minutes: 8 })
-    run = { ...run, status: 'completed', review_summary: body.p_summary }
-    return route.fulfill({ json: run })
-  })
+    await mockApp(page, 'poe1', [], { workspaces: [workspace] })
+    let run: PartyRunSession | undefined
+    const unexpectedRequests: string[] = []
+    page.on('request', request => {
+      const url = request.url()
+      if (url.endsWith('/party_run_pilot_enabled') ||
+        (game === 'poe2' && /\/rpc\/(import_party_run_session|get_party_run_weekly|get_party_run_pilot)$/.test(url))) {
+        unexpectedRequests.push(url)
+      }
+    })
+    await page.route('**/rest/v1/rpc/list_party_run_sessions', route => route.fulfill({ json: run ? [run] : [] }))
+    await page.route('**/rest/v1/rpc/start_party_run_session', route => {
+      const body = route.request().postDataJSON()
+      expect(body.p_participant_ids).toEqual([userId])
+      expect(body.p_recorder_id).toBe(userId)
+      expect(body.p_group_id).toBe(workspace.id)
+      run = {
+        id: body.p_session_id, group_id: workspace.id, game, league: workspace.league, recorder_id: userId,
+        participant_ids: [userId], strategy_context: null,
+        started_at: runStart, finished_at: null, status: 'active', review_summary: null,
+      }
+      return route.fulfill({ json: run })
+    })
+    await page.route('**/rest/v1/rpc/finish_party_run_session', route => {
+      if (!run) throw new Error('Expected an active run')
+      run = { ...run, status: 'review', finished_at: runFinish }
+      return route.fulfill({ json: run })
+    })
+    await page.route('**/rest/v1/rpc/save_party_run_review', route => {
+      if (!run) throw new Error('Expected a reviewed run')
+      const body = route.request().postDataJSON()
+      expect(body.p_summary).toEqual({ version: 1, source: 'manual', reported_map_count: 2, reported_minutes: 8 })
+      run = { ...run, status: 'completed', review_summary: body.p_summary }
+      return route.fulfill({ json: run })
+    })
 
-  await page.goto('/dashboard/runs')
-  await expect(page.getByRole('heading', { name: 'Run history' })).toBeVisible()
-  await page.getByRole('button', { name: timedRun }).click()
-  await expect(page.getByRole('checkbox', { name: 'Fixture Player' })).toBeChecked()
-  await page.getByRole('button', { name: 'Start run', exact: true }).click()
-  await page.getByRole('button', { name: 'Finish run' }).click()
-  await page.getByRole('button', { name: 'Enter a manual recap' }).click()
-  await page.getByLabel('Maps played').fill('2')
-  await page.getByLabel('Minutes in maps').fill('8')
-  await page.getByRole('button', { name: 'Save manual recap' }).click()
-  await expect(page.getByRole('region', { name: 'Run history' }).getByText('2 maps · 8 minutes in maps · Manual recap')).toBeVisible()
-  expect(deprecatedRequests).toEqual([])
-})
+    await page.goto('/dashboard/runs')
+    await expect(page.getByRole('heading', { name: 'Run history' })).toBeVisible()
+    if (game === 'poe2') await expect(page.getByRole('button', { name: 'Import log' })).toHaveCount(0)
+    await page.getByRole('button', { name: timedRun }).click()
+    await expect(page.getByRole('checkbox', { name: 'Fixture Player' })).toBeChecked()
+    await page.getByRole('button', { name: 'Start run', exact: true }).click()
+    await page.getByRole('button', { name: 'Finish run' }).click()
+    if (game === 'poe1') {
+      await page.getByRole('button', { name: 'Enter a manual recap' }).click()
+    } else {
+      await expect(page.getByLabel('Select Client.txt')).toHaveCount(0)
+    }
+    await page.getByLabel('Maps played').fill('2')
+    await page.getByLabel('Minutes in maps').fill('8')
+    await page.getByRole('button', { name: 'Save manual recap' }).click()
+    await expect(page.getByRole('region', { name: 'Run history' }).getByText('2 maps · 8 minutes in maps · Manual recap')).toBeVisible()
+    expect(unexpectedRequests).toEqual([])
+  })
+}
 
 test('viewers see where run recaps appear and who can record', async ({ page }) => {
   await mockApp(page, 'poe1', [], { membershipRole: 'viewer' })

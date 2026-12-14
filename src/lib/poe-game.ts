@@ -7,6 +7,7 @@ export interface PoeGameCapabilities {
   supportsStashSnapshots: boolean
   supportsGroupEconomy: boolean
   supportsPartyRuns: boolean
+  supportsPartyRunLogImport: boolean
   supportsAtlasTree: boolean
   supportsMapInvestmentPlanning: boolean
   supportsOptimizer: boolean
@@ -21,6 +22,7 @@ const POE_GAME_CAPABILITIES: Record<PoeGame, PoeGameCapabilities> = {
     supportsStashSnapshots: true,
     supportsGroupEconomy: true,
     supportsPartyRuns: true,
+    supportsPartyRunLogImport: true,
     supportsAtlasTree: true,
     supportsMapInvestmentPlanning: true,
     supportsOptimizer: true,
@@ -32,7 +34,8 @@ const POE_GAME_CAPABILITIES: Record<PoeGame, PoeGameCapabilities> = {
     supportsAccountLeagues: false,
     supportsStashSnapshots: false,
     supportsGroupEconomy: false,
-    supportsPartyRuns: false,
+    supportsPartyRuns: true,
+    supportsPartyRunLogImport: false,
     supportsAtlasTree: false,
     supportsMapInvestmentPlanning: false,
     supportsOptimizer: false,
@@ -55,38 +58,9 @@ export const POE_GAME_OPTIONS: Array<{
   {
     id: 'poe2',
     label: 'Path of Exile 2',
-    description: 'Character sync, shared planning, and market overview without PoE1-only systems.',
+    description: 'Sync characters, share strategies, and follow the currency market.',
   },
 ]
-
-const rawPoe2AllowedAccounts = String(import.meta.env.VITE_POE2_ALLOWED_ACCOUNT_NAMES ?? '')
-  .split(',')
-  .map((entry) => entry.trim().toLowerCase())
-  .filter(Boolean)
-
-const POE2_ALLOWED_ACCOUNT_NAMES = new Set(
-  rawPoe2AllowedAccounts.filter((entry) => entry !== '*'),
-)
-const ALLOW_ALL_POE2_ACCOUNTS = rawPoe2AllowedAccounts.includes('*')
-
-export function normalizePoeAccountName(value: string | null | undefined): string | null {
-  const normalized = value?.trim().toLowerCase()
-  return normalized ? normalized : null
-}
-
-export function canUsePoe2FromAccountName(value: string | null | undefined): boolean {
-  const normalized = normalizePoeAccountName(value)
-  return (
-    normalized != null &&
-    (ALLOW_ALL_POE2_ACCOUNTS || POE2_ALLOWED_ACCOUNT_NAMES.has(normalized))
-  )
-}
-
-export function getAvailablePoeGameOptions(poeAccountName: string | null | undefined) {
-  return canUsePoe2FromAccountName(poeAccountName)
-    ? POE_GAME_OPTIONS
-    : POE_GAME_OPTIONS.filter((game) => game.id === 'poe1')
-}
 
 export function isPoeGame(value: unknown): value is PoeGame {
   return value === 'poe1' || value === 'poe2'

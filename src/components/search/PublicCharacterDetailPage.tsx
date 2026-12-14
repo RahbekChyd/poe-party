@@ -216,6 +216,7 @@ export function PublicCharacterDetailView({
         />
       ) : (
         <MemberCharacterDetails
+          profileGame={displayGame}
           profile={profileIsLoading ? null : (selectedProfile ?? null)}
           isPending={profileIsLoading}
           isMe={false}

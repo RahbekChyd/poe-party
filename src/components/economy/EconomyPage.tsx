@@ -76,7 +76,7 @@ export function EconomyPage() {
   const { game, league } = useActiveGroupContext()
 
   if (game === 'poe2') {
-    return <Poe2EconomyPage league={league} />
+    return <Poe2EconomyPage key={league} league={league} />
   }
 
   return <Poe1EconomyPage />

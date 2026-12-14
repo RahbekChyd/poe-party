@@ -24,7 +24,7 @@ import {
 import { useServiceAvailabilityControl } from '../../hooks/useServiceAvailabilityControl'
 import {
   REGION_OPTIONS,
-  SERVICE_TYPE_FILTER_OPTIONS,
+  getServiceTypeFilterOptions,
   hasServiceDetailContent,
   regionFromSelection,
   type PartySlot,
@@ -32,6 +32,7 @@ import {
   type ServiceType,
 } from '../../lib/service-types'
 import { cn } from '../../lib/utils'
+import type { PoeGame } from '../../lib/poe-game'
 import type { PublicServiceRow } from '../../hooks/useGuestServices'
 import { AvailabilityChip } from './AvailabilityChip'
 import { AvailabilitySelector } from './AvailabilitySelector'
@@ -49,7 +50,7 @@ const SERVICE_HEADER_CHIP_CLASS_NAME = 'px-3'
 
 export function ServicesPage() {
   const activeGroupId = useGroupStore((s) => s.activeGroupId)
-  const { league } = useActiveGroupContext()
+  const { game, league } = useActiveGroupContext()
   const myRole = useMyGroupRole(activeGroupId)
   const navigate = useNavigate()
   const { data: currentUser } = useCurrentUser()
@@ -62,7 +63,9 @@ export function ServicesPage() {
   const debouncedSearch = useDebouncedValue(search, 250)
   const [createOpen, setCreateOpen] = useState(false)
 
-  const serverTypeFilter = typeFilter === 'all' ? null : typeFilter
+  const typeOptions = getServiceTypeFilterOptions(game)
+  const effectiveTypeFilter = typeOptions.some(({ value }) => value === typeFilter) ? typeFilter : 'all'
+  const serverTypeFilter = effectiveTypeFilter === 'all' ? null : effectiveTypeFilter
   const myServicesQuery = useMyServices(activeGroupId)
   const publicServicesQuery = usePublicServicesInMyLeague(
     activeGroupId,
@@ -136,7 +139,7 @@ export function ServicesPage() {
                 Public
               </ToggleButton>
             </ToggleButtonGroup>
-            {activeGroupId && !isViewer ? (
+            {game && activeGroupId && !isViewer ? (
               <Button size="sm" onPress={() => setCreateOpen(true)}>
                 New service
               </Button>
@@ -149,8 +152,8 @@ export function ServicesPage() {
         <Card.Content className="gap-3">
           <ResponsiveFilter
             label="Service type"
-            options={SERVICE_TYPE_FILTER_OPTIONS}
-            value={typeFilter}
+            options={typeOptions}
+            value={effectiveTypeFilter}
             onChange={setTypeFilter}
           />
           <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(8rem,10rem)]">
@@ -214,7 +217,7 @@ export function ServicesPage() {
         ) : (
           <div className="flex flex-col gap-3">
             {filteredOwn.map((service) => (
-              <OwnedServiceRow key={service.id} service={service} />
+              <OwnedServiceRow key={service.id} service={service} game={game} league={league} />
             ))}
           </div>
         )
@@ -234,17 +237,17 @@ export function ServicesPage() {
         </div>
       )}
 
-      <CreateServiceModal isOpen={createOpen} onClose={() => setCreateOpen(false)} />
+      {game ? <CreateServiceModal key={activeGroupId} game={game} isOpen={createOpen} onClose={() => setCreateOpen(false)} /> : null}
     </DashboardPage>
   )
 }
 
-function ownedAsPublic(service: OwnedService): PublicServiceRow {
+function ownedAsPublic(service: OwnedService, game: PoeGame | null, league: string | null): PublicServiceRow {
   return {
     ...service,
     group_name: '',
-    group_game: 'poe1',
-    group_league: '',
+    group_game: game ?? 'poe1',
+    group_league: league ?? '',
     owner_name: '',
   }
 }
@@ -336,7 +339,7 @@ function PartyQuickControls({ service }: { service: OwnedService }) {
   )
 }
 
-function OwnedServiceRow({ service }: { service: OwnedService }) {
+function OwnedServiceRow({ service, game, league }: { service: OwnedService; game: PoeGame | null; league: string | null }) {
   const { mutate: deleteService, isPending: deletingService, isError: deleteFailed } = useDeleteService()
   const {
     availability: displayAvailability,
@@ -438,7 +441,7 @@ function OwnedServiceRow({ service }: { service: OwnedService }) {
               {service.description ? (
                 <p className="text-default-600 text-sm leading-relaxed">{service.description}</p>
               ) : null}
-              <ServiceDetailSection service={ownedAsPublic(service)} />
+              <ServiceDetailSection service={ownedAsPublic(service, game, league)} />
               {!service.description && !hasServiceDetailContent(service.details) ? (
                 <p className="text-default-400 text-sm">
                   No additional details.

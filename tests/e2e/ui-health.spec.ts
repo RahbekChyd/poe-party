@@ -101,9 +101,11 @@ for (const [path, title, level = 1] of privatePages) {
 
 test('PoE2 dashboard surfaces respect workspace capabilities', async ({ page }) => {
   await mockApp(page, 'poe1')
+  await page.route('**/api/ninja/poe2/api/economy/leagues', (route) => route.fulfill({ json: [{ id: 'Fixture League 2' }] }))
   await page.route('**/api/ninja/poe2/api/economy/exchange/current/overview?*', (route) => {
     const isCurrency = new URL(route.request().url()).searchParams.get('type') === 'Currency'
     return route.fulfill({ json: {
+      core: { primary: 'divine', rates: { exalted: 2000 } },
       lines: isCurrency ? [{ id: 'test-market-item', primaryValue: 5 }] : [],
       items: isCurrency ? [{ id: 'test-market-item', name: 'Fixture Orb' }] : [],
     } })

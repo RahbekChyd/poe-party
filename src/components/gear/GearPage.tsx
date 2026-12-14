@@ -5,13 +5,14 @@ import { Sword } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
 import { useGroupStore } from '../../store/group-store'
 import { useGearSuggestions, type GearSuggestion } from '../../hooks/useGear'
-import { useGroupMembers, useMyGroupRole } from '../../hooks/useGroups'
+import { useActiveGroupContext, useGroupMembers, useMyGroupRole } from '../../hooks/useGroups'
 import { CreateGearSuggestionModal } from './CreateGearSuggestionModal'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
 import { IMPORTANCE_CHIP, STATUS_COLOR } from '../../lib/constants'
 import { getAvatarColor } from '../../lib/utils'
 import { CardListSkeleton } from '../layout/Skeletons'
 import { UserAvatar } from '../ui/heroui-native'
+import { PoeItemImage } from '../shared/PoeItemImage'
 import {
   DashboardEmptyState,
   DashboardPage,
@@ -42,10 +43,9 @@ function SuggestionRow({ s, showTarget = false }: { s: GearSuggestion; showTarge
   return (
     <li className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-2 @min-[42rem]:grid-cols-[auto_minmax(0,1fr)_11rem_6rem]">
       {s.item_data?.icon_url ? (
-        <img
+        <PoeItemImage
           src={s.item_data.icon_url}
-          alt=""
-          className="h-8 w-8 shrink-0 object-contain"
+          className="h-8 w-8 shrink-0"
           loading="lazy"
         />
       ) : (
@@ -127,6 +127,7 @@ function SuggestionList({ headingId, title, suggestions, showTarget, className =
 
 export function GearPage() {
   const activeGroupId = useGroupStore((s) => s.activeGroupId)
+  const { capabilities } = useActiveGroupContext(activeGroupId)
   const { data: suggestions, isLoading, isError, refetch } = useGearSuggestions(activeGroupId)
   const { data: members, isLoading: membersLoading } = useGroupMembers(activeGroupId)
   const myRole = useMyGroupRole(activeGroupId)
@@ -149,7 +150,7 @@ export function GearPage() {
     <DashboardPage className="@container">
       <DashboardPageHeader
         title="Gear Planning"
-        description="Track suggested upgrades and builds from Analysis."
+        description={capabilities?.supportsOptimizer ? 'Track suggested upgrades and builds from Analysis.' : 'Track suggested upgrades for your party.'}
         actions={
           <>
             {activeGroupId && (myRole === 'admin' || myRole === 'editor') ? (
@@ -157,9 +158,11 @@ export function GearPage() {
                 Suggest upgrade
               </Button>
             ) : null}
-            <Link to="/dashboard/analysis" className="button button--sm button--tertiary min-h-11">
-              Open Analysis
-            </Link>
+            {capabilities?.supportsOptimizer && (
+              <Link to="/dashboard/analysis" className="button button--sm button--tertiary min-h-11">
+                Open Analysis
+              </Link>
+            )}
           </>
         }
       />
@@ -182,6 +185,7 @@ export function GearPage() {
       )}
 
       <CreateGearSuggestionModal
+        key={activeGroupId}
         isOpen={createOpen}
         onClose={() => setCreateOpen(false)}
         members={members}

@@ -29,7 +29,7 @@ export function PublicStrategyDetailPage() {
   const navigate = useNavigate()
   const display = useCurrencyStore((state) => state.display)
   const { marketLeague } = useNinjaEconomyLeague(game === 'poe1' ? activeLeague : null, 'poe1')
-  const { data: ninjaData } = useNinjaPrices(game === 'poe2' ? activeLeague : marketLeague, game ?? 'poe1')
+  const { data: ninjaData } = useNinjaPrices(capabilities?.supportsMapInvestmentPlanning ? marketLeague : null, game ?? 'poe1')
   const divinePrice = ninjaData?.divinePrice ?? null
 
   const reqChips = useMemo(
@@ -126,12 +126,14 @@ export function PublicStrategyDetailPage() {
         <Chip size="sm" variant="soft">
           Public
         </Chip>
-        <Chip size="sm" variant="soft">
-          {strategy.benchmark_chaos_per_hour == null
-            ? 'No benchmark yet'
-            : `${fmt(strategy.benchmark_chaos_per_hour)}/hr`}
-        </Chip>
-        {strategy.benchmark_sample_count > 0 ? (
+        {capabilities?.supportsGroupEconomy && (
+          <Chip size="sm" variant="soft">
+            {strategy.benchmark_chaos_per_hour == null
+              ? 'No benchmark yet'
+              : `${fmt(strategy.benchmark_chaos_per_hour)}/hr`}
+          </Chip>
+        )}
+        {capabilities?.supportsGroupEconomy && strategy.benchmark_sample_count > 0 ? (
           <Chip size="sm" variant="soft">
             {strategy.benchmark_sample_count} benchmark sample
             {strategy.benchmark_sample_count === 1 ? '' : 's'}

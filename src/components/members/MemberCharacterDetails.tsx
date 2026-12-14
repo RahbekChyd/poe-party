@@ -13,10 +13,12 @@ import type {
   CharacterProfileSnapshot,
   CharacterProfileVisibility,
 } from '../../lib/character-profile'
-import { addPassiveTreeProfileContext, buildAtlasTreeUrl, buildPassiveTreeUrl, countPassiveTreeClusterJewels, formatRelativeTimestamp, getAscendancyLabel, getCharacterClassId, getCharacterProfileSlotLabel, getFrameTypeLabel, getItemDisplayName, hasPassiveTreeClusterSubgraphs } from '../../lib/character-profile'
+import { addPassiveTreeProfileContext, buildAtlasTreeUrl, buildPassiveTreeUrl, countPassiveTreeClusterJewels, EQUIPMENT_SLOT_ORDER, formatRelativeTimestamp, getAscendancyLabel, getCharacterClassId, getCharacterProfileSlotLabel, getFrameTypeLabel, getItemDisplayName, hasPassiveTreeClusterSubgraphs } from '../../lib/character-profile'
+import { getPoeGameCapabilities, type PoeGame } from '../../lib/poe-game'
 import { getModifierSectionMeta, shouldDisplayTooltipProperty, shouldDisplayTooltipRequirement, stripInlineModifierMarker } from '../../lib/item-modifier-tooltip'
 import { useActiveGroupContext } from '../../hooks/useGroups'
 import { NativeCheckbox } from '../ui/heroui-native'
+import { PoeItemImage } from '../shared/PoeItemImage'
 function getSocketColorStyle(color: string | null): { backgroundColor: string } {
   const normalized = color?.toUpperCase() ?? null
   switch (normalized) {
@@ -340,21 +342,21 @@ function SocketedGemList({ item }: { item: CharacterProfileItem }) {
         const colorClass = getGemTextColorClassByName(gem.name || gem.typeLine)
         return (
           <span
-            key={`${gem.id ?? gem.typeLine}-${gem.level ?? 'na'}`}
+            key={gem.id ?? `${gem.typeLine}:${index}`}
             className={`border-divider bg-content1 inline-flex max-w-full items-center gap-1 rounded-full border py-0.5 pr-2 pl-0.5 text-xs leading-4 ${colorClass}`}
           >
-            {gem.icon ? (
-              <img
+            {(gem.icon || socket) && (
+              <PoeItemImage
                 src={gem.icon}
-                alt=""
-                className="h-4 w-4 rounded-full object-contain"
+                className="h-4 w-4 shrink-0 rounded-full"
+                fallback={socket && (
+                  <span
+                    className="h-3 w-3 rounded-full border border-white/30"
+                    style={getSocketColorStyle(socket.color)}
+                  />
+                )}
               />
-            ) : socket ? (
-              <span
-                className="h-3 w-3 rounded-full border border-white/30"
-                style={getSocketColorStyle(socket.color)}
-              />
-            ) : null}
+            )}
             <span className="min-w-0 wrap-anywhere">
               {gem.name || gem.typeLine}
               {gem.level != null ? ` ${gem.level}` : ''}
@@ -488,17 +490,14 @@ function VisibleItemCard({
   const shellClassName = `rounded-large bg-content1 min-w-0 max-w-full border text-left ${shellSizeClass} ${className}`
   const content = (
     <>
-      <span className="text-default-500 block text-xs font-medium">
-        {slotLabel}
-      </span>
+      {slotLabel && <span className="text-default-500 block text-xs font-medium">{slotLabel}</span>}
       <span
         className={`border-divider bg-content2 mt-2 flex items-center justify-center rounded-medium border ${artSizeClass}`}
       >
-        {item?.icon ? (
-          <img
+        {item ? (
+          <PoeItemImage
             src={item.icon}
-            alt=""
-            className={`${iconSizeClass} max-w-full object-contain`}
+            className={`${iconSizeClass} max-w-full`}
           />
         ) : (
           <span
@@ -537,7 +536,7 @@ function VisibleItemCard({
       <Tooltip delay={0} isOpen={itemPreviewOpen} onOpenChange={setItemPreviewOpen}>
         <Modal.Trigger<'button'>
           render={(props) => <button {...props} type="button" />}
-          aria-label={`${slotLabel}: ${itemName}`}
+          aria-label={slotLabel ? `${slotLabel}: ${itemName}` : itemName ?? undefined}
           className={`${shellClassName} border-control hover:bg-surface-hover block cursor-pointer transition-colors duration-150`}
           onPointerEnter={(event) => {
             // Pointer entry can precede React Aria's first document pointer move.
@@ -585,11 +584,16 @@ function VisibleItemCard({
 function EquipmentLayout({
   gear,
   showWeaponSwap,
+  game,
 }: {
   gear: CharacterProfileItem[]
   showWeaponSwap: boolean
+  game: PoeGame | null
 }) {
   const gearBySlot = new Map(gear.filter((item) => !!item.slot).map((item) => [item.slot!, item]))
+  const additionalGear = game === 'poe2' ? gear.filter(({ slot }) =>
+    slot !== 'Skill' && !EQUIPMENT_SLOT_ORDER.some((equipmentSlot) => slot === equipmentSlot),
+  ) : []
   const PlaceholderCell = () => <div aria-hidden="true" className="hidden @min-[34rem]:block" />
 
   return (
@@ -670,6 +674,19 @@ function EquipmentLayout({
             item={gearBySlot.get('Boots') ?? null}
           />
         </div>
+        {additionalGear.length > 0 && (
+          <div className="grid grid-cols-2 gap-3 @min-[34rem]:grid-cols-4">
+            {additionalGear.map((item, index) => (
+              <VisibleItemCard
+                key={item.id ?? `${item.slot}:${index}`}
+                slotLabel={item.slot ?? ''}
+                item={item}
+                compact
+                className="h-full w-full"
+              />
+            ))}
+          </div>
+        )}
       </div>
     </div>
   )
@@ -699,6 +716,7 @@ function JewelStrip({ items }: { items: CharacterProfileItem[] }) {
 
 export function MemberCharacterDetails({
   profile,
+  profileGame,
   isLoading,
   isPending = false,
   isMe,
@@ -711,6 +729,7 @@ export function MemberCharacterDetails({
   selectionSubtitle = 'Stored snapshot shown to your group',
 }: {
   profile: CharacterProfileSnapshot | null
+  profileGame?: PoeGame | null
   isLoading?: boolean
   isPending?: boolean
   isMe: boolean
@@ -722,7 +741,9 @@ export function MemberCharacterDetails({
   selectionTitle?: string
   selectionSubtitle?: string
 }) {
-  const { game, capabilities } = useActiveGroupContext()
+  const { game: workspaceGame } = useActiveGroupContext()
+  const game = profileGame ?? workspaceGame
+  const capabilities = game ? getPoeGameCapabilities(game) : null
   const [showWeaponSwap, setShowWeaponSwap] = useState(false)
   const loading = isLoading || isPending
 
@@ -750,6 +771,9 @@ export function MemberCharacterDetails({
   }
 
   const ascendancy = getAscendancyLabel(profile.class, profile.ascendancy_class, game ?? 'poe1')
+  const skills = game === 'poe2' ? profile.gear.filter(({ slot }) => slot === 'Skill') : []
+  const specialisations = profile.passive_tree.specialisations
+  const weaponSetAllocationCounts = [specialisations?.set1, specialisations?.set2, specialisations?.set3]
   const alternateAscendancy = readAlternateAscendancy(profile.raw_character)
   const generatedPassiveTreeUrl = buildPassiveTreeUrl({
     game: game ?? 'poe1',
@@ -946,11 +970,27 @@ export function MemberCharacterDetails({
                 </NativeCheckbox>
               </div>
               <div className="mt-3">
-                <EquipmentLayout gear={profile.gear} showWeaponSwap={showWeaponSwap} />
+                <EquipmentLayout gear={profile.gear} showWeaponSwap={showWeaponSwap} game={game} />
               </div>
             </div>
 
             <JewelStrip items={profile.jewels} />
+            {skills.length > 0 && (
+              <section className="rounded-large border border-divider bg-default-50/60 p-4">
+                <SectionTitle title="Skills" />
+                <div className="mt-3 grid grid-cols-2 gap-3 @min-[34rem]:grid-cols-4">
+                  {skills.map((item, index) => (
+                    <VisibleItemCard
+                      key={item.id ?? `${item.typeLine}:${index}`}
+                      slotLabel=""
+                      item={item}
+                      compact
+                      className="h-full w-full"
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
           </div>
 
           <div className="flex flex-col gap-4">
@@ -961,7 +1001,16 @@ export function MemberCharacterDetails({
               subtitle="Stored from the character detail sync"
               linkHint={passiveTreeLinkHint}
             />
-            {capabilities?.supportsProfileAtlasTree ? (
+            {game === 'poe2' && weaponSetAllocationCounts.some((nodes) => nodes?.length) && (
+              <div className="flex flex-wrap gap-2">
+                {weaponSetAllocationCounts.map((nodes, index) => nodes?.length ? (
+                  <Chip key={index} size="sm" variant="soft">
+                    Weapon set {index + 1} · {nodes.length} {nodes.length === 1 ? 'passive' : 'passives'}
+                  </Chip>
+                ) : null)}
+              </div>
+            )}
+            {capabilities?.supportsProfileAtlasTree && (profileGame == null || atlasHashes.length > 0 || atlasTreeUrl) && (
               <TreeSection
                 title="Atlas tree"
                 hashCount={atlasHashes.length}
@@ -969,14 +1018,6 @@ export function MemberCharacterDetails({
                 subtitle="Account atlas snapshot for this league"
                 linkHint={atlasTreeLinkHint}
               />
-            ) : (
-              <div className="rounded-large border border-divider bg-default-50/60 p-4">
-                <p className="text-foreground text-sm font-medium">Atlas tree unavailable</p>
-                <p className="text-default-500 mt-1 text-sm">
-                  This workspace is running in PoE2 mode, so atlas tree data stays hidden until
-                  we add a dedicated PoE2 profile model.
-                </p>
-              </div>
             )}
             {isMe && canSync && (
               <div className="rounded-large border-divider bg-info-soft border p-4">

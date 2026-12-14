@@ -71,9 +71,10 @@ export function StrategyDetailPage() {
   const strategyGroupId = strategy?.group_id ?? activeGroupId
   const { data: members } = useGroupMembers(strategyGroupId)
   const { game, league: activeLeague, capabilities } = useActiveGroupContext(strategyGroupId)
-  const { data: strategyEconomy } = useStrategyHourlyEstimates(strategyGroupId)
-  const { data: groupHistory } = useGroupWealthHistory(strategyGroupId)
-  const { data: linkedSnapshots = [] } = useStrategyLinkedSnapshots(strategyGroupId, strategyId)
+  const economyGroupId = capabilities?.supportsGroupEconomy ? strategyGroupId : null
+  const { data: strategyEconomy } = useStrategyHourlyEstimates(economyGroupId)
+  const { data: groupHistory } = useGroupWealthHistory(economyGroupId)
+  const { data: linkedSnapshots = [] } = useStrategyLinkedSnapshots(capabilities?.supportsStashSnapshots ? strategyGroupId : null, strategyId)
   const myRole = useMyGroupRole(activeGroupId)
   const canEdit = myRole === 'admin' || myRole === 'editor'
   const isAdmin = myRole === 'admin'
@@ -108,7 +109,7 @@ export function StrategyDetailPage() {
   const threadPriceMap = new Map(threadData.map((s) => [s.name, s.chaosValue]))
   const threadIconMap = new Map(threadData.map((s) => [s.name, s.icon]))
   const display = useCurrencyStore((s) => s.display)
-  const { data: ninjaData } = useNinjaPrices(game === 'poe2' ? activeLeague : threadMarket.marketLeague, game ?? 'poe1')
+  const { data: ninjaData } = useNinjaPrices(capabilities?.supportsMapInvestmentPlanning ? threadMarket.marketLeague : null, game ?? 'poe1')
   const divinePrice = ninjaData?.divinePrice ?? null
 
   const memberByUser = Object.fromEntries((members ?? []).map((m) => [m.user.id, m.user]))

@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '@heroui/react/button'
 import { Link } from '@tanstack/react-router'
 import { Check, LockKeyhole, Plus } from 'lucide-react'
+import type { PoeGame } from '../../lib/poe-game'
 import { FinderListingForm } from './FinderListingForm'
 import { FinderDiscordPost } from './FinderDiscordPost'
 import { ShareListingButton, finderLinkClass, finderPanelClass } from './FinderShared'
@@ -10,7 +11,8 @@ import { usePartyFinderAction, type FinderApplication, type FinderGroup } from '
 
 const expiryFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
-export function FinderOrganizer({ group, inWorkspace, startEditing = false }: {
+export function FinderOrganizer({ game, group, inWorkspace, startEditing = false }: {
+  game: PoeGame
   group: FinderGroup
   inWorkspace: boolean
   startEditing?: boolean
@@ -76,7 +78,7 @@ export function FinderOrganizer({ group, inWorkspace, startEditing = false }: {
               }}>Close listing</Button>
             )}
           </div>
-          {!listing.is_private && <FinderDiscordPost key={listing.id} listingId={listing.id} />}
+          {game === 'poe1' && !listing.is_private && <FinderDiscordPost key={listing.id} listingId={listing.id} />}
           {closing && (
             <div className="space-y-2 border-t border-divider pt-3">
               <p className="text-sm">Close recruitment for this listing?</p>
@@ -103,6 +105,7 @@ export function FinderOrganizer({ group, inWorkspace, startEditing = false }: {
             Listings stay live for seven days. Keep contact details and workspace invites out of the listing.
           </p>
           <FinderListingForm
+            game={game}
             listing={listing}
             isPrivate={group.is_private}
             isPending={action.isPending}

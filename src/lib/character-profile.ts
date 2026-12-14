@@ -72,6 +72,7 @@ export interface CharacterProfilePassiveTree {
   jewelData: CharacterProfilePassiveTreeJewelDataEntry[]
   classId: number | null
   ascendancyId: number | null
+  specialisations?: Partial<Record<'set1' | 'set2' | 'set3', number[]>>
 }
 
 export interface CharacterProfileAtlasTree {

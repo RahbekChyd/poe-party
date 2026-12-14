@@ -144,6 +144,7 @@ export const queryKeys = {
 
   ninja: {
     economyLeagues: (game: PoeGame) => ['ninja-economy-leagues', game] as const,
+    marketOverview: (game: PoeGame, league: string | null) => ['ninja-market-overview', game, league] as const,
     prices: (game: PoeGame | null, league: string | null) => ['ninja-divine', game, league] as const,
     threads: (game: PoeGame | null, league: string | null) =>
       ['ninja-threads', game, league] as const,
@@ -160,5 +161,5 @@ export const queryKeys = {
     inventoryIcon: (baseType: string | null) => ['poedb', 'inventory-icon', baseType] as const,
   },
 
-  ninjaItems: (game: PoeGame | null) => ['ninja-items', game] as const,
+  ninjaItems: (game: PoeGame | null, league: string | null) => ['ninja-items', game, league] as const,
 } as const

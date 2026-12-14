@@ -11,11 +11,12 @@ import { z } from 'zod'
 import { Route } from '../../routes/dashboard/gear/$suggestionId'
 import { useGearSuggestion, useDeleteGearSuggestion, useUpdateGearSuggestion, type GearImportance, type GearStatus, type GearSuggestion } from '../../hooks/useGear'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
-import { useMyGroupRole } from '../../hooks/useGroups'
+import { useActiveGroupContext, useMyGroupRole } from '../../hooks/useGroups'
 import { DetailPageSkeleton } from '../layout/Skeletons'
 import { IMPORTANCE_CHIP, IMPORTANCE_OPTIONS } from '../../lib/constants'
 import { getAvatarColor } from '../../lib/utils'
 import { ItemSearchAutocomplete, type SelectedItem } from '../shared/ItemSearchAutocomplete'
+import { PoeItemImage } from '../shared/PoeItemImage'
 import { FieldInput, FieldTextArea, ListBox, SelectField, UserAvatar } from '../ui/heroui-native'
 import { DashboardPage, DashboardPageHeader } from '../ui/dashboard'
 import { QueryStatePanel } from '../ui/QueryStatePanel'
@@ -75,6 +76,7 @@ function GearSuggestionDetails({ suggestionId }: { suggestionId: string }) {
   const { data: suggestion, isLoading, isError, refetch } = useGearSuggestion(suggestionId)
   const { data: currentUser } = useCurrentUser()
   const myRole = useMyGroupRole(suggestion?.group_id ?? null)
+  const { game, league } = useActiveGroupContext(suggestion?.group_id)
   const isAdmin = myRole === 'admin'
   const canEdit = isAdmin || (
     myRole === 'editor' && !!suggestion && !suggestion.admin_locked &&
@@ -100,6 +102,7 @@ function GearSuggestionDetails({ suggestionId }: { suggestionId: string }) {
   const isDirtyRef = useRef(isDirty)
 
   const tradeLink = watch('item_trade_link')
+  const displayedItemName = watch('item_name')
 
   useEffect(() => {
     isDirtyRef.current = isDirty
@@ -125,7 +128,7 @@ function GearSuggestionDetails({ suggestionId }: { suggestionId: string }) {
       id: suggestion.id,
       group_id: suggestion.group_id,
       item_name: itemName,
-      ...(selectedItem
+      ...(selectedItem?.name === itemName && selectedItem.icon
         ? { item_data: { icon_url: selectedItem.icon } }
         : itemName !== suggestion.item_name ? { item_data: null } : {}),
       item_trade_link: values.item_trade_link || null,
@@ -171,6 +174,9 @@ function GearSuggestionDetails({ suggestionId }: { suggestionId: string }) {
 
   const importanceChip = IMPORTANCE_CHIP[suggestion.importance] ?? IMPORTANCE_CHIP.medium
   const isReadOnly = !canEdit || saving || deleting
+  const displayedIcon = selectedItem && selectedItem.name === displayedItemName
+    ? selectedItem.icon
+    : displayedItemName === suggestion.item_name ? suggestion.item_data?.icon_url : null
 
   return (
     <form onSubmit={handleSubmit(onSubmit)}>
@@ -328,11 +334,10 @@ function GearSuggestionDetails({ suggestionId }: { suggestionId: string }) {
             </div>
 
             <div className="flex items-center gap-3">
-              {(selectedItem?.icon ?? suggestion.item_data?.icon_url) && (
-                <img
-                  src={selectedItem?.icon ?? suggestion.item_data?.icon_url}
-                  alt={selectedItem?.name ?? suggestion.item_name ?? 'Suggested item'}
-                  className="h-14 w-14 shrink-0 object-contain bg-transparent"
+              {(displayedIcon || (game === 'poe2' && displayedItemName)) && (
+                <PoeItemImage
+                  src={displayedIcon}
+                  className="h-14 w-14 shrink-0"
                 />
               )}
               <div className="min-w-0 flex-1">
@@ -342,6 +347,8 @@ function GearSuggestionDetails({ suggestionId }: { suggestionId: string }) {
                   render={({ field }) => (
                     <ItemSearchAutocomplete
                       label="Item name"
+                      game={game}
+                      league={league}
                       size="sm"
                       value={field.value ?? ''}
                       onValueChange={field.onChange}
@@ -362,7 +369,7 @@ function GearSuggestionDetails({ suggestionId }: { suggestionId: string }) {
                 render={({ field }) => (
                   <FieldInput
                     label="Trade link"
-                    placeholder="https://www.pathofexile.com/trade/..."
+                    placeholder={game === 'poe2' ? 'https://www.pathofexile.com/trade2/...' : 'https://www.pathofexile.com/trade/...'}
                     size="sm"
                     className="min-w-0 flex-1"
                     isReadOnly={isReadOnly}

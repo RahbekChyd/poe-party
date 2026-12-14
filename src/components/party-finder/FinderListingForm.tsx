@@ -1,11 +1,12 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Button } from '@heroui/react/button'
 import { X } from 'lucide-react'
+import type { PoeGame } from '../../lib/poe-game'
 import { FieldInput, FieldTextArea, ListBox, SelectField } from '../ui/heroui-native'
 import {
   finderLanguages,
   finderRegions,
-  finderRoles,
+  finderRoleOptions,
   formatFinderRoles,
   initialFinderListingDetails,
   retiredFinderRoles,
@@ -44,7 +45,8 @@ function ChoiceField({ label, value, options, onChange, isInvalid }: {
   )
 }
 
-export function FinderListingForm({ listing, isPrivate, isPending, submitLabel, onSubmit, children }: {
+export function FinderListingForm({ game, listing, isPrivate, isPending, submitLabel, onSubmit, children }: {
+  game: PoeGame
   listing: FinderListing | null
   isPrivate: boolean
   isPending: boolean
@@ -60,8 +62,9 @@ export function FinderListingForm({ listing, isPrivate, isPending, submitLabel, 
   const [other, setOther] = useState(initial.other)
   const formRef = useRef<HTMLFormElement>(null)
   const [error, setError] = useState<FormError>()
-  const previousRoles = retiredFinderRoles.filter(role => roles.includes(role.id))
-  const selectedRoles = roles.filter(id => finderRoles.some(role => role.id === id))
+  const availableRoles = finderRoleOptions(game)
+  const previousRoles = game === 'poe1' ? retiredFinderRoles.filter(role => roles.includes(role.id)) : []
+  const selectedRoles = roles.filter(id => availableRoles.some(role => role.id === id))
 
   function reportError(form: HTMLFormElement, field: ErrorField, message: string) {
     setError({ field, message })
@@ -137,11 +140,11 @@ export function FinderListingForm({ listing, isPrivate, isPending, submitLabel, 
               ])
             }}
             disabledKeys={roles.length >= maxOpenRoles
-              ? finderRoles.filter(role => !roles.includes(role.id)).map(role => role.id)
+              ? availableRoles.filter(role => !roles.includes(role.id)).map(role => role.id)
               : undefined}
             popoverClassName="!max-h-64 overflow-y-auto overscroll-contain"
           >
-            {finderRoles.map(role => (
+            {availableRoles.map(role => (
               <ListBox.Item id={role.id} key={role.id} textValue={role.label}>
                 {role.label}
                 <ListBox.ItemIndicator />
