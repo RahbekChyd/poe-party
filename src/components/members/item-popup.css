@@ -1,0 +1,283 @@
+.poe-item-tooltip {
+  width: 22rem;
+  max-width: calc(100vw - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overflow: hidden;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  word-break: normal;
+}
+
+.poe-item {
+  --rarity: #c8c8c8;
+  --rim: color-mix(in srgb, var(--rarity) 48%, black);
+  --magic: #8888ff;
+  --gem: #1ba29b;
+  --label: #7f7f7f;
+  color: var(--label);
+  background: #040404;
+  border: 1px solid var(--rim);
+  text-align: center;
+  overflow-wrap: anywhere;
+  font: small-caps 1rem/1.2 Georgia, 'Times New Roman', serif;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.poe-item[data-rarity="rare"] { --rarity: #ffff77; }
+.poe-item[data-rarity="magic"] { --rarity: var(--magic); }
+.poe-item[data-rarity="unique"] { --rarity: #af6025; }
+.poe-item[data-rarity="relic"] { --rarity: #82ad6a; }
+.poe-item[data-rarity="gem"] { --rarity: var(--gem); }
+.poe-item[data-rarity="currency"] { --rarity: #aa9e82; }
+
+.poe-item__header {
+  position: relative;
+  padding: 0.35rem 1.8rem;
+  color: var(--rarity);
+  background:
+    linear-gradient(90deg, var(--rim), transparent 16%, transparent 84%, var(--rim)),
+    linear-gradient(color-mix(in srgb, var(--rarity) 19%, black), transparent);
+  box-shadow: inset 0 0 0 2px #000b, inset 0 0 0 3px var(--rim);
+  border-bottom: 1px solid var(--rim);
+  font-size: 1.1875rem;
+  line-height: 1.15;
+  text-shadow: 0 1px 2px black;
+}
+
+.poe-item__header .modal__heading {
+  color: inherit;
+  font: inherit;
+}
+
+.poe-item__header::before,
+.poe-item__header::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0.75rem;
+  width: 0.55rem;
+  height: 0.55rem;
+  transform: translateY(-50%) rotate(45deg);
+  border: 1px solid var(--rarity);
+  background: var(--rim);
+  box-shadow: inset 0 0 0 2px #000, 0 0 0 2px #0009;
+}
+
+.poe-item__header::after {
+  left: auto;
+  right: 0.75rem;
+}
+
+.poe-item__content {
+  padding: 0.5rem;
+  text-wrap: balance;
+}
+
+.poe-item__content:empty {
+  display: none;
+}
+
+.poe-item__separator {
+  margin: 0.3rem auto;
+  width: 75%;
+  border-color: var(--rim);
+}
+
+.poe-item progress {
+  display: block;
+  margin: 0.25rem auto;
+  width: 70%;
+  height: 0.4rem;
+  accent-color: var(--rarity);
+}
+
+.poe-item__more {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 2rem 0.5rem 0.5rem;
+  color: var(--foreground);
+  background: linear-gradient(transparent, #040404 45%);
+  font: 0.8125rem/1.3 system-ui, sans-serif;
+}
+
+.poe-item__content > * + *::before,
+.poe-item__content > [data-section="desecrated"]::before {
+  content: '';
+  display: block;
+  width: 78%;
+  height: 0.625rem;
+  margin: 0 auto;
+  background:
+    radial-gradient(ellipse 4px 2px, var(--rarity), var(--rim) 70%, transparent) center,
+    linear-gradient(90deg, transparent, var(--rim) 40% 60%, transparent) center / 100% 1px no-repeat;
+}
+
+.poe-item__content > [data-section="desecrated"]::before {
+  height: 1rem;
+  background:
+    radial-gradient(circle 5px, #040404 45%, #a29162 60% 75%, transparent) center,
+    radial-gradient(ellipse 18px 3px, #a29162 25%, transparent) center,
+    linear-gradient(90deg, transparent, #a29162 40% 60%, transparent) center / 100% 1px no-repeat;
+}
+
+.poe-item__content h3 {
+  color: #aaa;
+  font-size: 0.9375rem;
+}
+
+.poe-item [data-color="gem"],
+.poe-item__skill-page h3 { color: var(--gem); }
+
+.poe-item__skill-description {
+  color: #bfbfbf;
+  font-size: 0.9375rem;
+  line-height: 1.25;
+  white-space: pre-line;
+}
+
+.poe-item__skill-stat {
+  color: var(--magic);
+  white-space: pre-line;
+}
+
+.poe-item__sockets {
+  display: grid;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0.25rem auto 0;
+  gap: 0.375rem;
+  text-align: left;
+  text-wrap: pretty;
+}
+
+.poe-item__sockets li {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr);
+  align-items: center;
+  column-gap: 0.5rem;
+  color: #ddd;
+}
+
+.poe-item__sockets li > :first-child {
+  grid-row: 1 / span 2;
+  place-self: center;
+}
+
+.poe-item__stats {
+  color: #aaa;
+  font-size: 0.875rem;
+}
+
+.poe-item__missing-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+  transform: rotate(45deg);
+  border: 1px solid currentColor;
+  background: #777;
+  box-shadow: inset 0 0 0 2px #040404;
+}
+
+.poe-item__empty {
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 1px solid #888;
+  border-radius: 50%;
+}
+
+.poe-item__empty + span { color: #999; }
+
+.poe-item__socket {
+  width: 0.875rem;
+  height: 0.875rem;
+  border: 1px solid #fff6;
+  border-radius: 50%;
+  background-color: currentColor;
+  box-shadow: 0 0 10px #ffffff2e;
+}
+
+.poe-item__socket[data-color-name="delve"] {
+  border-radius: 2px;
+  transform: rotate(45deg) scale(0.82);
+}
+
+.poe-item__socket[data-empty="true"] {
+  border: 2px solid currentColor;
+  background-color: transparent;
+}
+
+.poe-item__gems li:has(p) {
+  flex-basis: 100%;
+}
+
+.poe-item__gems p {
+  font: small-caps 0.9375rem/1.2 Georgia, 'Times New Roman', serif;
+}
+
+.poe-item__built-in { color: var(--gem); }
+.poe-item__gem { color: #ddd; }
+.poe-item__gem[data-color-name="red"] { color: #e06a6a; }
+.poe-item__gem[data-color-name="green"] { color: #46a239; }
+.poe-item__gem[data-color-name="blue"] { color: var(--magic); }
+.poe-item__gem[data-color-name="white"] { color: #f5f5f5; }
+.poe-item__gem[data-color-name="abyss"] { color: #f59e0b; }
+.poe-item__gem[data-color-name="delve"] { color: #79d3db; }
+
+.poe-item [data-color="default"],
+.poe-item [data-color="physical"] { color: white; }
+.poe-item [data-color="augmented"],
+.poe-item [data-mod="desecrated"],
+.poe-item [data-mod="unclassified"],
+.poe-item [data-mod="utility"],
+.poe-item [data-mod="explicit"],
+.poe-item [data-mod="implicit"] { color: var(--magic); }
+.poe-item [data-color="fire"] { color: #960000; }
+.poe-item [data-color="cold"] { color: #366492; }
+.poe-item [data-color="lightning"] { color: gold; }
+.poe-item [data-color="chaos"] { color: #d02090; }
+.poe-item [data-color="unmet"],
+.poe-item [data-mod="corrupted"] { color: #d20000; }
+.poe-item [data-mod="combined"],
+.poe-item [data-mod="rune"],
+.poe-item [data-mod="bonded"],
+.poe-item [data-mod="crafted"],
+.poe-item [data-mod="enchant"] { color: #b4b4ff; }
+.poe-item [data-mod="sanctified"],
+.poe-item [data-mod="fractured"] { color: #a29162; }
+.poe-item [data-mod="mutated"] { color: #cd2285; }
+.poe-item [data-mod="vestigial"] { color: #dfd4ff; }
+.poe-item[data-game="poe2"] [data-mod="mutated"] { color: #ad3340; }
+.poe-item [data-mod="scourge"] { color: #ff6e25; }
+.poe-item [data-mod="crucible"] { color: #ff7339; }
+.poe-item [data-mod="veiled"] { color: #c7b7ff; font-style: italic; }
+.poe-item [data-mod="synthesised"] { color: #8ee8ff; }
+
+@media (forced-colors: active) {
+  .poe-item__more {
+    background: Canvas;
+    padding-block: 0.5rem;
+  }
+
+  .poe-item[data-rarity] .poe-item__header::before,
+  .poe-item[data-rarity] .poe-item__header::after {
+    display: none;
+  }
+
+  .poe-item::before {
+    content: attr(data-rarity);
+  }
+
+  .poe-item [data-mod][title]::before {
+    content: attr(data-mod) " · ";
+  }
+
+  .poe-item [data-color]:not([data-color="label"], [data-color="default"])::after {
+    content: " (" attr(data-color) ")";
+  }
+
+  .poe-item__content > * + *::before {
+    height: 1px;
+    margin-block: 0.3rem;
+    border-top: 1px solid CanvasText;
+  }
+}

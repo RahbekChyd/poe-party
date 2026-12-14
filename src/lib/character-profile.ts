@@ -4,21 +4,52 @@ export type CharacterProfileVisibility = 'group_only' | 'public'
 export interface CharacterProfileSocket {
   group: number
   color: string | null
+  type?: string
+  item?: string
 }
 
 export interface CharacterProfileProperty {
   name: string
   values: string[]
+  valueColors?: number[]
+  displayMode?: number
+  suffix?: string
+  progress?: number
 }
 
-export interface CharacterProfileEmbeddedGem {
+export interface CharacterProfileSocketedItem {
   id: string | null
+  socket?: number
   name: string
   typeLine: string
   icon: string | null
   support: boolean
   level: number | null
   quality: string | null
+  colour?: string
+  hybrid?: { baseTypeName: string; isVaalGem: boolean }
+  corrupted?: boolean
+  abyssJewel?: boolean
+  builtInSupport?: string
+  modifiers?: string[]
+  requirements?: CharacterProfileProperty[]
+  supportGemRequirements?: CharacterProfileProperty[]
+}
+
+export interface CharacterProfileSkillPage {
+  name: string
+  description?: string
+  properties: CharacterProfileProperty[]
+  stats: string[]
+}
+
+export interface CharacterProfileModFlags {
+  vestigial?: boolean
+  rareonly?: boolean
+  crafted?: boolean
+  fractured?: boolean
+  mutated?: boolean
+  desecrated?: boolean
 }
 
 export interface CharacterProfileItem {
@@ -30,9 +61,19 @@ export interface CharacterProfileItem {
   icon: string | null
   rarity: string | null
   frameType: number | null
+  frameTypeId?: string
   itemLevel: number | null
   identified: boolean
   corrupted: boolean
+  doubleCorrupted?: boolean
+  vestigial?: boolean
+  mirrored?: boolean
+  split?: boolean
+  isRelic?: boolean
+  builtInSupport?: string
+  sanctified?: boolean
+  desecrated?: boolean
+  mutated?: boolean
   fractured: boolean
   synthesised: boolean
   veiled: boolean
@@ -41,14 +82,30 @@ export interface CharacterProfileItem {
   width: number | null
   height: number | null
   sockets: CharacterProfileSocket[]
-  socketedItems: CharacterProfileEmbeddedGem[]
+  socketedItems: CharacterProfileSocketedItem[]
   properties: CharacterProfileProperty[]
+  additionalProperties?: CharacterProfileProperty[]
+  notableProperties?: CharacterProfileProperty[]
   requirements: CharacterProfileProperty[]
+  weaponRequirements?: CharacterProfileProperty[]
+  supportGemRequirements?: CharacterProfileProperty[]
+  grantedSkills?: CharacterProfileProperty[]
+  skillDescription?: string
+  skillPages?: CharacterProfileSkillPage[]
   implicitMods: string[]
+  implicitModFlags?: CharacterProfileModFlags[]
   explicitMods: string[]
+  explicitModFlags?: CharacterProfileModFlags[]
   craftedMods: string[]
   fracturedMods: string[]
+  desecratedMods?: string[]
+  mutatedMods?: string[]
+  crucibleMods?: string[]
+  scourgeMods?: string[]
   enchantMods: string[]
+  runeMods?: string[]
+  bondedMods?: string[]
+  utilityMods?: string[]
   veiledMods: string[]
   modifiers: string[]
 }
@@ -72,6 +129,7 @@ export interface CharacterProfilePassiveTree {
   jewelData: CharacterProfilePassiveTreeJewelDataEntry[]
   classId: number | null
   ascendancyId: number | null
+  alternateAscendancy?: string | null
   specialisations?: Partial<Record<'set1' | 'set2' | 'set3', number[]>>
 }
 
@@ -137,6 +195,13 @@ const SLOT_LABELS: Record<string, string> = {
   Boots: 'Boots',
   Ring: 'Ring 1',
   Ring2: 'Ring 2',
+  Ring3: 'Ring 3',
+  BrequelGrafts: 'Graft 1',
+  BrequelGrafts2: 'Graft 2',
+  VisceraHead: 'Wickerman Head',
+  VisceraBody: 'Wickerman Body',
+  VisceraArm: 'Wickerman Arm',
+  VisceraLeg: 'Wickerman Leg',
   Weapon2: 'Swap Main',
   Offhand2: 'Swap Off Hand',
   Amulet: 'Amulet',

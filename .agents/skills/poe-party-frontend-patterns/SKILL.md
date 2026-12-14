@@ -12,7 +12,7 @@ Use existing nearby patterns first. This app is a product workspace, so favor de
 - Keep routes in `src/routes/` and user-facing screens in `src/components/` aligned with existing feature folders.
 - Put Supabase read/write logic in hooks or shared libs where the repo already does so; keep components focused on state composition and rendering.
 - Use TanStack Query query keys from `src/lib/queryKeys.ts` or established adjacent hooks when possible.
-- Use HeroUI components and lucide icons consistently with nearby pages.
+- Use HeroUI components and lucide icons consistently with nearby pages. When introducing a HeroUI control, include its component and supporting primitive styles in `src/heroui.css` in HeroUI's import order. Check the rendered control and run `pnpm check:bundle` after building.
 - Preserve dashboard privacy boundaries: authenticated dashboard routes stay client-rendered; public preview/legal routes can be SEO-oriented.
 - Run route generation if route files change and generated route output is stale.
 - Use the semantic roles in `src/index.css`. HeroUI `--accent` supplies the primary action, `text-brand-readable` is for links, and `bg-selected` with `text-highlight` identifies selection. Use neutral or informational badges for metadata and amber for actual cautions. Use `border-divider` for structure, `border-control` for control edges, and `--wealth-series` for wealth charts.

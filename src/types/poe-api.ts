@@ -20,6 +20,7 @@ export interface PoeCharacter {
   wickerman?: PoeItem[]
   guardian?: PoeItem[]
   equipment?: PoeItem[]
+  skills?: PoeItem[]
   jewels?: PoeItem[]
   inventory?: PoeItem[]
   passives?: {
@@ -51,12 +52,16 @@ export interface PoeItemSocket {
   group: number
   attr?: string
   sColour?: string
+  type?: string
+  item?: string
 }
 
 export interface PoeProperty {
   name: string
   values: [string, number][]
-  displayMode: number
+  displayMode?: number
+  suffix?: string
+  progress?: number
   type?: number
 }
 
@@ -77,21 +82,56 @@ export interface PoeItem {
   frameType: PoeFrameType
   frameTypeId?: string
   icon: string
+  socketedIcon?: string
+  socket?: number
+  colour?: string
+  hybrid?: { baseTypeName: string; isVaalGem?: boolean }
+  abyssJewel?: boolean
   socketedItems?: PoeItem[]
   stackSize?: number
   maxStackSize?: number
   corrupted?: boolean
+  sanctified?: boolean
+  desecrated?: boolean
+  mutated?: boolean
+  vestigial?: boolean
+  split?: boolean
+  duplicated?: boolean
+  mirrored?: boolean
+  foilVariation?: number
+  isRelic?: boolean
+  searing?: boolean
+  tangled?: boolean
+  shaper?: boolean
+  elder?: boolean
   fractured?: boolean
   synthesised?: boolean
   influences?: Record<string, boolean>
   sockets?: PoeItemSocket[]
+  gemSockets?: string[]
   properties?: PoeProperty[]
+  additionalProperties?: PoeProperty[]
+  notableProperties?: PoeProperty[]
   requirements?: PoeProperty[]
+  weaponRequirements?: PoeProperty[]
+  supportGemRequirements?: PoeProperty[]
+  grantedSkills?: PoeProperty[]
+  secDescrText?: string
+  gemTabs?: {
+    name?: string | null
+    pages: { skillName?: string; description?: string; properties?: PoeProperty[]; stats?: string[] }[]
+  }[]
   implicitMods?: PoeItemMod[]
   explicitMods?: PoeItemMod[]
   craftedMods?: string[]
   fracturedMods?: string[]
+  desecratedMods?: string[]
+  mutatedMods?: string[]
+  crucibleMods?: string[]
   enchantMods?: string[]
+  runeMods?: string[]
+  bondedMods?: string[]
+  utilityMods?: string[]
   veiledMods?: string[]
   scourgeMods?: string[]
   veiled?: boolean
