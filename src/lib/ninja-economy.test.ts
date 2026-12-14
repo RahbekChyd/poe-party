@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { priceSnapshotItems } from '../../supabase/functions/_shared/ninja-economy-server'
-import { fetchNinjaExchangeEntries, fetchNinjaMarketOverview, formatNinjaMarketPrice } from './poe-ninja-client'
+import {
+  fetchNinjaExchangeEntries,
+  fetchNinjaMarketOverview,
+  formatNinjaMarketAmount,
+  formatNinjaMarketPrice,
+  getNinjaMarketPriceDisplay,
+} from './poe-ninja-client'
 import { storedSnapshotPrice } from './snapshot-pricing'
 import {
   parseNinjaExchangeResponse,
@@ -59,13 +65,17 @@ describe('PoE2 market availability', () => {
     expect(formatNinjaMarketPrice(0.00375, currency, 'exalted')).toMatch(/^7[.,]5 ex$/)
     expect(formatNinjaMarketPrice(0.00375, currency, 'divine')).toMatch(/^0[.,]0038 div$/)
     expect(formatNinjaMarketPrice(0.00001, currency, 'divine')).toMatch(/^<0[.,]0001 div$/)
+    expect(getNinjaMarketPriceDisplay(currency, 'exalted')).toEqual({ unit: 'exalted', label: 'ex', rate: 2000 })
+    expect(formatNinjaMarketAmount(0.00001)).toMatch(/^<0[.,]0001$/)
     expect(fetchPrices).toHaveBeenCalledWith(expect.stringContaining('/poe2/api/economy/exchange/current/overview?league=Same%20Name&type=Verisium'), expect.anything())
     const entries = await fetchNinjaExchangeEntries('Same Name', 'Currency', 'poe2')
     expect(entries.find(({ id }) => id === 'divine')?.primaryValue).toBe(5)
   })
 
   it('labels the source unit if the requested exchange rate is missing', () => {
-    expect(formatNinjaMarketPrice(3, { primary: 'exalted', primaryLabel: null, rates: {} }, 'divine')).toBe('3 ex')
+    const exaltedQuote = { primary: 'exalted', primaryLabel: null, rates: {} }
+    expect(formatNinjaMarketPrice(3, exaltedQuote, 'divine')).toBe('3 ex')
+    expect(getNinjaMarketPriceDisplay(exaltedQuote, 'divine')).toEqual({ unit: 'exalted', label: 'ex', rate: 1 })
     expect(formatNinjaMarketPrice(3, { primary: 'chaos', primaryLabel: null, rates: { divine: 0.2 } }, 'divine')).toMatch(/^0[.,]6 div$/)
     expect(formatNinjaMarketPrice(3, { primary: null, primaryLabel: null, rates: { divine: 0.2 } }, 'divine')).toBeNull()
   })

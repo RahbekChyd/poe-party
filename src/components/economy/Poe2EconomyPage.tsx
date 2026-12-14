@@ -4,7 +4,16 @@ import { Chip } from '@heroui/react/chip'
 import { Coins, Info, Search } from 'lucide-react'
 import { useNinjaMarketOverview } from '../../hooks/useNinjaMarketOverview'
 import { useCurrencyStore } from '../../store/currency-store'
-import { formatNinjaMarketPrice, getNinjaConversionRate, POE2_EXCHANGE_CATEGORIES } from '../../lib/poe-ninja-client'
+import { getCurrencyOrb } from '../../lib/currency-orbs'
+import {
+  formatNinjaMarketAmount,
+  formatNinjaMarketPrice,
+  getNinjaConversionRate,
+  getNinjaMarketPriceDisplay,
+  POE2_EXCHANGE_CATEGORIES,
+  type NinjaMarketSection,
+} from '../../lib/poe-ninja-client'
+import { CurrencyOrbIcon } from '../shared/CurrencyOrbIcon'
 import { PoeItemImage } from '../shared/PoeItemImage'
 import { DashboardEmptyState, DashboardNotice, DashboardPage, DashboardPageHeader } from '../ui/dashboard'
 import { FieldInput } from '../ui/heroui-native'
@@ -12,6 +21,59 @@ import { QueryFreshnessNotice, QueryStatePanel } from '../ui/QueryStatePanel'
 
 interface Poe2EconomyPageProps {
   league: string | null
+}
+
+function MarketPriceTable({ section, displayUnit }: {
+  section: NinjaMarketSection
+  displayUnit: 'exalted' | 'divine'
+}) {
+  const category = POE2_EXCHANGE_CATEGORIES[section.type]
+  const headingId = `market-category-${section.type}`
+  const price = getNinjaMarketPriceDisplay(section, displayUnit)
+  const orb = price?.unit === 'exalted' || price?.unit === 'divine'
+    ? getCurrencyOrb('poe2', price.unit === 'divine' ? 'divine' : 'chaos')
+    : null
+  const fallbackLabel = price?.unit === 'chaos' ? 'Chaos Orbs' : price?.label
+  const unitLabel = orb ? `${orb.label} Orbs` : fallbackLabel
+  const headerLabel = unitLabel ? `Price in ${unitLabel}` : 'Price'
+
+  return (
+    <section className="border-divider bg-content1 rounded-medium min-w-0 self-start border only:col-span-full">
+      <h3 id={headingId} className="sr-only">{category}</h3>
+      <table className="w-full table-fixed border-collapse" aria-labelledby={headingId}>
+        <thead>
+          <tr className="border-divider border-b">
+            <th scope="col" className="px-4 py-3 text-left">
+              <span className="text-foreground flex min-h-5 items-center gap-2 text-sm font-semibold">
+                <Coins size={16} className="text-currency shrink-0" aria-hidden="true" />
+                <span className="min-w-0 wrap-anywhere">{category}</span>
+              </span>
+            </th>
+            <th scope="col" aria-label={headerLabel} title={headerLabel} className="w-28 px-4 py-3 text-right">
+              {orb ? <CurrencyOrbIcon orb={orb} className="ml-auto size-5" /> : (
+                <span className="text-default-600 text-xs font-medium wrap-anywhere">{unitLabel ?? 'Price'}</span>
+              )}
+            </th>
+          </tr>
+        </thead>
+        <tbody className="divide-divider divide-y">
+          {section.entries.map((entry) => (
+            <tr key={entry.id}>
+              <td className="px-4 py-2">
+                <div className="flex items-center gap-3">
+                  <PoeItemImage src={entry.icon} className="size-8 shrink-0" loading="lazy" fallback={<Coins size={20} />} />
+                  <span className="text-foreground min-w-0 text-sm font-medium wrap-anywhere">{entry.name}</span>
+                </div>
+              </td>
+              <td className="text-foreground px-4 py-2 text-right text-sm font-semibold tabular-nums wrap-anywhere">
+                {(price && formatNinjaMarketAmount(entry.primaryValue * price.rate)) ?? 'Price unavailable'}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  )
 }
 
 export function Poe2EconomyPage({ league }: Poe2EconomyPageProps) {
@@ -97,26 +159,7 @@ export function Poe2EconomyPage({ league }: Poe2EconomyPageProps) {
         ) : (
           <div className="grid gap-3 @min-[46rem]:grid-cols-2">
             {visibleSections.map((section) => (
-              <section key={section.type} className="border-divider bg-content1 rounded-medium min-w-0 self-start border only:col-span-full">
-                <h3 className="border-divider text-foreground flex items-center gap-2 border-b px-4 py-3 text-sm font-semibold">
-                  <Coins size={16} className="text-currency shrink-0" aria-hidden="true" />
-                  {POE2_EXCHANGE_CATEGORIES[section.type]}
-                </h3>
-                <ul className="divide-divider divide-y">
-                  {section.entries.map((entry) => (
-                    <li
-                      key={`${section.type}:${entry.id}`}
-                      className="flex items-center gap-3 px-4 py-2"
-                    >
-                      <PoeItemImage src={entry.icon} className="size-8 shrink-0" loading="lazy" fallback={<Coins size={20} />} />
-                      <p className="text-foreground min-w-0 flex-1 text-sm font-medium wrap-anywhere">{entry.name}</p>
-                      <p className="text-foreground shrink-0 text-sm font-semibold tabular-nums">
-                        {formatNinjaMarketPrice(entry.primaryValue, section, displayUnit) ?? 'Price unavailable'}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              </section>
+              <MarketPriceTable key={section.type} section={section} displayUnit={displayUnit} />
             ))}
           </div>
         )}

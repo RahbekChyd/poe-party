@@ -159,23 +159,35 @@ export function getNinjaConversionRate(quote: NinjaExchangeQuote, currency: stri
   return rate != null && rate > 0 ? rate : null
 }
 
-const CURRENCY_LABELS: Record<string, string> = { chaos: 'c', divine: 'div', exalted: 'ex' }
+const CURRENCY_LABELS = new Map([['chaos', 'c'], ['divine', 'div'], ['exalted', 'ex']])
+
+export function getNinjaMarketPriceDisplay(
+  quote: NinjaExchangeQuote,
+  display: 'exalted' | 'divine',
+) {
+  const rate = getNinjaConversionRate(quote, display)
+  const unit = rate ? display : quote.primary
+  if (!unit) return null
+  const label = CURRENCY_LABELS.get(unit) ?? quote.primaryLabel
+  return label ? { unit, label, rate: rate ?? 1 } : null
+}
+
+export function formatNinjaMarketAmount(amount: number): string | null {
+  if (!Number.isFinite(amount) || amount <= 0) return null
+  return amount < 0.0001
+    ? `<${(0.0001).toLocaleString(undefined, { maximumFractionDigits: 4 })}`
+    : amount.toLocaleString(undefined, { maximumFractionDigits: amount < 1 ? 4 : 1 })
+}
 
 export function formatNinjaMarketPrice(
   primaryValue: number,
   quote: NinjaExchangeQuote,
   display: 'exalted' | 'divine',
 ): string | null {
-  const rate = getNinjaConversionRate(quote, display)
-  const unit = rate ? display : quote.primary
-  if (!unit) return null
-  const label = CURRENCY_LABELS[unit] ?? quote.primaryLabel
-  const amount = primaryValue * (rate ?? 1)
-  if (!label || !Number.isFinite(amount) || amount <= 0) return null
-  const value = amount < 0.0001
-    ? `<${(0.0001).toLocaleString(undefined, { maximumFractionDigits: 4 })}`
-    : amount.toLocaleString(undefined, { maximumFractionDigits: amount < 1 ? 4 : 1 })
-  return `${value} ${label}`
+  const price = getNinjaMarketPriceDisplay(quote, display)
+  if (!price) return null
+  const value = formatNinjaMarketAmount(primaryValue * price.rate)
+  return value == null ? null : `${value} ${price.label}`
 }
 
 export async function fetchNinjaExchangeEntries(

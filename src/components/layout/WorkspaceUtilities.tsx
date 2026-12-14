@@ -16,34 +16,17 @@ import { hasActiveProAccess, isBillingAvailableForProfile } from '../../lib/bill
 import { cn } from '../../lib/utils'
 import { getCurrencyOrb } from '../../lib/currency-orbs'
 import type { PoeGame } from '../../lib/poe-game'
+import { CurrencyOrbIcon } from '../shared/CurrencyOrbIcon'
 import { AnalysisNotificationsMenu } from './AnalysisNotificationsMenu'
 import type { WorkspaceMenuPlacement } from './WorkspaceFrame'
 
 const utilityIconButton = 'button button--sm button--tertiary button--icon-only grid size-11 shrink-0 place-items-center p-0'
-function CurrencyOrb({ label, url }: { label: string; url: string }) {
-  const [loaded, setLoaded] = useState(false)
-
-  return (
-    <>
-      <img
-        src={url}
-        alt=""
-        width={24}
-        height={24}
-        className={cn('col-start-1 row-start-1 size-6 object-contain forced-colors:hidden', !loaded && 'invisible')}
-        onLoad={() => setLoaded(true)}
-      />
-      <span aria-hidden="true" className={cn('col-start-1 row-start-1 text-[0.6875rem] font-semibold', loaded && 'hidden forced-colors:inline')}>
-        {label}
-      </span>
-    </>
-  )
-}
 
 function CurrencyDisplaySwitch({ game }: { game: PoeGame | null }) {
   const { display, toggle } = useCurrencyStore()
   const usesDivine = display === 'divine'
-  const orb = getCurrencyOrb(game, display)
+  const baseOrb = getCurrencyOrb(game, 'chaos')
+  const divineOrb = getCurrencyOrb(game, 'divine')
 
   return (
     <button
@@ -51,11 +34,12 @@ function CurrencyDisplaySwitch({ game }: { game: PoeGame | null }) {
       role="switch"
       aria-label="Display amounts in Divine Orbs"
       aria-checked={usesDivine}
-      title={usesDivine ? `Use ${getCurrencyOrb(game, 'chaos').label} Orbs` : 'Use Divine Orbs'}
+      title={usesDivine ? `Use ${baseOrb.label} Orbs` : 'Use Divine Orbs'}
       className={utilityIconButton}
       onClick={toggle}
     >
-      <CurrencyOrb key={orb.url} {...orb} />
+      <CurrencyOrbIcon orb={baseOrb} className={cn('col-start-1 row-start-1', usesDivine && 'invisible')} />
+      <CurrencyOrbIcon orb={divineOrb} className={cn('col-start-1 row-start-1', !usesDivine && 'invisible')} />
     </button>
   )
 }
