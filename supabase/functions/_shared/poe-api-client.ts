@@ -255,6 +255,12 @@ export interface PoeStashTab {
   colour?: { r: number; g: number; b: number }
 }
 
+export interface PoeItemProperty {
+  name: string
+  values: [string, number][]
+  displayMode?: number
+}
+
 export interface PoeItem {
   id: string
   name: string
@@ -268,18 +274,26 @@ export interface PoeItem {
   frameType: number
   frameTypeId?: string
   icon: string
+  socket?: number
   socketedIcon?: string
   socketedItems?: PoeItem[]
   stackSize?: number
   maxStackSize?: number
   corrupted?: boolean
+  sanctified?: boolean
+  desecrated?: boolean
+  mutated?: boolean
   fractured?: boolean
   synthesised?: boolean
   influences?: Record<string, boolean>
-  sockets?: { group: number; attr?: string; sColour?: string }[]
+  sockets?: { group: number; attr?: string; sColour?: string; type?: string; item?: string }[]
   gemSockets?: string[]
-  properties?: { name: string; values: [string, number][] }[]
-  requirements?: { name: string; values: [string, number][] }[]
+  properties?: PoeItemProperty[]
+  requirements?: PoeItemProperty[]
+  weaponRequirements?: PoeItemProperty[]
+  supportGemRequirements?: PoeItemProperty[]
+  grantedSkills?: PoeItemProperty[]
+  utilityMods?: string[]
   implicitMods?: import('./poe-item-mods.ts').PoeItemMod[]
   explicitMods?: import('./poe-item-mods.ts').PoeItemMod[]
   craftedMods?: string[]

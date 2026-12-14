@@ -121,6 +121,10 @@ test('Directory distinguishes structured PoE1 equipment modifiers and legacy jew
   }
   await trigger.click()
   const equipment = page.getByRole('dialog', { name: shield.name, exact: true })
+  const sockets = equipment.locator('[title="B"]')
+  await expect(sockets).toHaveCount(3)
+  await expect(sockets.first()).toHaveCSS('background-color', blue)
+  await expect(equipment.locator('[title="B"] + span')).toHaveCount(2)
   await expect(equipment.getByText(fractured, { exact: true })).toHaveCSS('color', 'rgb(162, 145, 98)')
   await expect(equipment.getByText(crafted, { exact: true })).toHaveCSS('color', lavender)
   await expect(equipment.getByText(/Adds 1 to 5 Lightning/)).toHaveCSS('color', lavender)

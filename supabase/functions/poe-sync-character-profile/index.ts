@@ -11,7 +11,7 @@ import { ensureFreshPoeAccessToken } from '../_shared/poe-token-store.ts'
 import { requireAuthenticatedUser } from '../_shared/request-auth.ts'
 import { normalizeCharacterClassInfo } from '../_shared/poe-character-class.ts'
 import { getPoeRealm, normalizePoeGame, type PoeGame } from '../_shared/poe-game.ts'
-import { getPoe2EquipmentSlot } from '../_shared/poe2-character-profile.ts'
+import { getPoe2EquipmentSlot, mapPoe2ItemDetails } from '../_shared/poe2-character-profile.ts'
 import { normalizePoeItemModLines, getPoeItemModLinesByFlag } from '../_shared/poe-item-mods.ts'
 
 const EQUIPMENT_SLOTS = new Set([
@@ -325,7 +325,21 @@ function mapSocketedItems(item: PoeItem) {
     .sort(compareEmbeddedGems)
 }
 
-function mapItem(item: PoeItem) {
+function mapPoe1ItemDetails(item: PoeItem) {
+  return {
+    sockets: mapSockets(item),
+    socketedItems: mapSocketedItems(item),
+    properties: (item.properties ?? []).map(mapProperty).slice(0, 5),
+    requirements: (item.requirements ?? []).map(mapProperty).slice(0, 4),
+    implicitMods: normalizeModifierLines(item.implicitMods),
+    explicitMods: normalizeModifierLines(item.explicitMods?.filter((mod) => typeof mod === 'string' || (!mod.flags?.crafted && !mod.flags?.fractured))),
+    craftedMods: [...normalizeModifierLines(item.craftedMods), ...getPoeItemModLinesByFlag(item.explicitMods, 'crafted')],
+    fracturedMods: [...normalizeModifierLines(item.fracturedMods), ...getPoeItemModLinesByFlag(item.explicitMods, 'fractured')],
+    enchantMods: normalizeModifierLines(item.enchantMods),
+  }
+}
+
+function mapItem(item: PoeItem, game: PoeGame) {
   return {
     id: item.id ?? null,
     slot: item.inventoryId ?? null,
@@ -349,19 +363,7 @@ function mapItem(item: PoeItem) {
     note: item.note ?? null,
     width: item.w ?? null,
     height: item.h ?? null,
-    sockets: mapSockets(item),
-    socketedItems: mapSocketedItems(item),
-    properties: (item.properties ?? []).map(mapProperty).slice(0, 5),
-    requirements: (item.requirements ?? []).map(mapProperty).slice(0, 4),
-    implicitMods: normalizeModifierLines(item.implicitMods),
-    explicitMods: normalizeModifierLines(item.explicitMods?.filter((mod) => typeof mod === 'string' || (!mod.flags?.crafted && !mod.flags?.fractured))),
-    craftedMods: [...normalizeModifierLines(item.craftedMods), ...getPoeItemModLinesByFlag(item.explicitMods, 'crafted')],
-    fracturedMods: [...normalizeModifierLines(item.fracturedMods), ...getPoeItemModLinesByFlag(item.explicitMods, 'fractured')],
-    enchantMods: normalizeModifierLines([
-      ...(item.enchantMods ?? []),
-      ...(item.runeMods ?? []),
-      ...(item.bondedMods ?? []),
-    ]),
+    ...(game === 'poe2' ? mapPoe2ItemDetails(item) : mapPoe1ItemDetails(item)),
     veiledMods: mapVeiledMods(item),
     modifiers: collectModifierLines(item),
   }
@@ -402,7 +404,7 @@ function normalizeItemGroups(character: PoeCharacterDetail, game: PoeGame) {
 
   for (const item of extractItems(character, game)) {
     const slot = item.inventoryId ?? ''
-    const normalized = mapItem(item)
+    const normalized = mapItem(item, game)
 
     if (poe2Jewels.has(item) || JEWEL_SLOT_MARKERS.some((marker) => slot.includes(marker))) {
       jewels.push(normalized)
@@ -423,7 +425,7 @@ function normalizeItemGroups(character: PoeCharacterDetail, game: PoeGame) {
   if (game === 'poe2') {
     // Skills are part of the equipped build projection and share its visibility and history.
     for (const item of Array.isArray(character.skills) ? character.skills : []) {
-      gear.push({ ...mapItem(item), slot: 'Skill' })
+      gear.push({ ...mapItem(item, game), slot: 'Skill' })
     }
   }
 

@@ -1,4 +1,3 @@
-import gemColorLookup from '../../assets/poe_gem_color_lookup.json'
 import { CheckCircle2, Copy, Globe2, Sparkles, Users } from 'lucide-react'
 import { createContext, useContext, useMemo, useState } from 'react'
 import { Button } from '@heroui/react/button'
@@ -15,150 +14,16 @@ import type {
 } from '../../lib/character-profile'
 import { addPassiveTreeProfileContext, buildAtlasTreeUrl, buildPassiveTreeUrl, countPassiveTreeClusterJewels, EQUIPMENT_SLOT_ORDER, formatRelativeTimestamp, getAscendancyLabel, getCharacterClassId, getCharacterProfileSlotLabel, getFrameTypeLabel, getItemDisplayName, hasPassiveTreeClusterSubgraphs } from '../../lib/character-profile'
 import { getPoeGameCapabilities, type PoeGame } from '../../lib/poe-game'
-import { indexPoe1Items } from '../../lib/poe1-item-presentation'
-import { getModifierSectionMeta, shouldDisplayTooltipProperty, shouldDisplayTooltipRequirement, stripInlineModifierMarker } from '../../lib/item-modifier-tooltip'
+import { indexItems } from '../../lib/item-presentation'
 import { useActiveGroupContext } from '../../hooks/useGroups'
 import { NativeCheckbox } from '../ui/heroui-native'
 import { PoeItemImage } from '../shared/PoeItemImage'
-import { Poe1ItemPopup } from './Poe1ItemPopup'
+import { ItemPopup } from './ItemPopup'
 
-const Poe1Items = createContext<ReadonlyMap<string, unknown> | null>(null)
-
-function getSocketColorStyle(color: string | null): { backgroundColor: string } {
-  const normalized = color?.toUpperCase() ?? null
-  switch (normalized) {
-    case 'S':
-    case 'R':
-    case 'STRENGTH':
-      return { backgroundColor: '#d20000' }
-    case 'D':
-    case 'G':
-    case 'DEXTERITY':
-      return { backgroundColor: '#46a239' }
-    case 'I':
-    case 'B':
-    case 'INTELLIGENCE':
-      return { backgroundColor: '#8888ff' }
-    case 'W':
-      return { backgroundColor: '#f5f5f5' }
-    case 'A':
-    case 'ABYSS':
-      return { backgroundColor: '#f59e0b' }
-    default:
-      return { backgroundColor: '#94a3b8' }
-  }
-}
-
-function getGemTextColorClassByName(gemName: string): string {
-  const colorMap = gemColorLookup as Record<string, string>
-  const normalizedName = gemName.replace(/\s+Support\s*$/i, '').trim()
-  const color = colorMap[gemName] ?? colorMap[normalizedName] ?? null
-  switch (color) {
-    case 'red': return 'text-[#e06a6a]'
-    case 'green': return 'text-[#46a239]'
-    case 'blue': return 'text-[#8888ff]'
-    default: return 'text-[#8888ff]'
-  }
-}
-
-function normalizeModifierLines(lines: unknown): string[] {
-  if (!Array.isArray(lines)) return []
-  return lines.flatMap((line) => {
-    const value = typeof line === 'string' ? line : line?.description
-    return typeof value === 'string' ? value.split(/\r?\n/).map((text) => text.trim()).filter(Boolean) : []
-  })
-}
-
-function getVeiledModLabel(mod: string): string {
-  if (mod.startsWith('Prefix')) return 'Veiled Prefix'
-  if (mod.startsWith('Suffix')) return 'Veiled Suffix'
-  return mod
-}
-
-function pushModifierLine(
-  sections: Array<{
-    key: string
-    lines: string[]
-    lineClassName: string
-  }>,
-  key: string,
-  lineClassName: string,
-  line: string,
-) {
-  if (!line.trim()) return
-
-  const lastSection = sections[sections.length - 1]
-  if (
-    lastSection &&
-    lastSection.key.startsWith(`${key}-`) &&
-    lastSection.lineClassName === lineClassName
-  ) {
-    lastSection.lines.push(line)
-    return
-  }
-
-  sections.push({
-    key: `${key}-${sections.length}`,
-    lines: [line],
-    lineClassName,
-  })
-}
-
-function appendModifierLines(
-  sections: Array<{
-    key: string
-    lines: string[]
-    lineClassName: string
-  }>,
-  lines: string[],
-  defaultMarker: string,
-) {
-  const defaultMeta = getModifierSectionMeta(defaultMarker)
-
-  for (const rawLine of lines) {
-    const inlineMarker = stripInlineModifierMarker(rawLine)
-    const cleanedLine = inlineMarker.line.trim()
-    if (!cleanedLine) continue
-
-    const modifierForLine =
-      inlineMarker.key && inlineMarker.lineClassName
-        ? { key: inlineMarker.key, lineClassName: inlineMarker.lineClassName }
-        : defaultMeta
-
-    pushModifierLine(sections, modifierForLine.key, modifierForLine.lineClassName, cleanedLine)
-  }
-}
-
-function getItemModifierSections(item: CharacterProfileItem): Array<{
-  key: string
-  lines: string[]
-  lineClassName: string
-}> {
-  const sections: Array<{
-    key: string
-    lines: string[]
-    lineClassName: string
-  }> = []
-
-  appendModifierLines(sections, normalizeModifierLines(item.enchantMods), 'enchant')
-  appendModifierLines(sections, normalizeModifierLines(item.implicitMods), 'implicit')
-  appendModifierLines(sections, normalizeModifierLines(item.fracturedMods), 'fractured')
-  appendModifierLines(sections, normalizeModifierLines(item.explicitMods), 'explicit')
-  appendModifierLines(sections, normalizeModifierLines(item.craftedMods), 'crafted')
-  appendModifierLines(
-    sections,
-    normalizeModifierLines(item.veiledMods).map(getVeiledModLabel),
-    'veiled',
-  )
-
-  if (sections.length > 0) return sections
-
-  const legacyModifiers = normalizeModifierLines(item.modifiers)
-  if (legacyModifiers.length === 0) return []
-
-  appendModifierLines(sections, legacyModifiers, 'explicit')
-  return sections
-}
+const ProfileItems = createContext<{ game: PoeGame; rawItems: ReadonlyMap<string, unknown> }>({
+  game: 'poe1',
+  rawItems: new Map(),
+})
 
 function SectionTitle({ title, subtitle }: { title: string; subtitle?: string }) {
   return (
@@ -316,153 +181,6 @@ function readAtlasHashes(rawLeagueAccount: Record<string, unknown>): number[] {
   return []
 }
 
-function LinkedGemSocketRow({ item }: { item: CharacterProfileItem }) {
-  if (!item.sockets?.length) return null
-
-  return (
-    <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
-      {item.sockets.map((socket, index) => {
-        const nextSocket = item.sockets[index + 1]
-        const linked = nextSocket && nextSocket.group === socket.group
-        return (
-          <div key={`${socket.group}-${index}`} className="flex items-center gap-1">
-            <span
-              className="h-3.5 w-3.5 rounded-full border border-white/40 shadow-[0_0_10px_rgba(255,255,255,0.18)]"
-              style={getSocketColorStyle(socket.color)}
-              title={socket.color ?? 'Unknown'}
-            />
-            {linked ? <span className="bg-amber-200/70 h-0.5 w-3 rounded-full" /> : null}
-          </div>
-        )
-      })}
-    </div>
-  )
-}
-
-function SocketedGemList({ item }: { item: CharacterProfileItem }) {
-  return (
-    <div className="mt-2 flex flex-wrap justify-center gap-1">
-      {item.socketedItems.map((gem, index) => {
-        const socket = item.sockets?.[index]
-        const colorClass = getGemTextColorClassByName(gem.name || gem.typeLine)
-        return (
-          <span
-            key={gem.id ?? `${gem.typeLine}:${index}`}
-            className={`border-divider bg-content1 inline-flex max-w-full items-center gap-1 rounded-full border py-0.5 pr-2 pl-0.5 text-xs leading-4 ${colorClass}`}
-          >
-            {(gem.icon || socket) && (
-              <PoeItemImage
-                src={gem.icon}
-                className="h-4 w-4 shrink-0 rounded-full"
-                fallback={socket && (
-                  <span
-                    className="h-3 w-3 rounded-full border border-white/30"
-                    style={getSocketColorStyle(socket.color)}
-                  />
-                )}
-              />
-            )}
-            <span className="min-w-0 wrap-anywhere">
-              {gem.name || gem.typeLine}
-              {gem.level != null ? ` ${gem.level}` : ''}
-              {gem.quality ? ` (${gem.quality})` : ''}
-            </span>
-          </span>
-        )
-      })}
-    </div>
-  )
-}
-
-function ItemDetailContent({ item }: { item: CharacterProfileItem }) {
-  const title = getItemDisplayName(item)
-  const modifierSections = getItemModifierSections(item)
-  const veiledMods = normalizeModifierLines(item.veiledMods)
-  const visibleProperties = item.properties.filter((property) =>
-    shouldDisplayTooltipProperty(property.name, item.rarity),
-  )
-  const visibleRequirements = item.requirements.filter((requirement) =>
-    shouldDisplayTooltipRequirement(requirement.name, item.rarity),
-  )
-  const baseLine =
-    item.baseType && item.baseType !== item.typeLine && item.baseType !== title
-      ? item.baseType
-      : item.typeLine && item.typeLine !== title
-        ? item.typeLine
-        : null
-
-  return (
-    <div className="text-foreground wrap-anywhere text-center">
-      {baseLine ? <p className="text-default-500 pb-2 text-sm">{baseLine}</p> : null}
-
-      {visibleProperties.length > 0 && (
-        <div className="border-divider border-b py-2">
-          {visibleProperties.map((property, index) => (
-            <p
-              key={`${property.name}-${property.values.join('|')}-${index}`}
-              className="text-sm leading-relaxed tabular-nums"
-            >
-              <span className="text-default-500">{property.name}:</span>{' '}
-              <span className="text-[color:var(--foreground-strong)]">{property.values.join(', ')}</span>
-            </p>
-          ))}
-        </div>
-      )}
-
-      {visibleRequirements.length > 0 && (
-        <div className="border-divider border-b py-2">
-          <p className="text-default-500 text-xs">Requires</p>
-          {visibleRequirements.map((requirement, index) => (
-            <p
-              key={`${requirement.name}-${requirement.values.join('|')}-${index}`}
-              className="text-sm leading-relaxed tabular-nums"
-            >
-              {requirement.name} {requirement.values.join(', ')}
-            </p>
-          ))}
-        </div>
-      )}
-
-      {modifierSections.length > 0 && (
-        <div className="border-divider border-b">
-          {modifierSections.map((section, index) => (
-            <div
-              key={section.key}
-              className={`${index > 0 ? 'border-divider border-t' : ''} py-2`}
-            >
-              {section.lines.map((modifier) => (
-                <p
-                  key={`${section.key}-${modifier}`}
-                  className={`text-sm leading-relaxed tabular-nums ${section.lineClassName}`}
-                >
-                  {modifier}
-                </p>
-              ))}
-            </div>
-          ))}
-        </div>
-      )}
-
-      {item.socketedItems.length > 0 && (
-        <div className="border-divider border-b py-2">
-          <LinkedGemSocketRow item={item} />
-          <SocketedGemList item={item} />
-        </div>
-      )}
-
-      <div className="text-default-500 pt-2 text-xs leading-relaxed tabular-nums">
-        <p>{getFrameTypeLabel(item.frameType, item.rarity)}</p>
-        {item.itemLevel != null ? <p>Item Level: {item.itemLevel}</p> : null}
-        {item.synthesised ? <p className="text-[#8ee8ff]">Synthesised Item</p> : null}
-        {item.fractured ? <p className="text-[#a29162]">Fractured Item</p> : null}
-        {item.veiled && !veiledMods.length ? <p className="text-[#c7b7ff]">Veiled Item</p> : null}
-        {item.corrupted ? <p className="text-[#e06a6a]">Corrupted</p> : null}
-        {item.influences.length > 0 ? <p>{item.influences.join(' - ')}</p> : null}
-      </div>
-    </div>
-  )
-}
-
 function VisibleItemCard({
   slotLabel,
   item,
@@ -481,7 +199,7 @@ function VisibleItemCard({
   className?: string
 }) {
   const [itemPreviewOpen, setItemPreviewOpen] = useState(false)
-  const poe1Items = useContext(Poe1Items)
+  const { game, rawItems } = useContext(ProfileItems)
   const shellSizeClass = wideCompact
     ? 'w-48 p-2.5'
     : tiny
@@ -526,7 +244,7 @@ function VisibleItemCard({
               tiny ? 'mt-0.5 text-[10px]' : compact ? 'mt-0.5 text-[11px]' : 'mt-1 text-xs'
             }`}
           >
-            {getFrameTypeLabel(item.frameType, item.rarity)}
+            {game === 'poe2' && item.slot === 'Skill' ? 'Skill Gem' : getFrameTypeLabel(item.frameType, item.rarity)}
           </span>
         </>
       ) : (
@@ -537,19 +255,7 @@ function VisibleItemCard({
 
   if (!item) return <div className={`${shellClassName} border-divider`}>{content}</div>
 
-  const details = (view: 'tooltip' | 'dialog') => {
-    if (!poe1Items) return <ItemDetailContent item={item} />
-    return (
-      <Poe1ItemPopup item={item} rawItem={item.id ? poe1Items.get(item.id) : undefined} view={view}>
-        {(item.sockets?.length > 0 || item.socketedItems?.length > 0) && (
-          <div className="font-sans [&>div:first-child]:mt-0">
-            <LinkedGemSocketRow item={item} />
-            {item.socketedItems?.length > 0 && <SocketedGemList item={item} />}
-          </div>
-        )}
-      </Poe1ItemPopup>
-    )
-  }
+  const rawItem = item.id ? rawItems.get(item.id) : undefined
 
   return (
     <Modal>
@@ -565,39 +271,19 @@ function VisibleItemCard({
         >
           {content}
         </Modal.Trigger>
-        <Tooltip.Content
-          placement="right"
-          offset={8}
-          className={poe1Items
-            ? 'poe1-item-tooltip'
-            : 'w-80 max-w-[calc(100vw-2rem)] overflow-hidden p-3 wrap-anywhere break-normal [&_div_p]:text-xs'}
-        >
-          {!poe1Items && (
-            <p className="border-divider text-foreground mb-2 border-b pb-2 text-center text-sm font-semibold">
-              {itemName}
-            </p>
-          )}
-          {details('tooltip')}
+        <Tooltip.Content placement="right" offset={8} className="poe-item-tooltip">
+          <ItemPopup game={game} item={item} rawItem={rawItem} view="tooltip" />
         </Tooltip.Content>
       </Tooltip>
       <Modal.Backdrop>
         <Modal.Container>
-          <Modal.Dialog
-            className={`max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] overflow-hidden ${poe1Items ? 'max-w-sm p-2' : 'max-w-md'}`}
-          >
+          <Modal.Dialog className="max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-sm overflow-hidden p-2">
             {({ close }) => (
               <>
-                {!poe1Items && (
-                  <Modal.Header className="border-divider border-b pb-3">
-                    <Modal.Heading className="wrap-anywhere text-lg font-semibold text-[color:var(--foreground-strong)]">
-                      {itemName}
-                    </Modal.Heading>
-                  </Modal.Header>
-                )}
                 <Modal.Body className="min-h-0 overflow-y-auto">
-                  {details('dialog')}
+                  <ItemPopup game={game} item={item} rawItem={rawItem} view="dialog" />
                 </Modal.Body>
-                <Modal.Footer className={poe1Items ? 'mt-2' : 'border-divider border-t pt-3'}>
+                <Modal.Footer className="mt-2">
                   <Button variant="outline" className="min-h-11" onPress={close}>Close</Button>
                 </Modal.Footer>
               </>
@@ -772,8 +458,8 @@ export function MemberCharacterDetails({
   const { game: workspaceGame } = useActiveGroupContext()
   const game = profileGame ?? workspaceGame
   const rawCharacter = profile?.raw_character
-  const poe1Items = useMemo(
-    () => game === 'poe1' ? indexPoe1Items(rawCharacter ?? {}) : null,
+  const profileItems = useMemo(
+    () => ({ game: game ?? 'poe1', rawItems: indexItems(rawCharacter ?? {}) }),
     [game, rawCharacter],
   )
   const capabilities = game ? getPoeGameCapabilities(game) : null
@@ -988,46 +674,44 @@ export function MemberCharacterDetails({
 
         <div className="grid gap-4 @min-[64rem]:grid-cols-[minmax(0,2.2fr)_minmax(18rem,1fr)]">
           <div className="flex flex-col gap-4">
-            <div className="rounded-large border border-divider bg-default-50/60 p-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <SectionTitle
-                  title="Equipped gear"
-                  subtitle="Select an item to view its details."
-                />
-                <NativeCheckbox
-                  id="show-weapon-swap"
-                  isSelected={showWeaponSwap}
-                  onChange={setShowWeaponSwap}
-                >
-                  Show weapon swap
-                </NativeCheckbox>
-              </div>
-              <div className="mt-3">
-                <Poe1Items value={poe1Items}>
-                  <EquipmentLayout gear={profile.gear} showWeaponSwap={showWeaponSwap} game={game} />
-                </Poe1Items>
-              </div>
-            </div>
-
-            <Poe1Items value={poe1Items}>
-              <JewelStrip items={profile.jewels} />
-            </Poe1Items>
-            {skills.length > 0 && (
-              <section className="rounded-large border border-divider bg-default-50/60 p-4">
-                <SectionTitle title="Skills" />
-                <div className="mt-3 grid grid-cols-2 gap-3 @min-[34rem]:grid-cols-4">
-                  {skills.map((item, index) => (
-                    <VisibleItemCard
-                      key={item.id ?? `${item.typeLine}:${index}`}
-                      slotLabel=""
-                      item={item}
-                      compact
-                      className="h-full w-full"
-                    />
-                  ))}
+            <ProfileItems value={profileItems}>
+              <div className="rounded-large border border-divider bg-default-50/60 p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <SectionTitle
+                    title="Equipped gear"
+                    subtitle="Select an item to view its details."
+                  />
+                  <NativeCheckbox
+                    id="show-weapon-swap"
+                    isSelected={showWeaponSwap}
+                    onChange={setShowWeaponSwap}
+                  >
+                    Show weapon swap
+                  </NativeCheckbox>
                 </div>
-              </section>
-            )}
+                <div className="mt-3">
+                  <EquipmentLayout gear={profile.gear} showWeaponSwap={showWeaponSwap} game={game} />
+                </div>
+              </div>
+
+              <JewelStrip items={profile.jewels} />
+              {skills.length > 0 && (
+                <section className="rounded-large border border-divider bg-default-50/60 p-4">
+                  <SectionTitle title="Skills" />
+                  <div className="mt-3 grid grid-cols-2 gap-3 @min-[34rem]:grid-cols-4">
+                    {skills.map((item, index) => (
+                      <VisibleItemCard
+                        key={item.id ?? `${item.typeLine}:${index}`}
+                        slotLabel=""
+                        item={item}
+                        compact
+                        className="h-full w-full"
+                      />
+                    ))}
+                  </div>
+                </section>
+              )}
+            </ProfileItems>
           </div>
 
           <div className="flex flex-col gap-4">

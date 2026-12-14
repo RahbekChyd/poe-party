@@ -4,21 +4,33 @@ export type CharacterProfileVisibility = 'group_only' | 'public'
 export interface CharacterProfileSocket {
   group: number
   color: string | null
+  type?: string
+  item?: string
 }
 
 export interface CharacterProfileProperty {
   name: string
   values: string[]
+  valueColors?: number[]
+  displayMode?: number
 }
 
-export interface CharacterProfileEmbeddedGem {
+export interface CharacterProfileSocketedItem {
   id: string | null
+  socket?: number
   name: string
   typeLine: string
   icon: string | null
   support: boolean
   level: number | null
   quality: string | null
+}
+
+export interface CharacterProfileModFlags {
+  crafted?: boolean
+  fractured?: boolean
+  mutated?: boolean
+  desecrated?: boolean
 }
 
 export interface CharacterProfileItem {
@@ -30,9 +42,13 @@ export interface CharacterProfileItem {
   icon: string | null
   rarity: string | null
   frameType: number | null
+  frameTypeId?: string
   itemLevel: number | null
   identified: boolean
   corrupted: boolean
+  sanctified?: boolean
+  desecrated?: boolean
+  mutated?: boolean
   fractured: boolean
   synthesised: boolean
   veiled: boolean
@@ -41,14 +57,22 @@ export interface CharacterProfileItem {
   width: number | null
   height: number | null
   sockets: CharacterProfileSocket[]
-  socketedItems: CharacterProfileEmbeddedGem[]
+  socketedItems: CharacterProfileSocketedItem[]
   properties: CharacterProfileProperty[]
   requirements: CharacterProfileProperty[]
+  weaponRequirements?: CharacterProfileProperty[]
+  supportGemRequirements?: CharacterProfileProperty[]
+  grantedSkills?: CharacterProfileProperty[]
   implicitMods: string[]
+  implicitModFlags?: CharacterProfileModFlags[]
   explicitMods: string[]
+  explicitModFlags?: CharacterProfileModFlags[]
   craftedMods: string[]
   fracturedMods: string[]
   enchantMods: string[]
+  runeMods?: string[]
+  bondedMods?: string[]
+  utilityMods?: string[]
   veiledMods: string[]
   modifiers: string[]
 }

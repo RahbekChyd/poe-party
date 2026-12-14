@@ -20,6 +20,7 @@ export interface PoeCharacter {
   wickerman?: PoeItem[]
   guardian?: PoeItem[]
   equipment?: PoeItem[]
+  skills?: PoeItem[]
   jewels?: PoeItem[]
   inventory?: PoeItem[]
   passives?: {
@@ -51,12 +52,14 @@ export interface PoeItemSocket {
   group: number
   attr?: string
   sColour?: string
+  type?: string
+  item?: string
 }
 
 export interface PoeProperty {
   name: string
   values: [string, number][]
-  displayMode: number
+  displayMode?: number
   type?: number
 }
 
@@ -77,21 +80,33 @@ export interface PoeItem {
   frameType: PoeFrameType
   frameTypeId?: string
   icon: string
+  socketedIcon?: string
+  socket?: number
   socketedItems?: PoeItem[]
   stackSize?: number
   maxStackSize?: number
   corrupted?: boolean
+  sanctified?: boolean
+  desecrated?: boolean
+  mutated?: boolean
   fractured?: boolean
   synthesised?: boolean
   influences?: Record<string, boolean>
   sockets?: PoeItemSocket[]
+  gemSockets?: string[]
   properties?: PoeProperty[]
   requirements?: PoeProperty[]
+  weaponRequirements?: PoeProperty[]
+  supportGemRequirements?: PoeProperty[]
+  grantedSkills?: PoeProperty[]
   implicitMods?: PoeItemMod[]
   explicitMods?: PoeItemMod[]
   craftedMods?: string[]
   fracturedMods?: string[]
   enchantMods?: string[]
+  runeMods?: string[]
+  bondedMods?: string[]
+  utilityMods?: string[]
   veiledMods?: string[]
   scourgeMods?: string[]
   veiled?: boolean
