@@ -66,7 +66,7 @@ test('PoE2 public services retain Divine pricing when currency artwork fails', a
   expect(artworkRequested).toBe(true)
 })
 
-test('PoE2 Members load base-class and named ascendancy portraits', async ({ page }) => {
+test('PoE2 Members load base-class portraits and resolve synced ascendancy IDs', async ({ page }) => {
   await mockApp(page, 'poe1')
   const warriorId = '10000000-0000-0000-0000-000000000002'
   const members = [
@@ -82,7 +82,7 @@ test('PoE2 Members load base-class and named ascendancy portraits', async ({ pag
   await page.route('**/rest/v1/characters?*', (route) => {
     if (new URL(route.request().url()).searchParams.get('group_id') !== `eq.${poe2GroupId}`) return route.fallback()
     return route.fulfill({ json: [
-      { ...baseCharacter, id: '70000000-0000-0000-0000-000000000001', user_id: userId, class: 'Infernalist', name: 'Ash Exile' },
+      { ...baseCharacter, id: '70000000-0000-0000-0000-000000000001', user_id: userId, class: 'Ranger1', name: 'Ash Exile' },
       { ...baseCharacter, id: '70000000-0000-0000-0000-000000000002', user_id: warriorId, class: 'Warrior', name: 'Stone Exile' },
     ] })
   })
@@ -93,7 +93,7 @@ test('PoE2 Members load base-class and named ascendancy portraits', async ({ pag
   await page.getByRole('button', { name: /switch group/i }).click()
   await page.getByRole('menuitemradio', { name: 'PoE2 Fixture Party' }).click()
   const roster = page.getByRole('list', { name: 'Party roster' })
-  for (const [label, sheet] of [['Infernalist', 'witch'], ['Warrior', 'warrior']]) {
+  for (const [label, sheet] of [['Deadeye', 'ranger'], ['Warrior', 'warrior']]) {
     const artwork = roster.getByRole('img', { name: label, exact: true })
     await artwork.scrollIntoViewIfNeeded()
     await expect(artwork).toHaveAttribute('src', `${portraitExport}/background-${sheet}.webp`)
@@ -101,6 +101,8 @@ test('PoE2 Members load base-class and named ascendancy portraits', async ({ pag
     await expect.poll(() => artwork.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
     await expect(roster.getByText(label, { exact: true })).toBeVisible()
   }
+  await expect(roster.getByText('Ranger', { exact: true })).toBeVisible()
+  await expect(roster.getByText('Ranger1', { exact: true })).toHaveCount(0)
   expect(errors).toEqual([])
 })
 

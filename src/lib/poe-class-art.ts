@@ -76,10 +76,12 @@ const poe2ClassSheets = new Map(
     { ...sheet, className, src: `${POE2_PORTRAIT_ASSETS}/background-${className.toLowerCase()}.webp` },
   ]),
 )
-const poe2NamedAscendancies = new Map<string, { classKey: string; slot: number }>()
+const poe2AscendancyLookup = new Map<string, { classKey: string; slot: number }>()
 for (const [classKey, { ascendancies }] of poe2ClassSheets) {
-  ascendancies.forEach((name, index) => {
-    if (name) poe2NamedAscendancies.set(name.toLowerCase(), { classKey, slot: index + 1 })
+  ascendancies.forEach(([id, name], index) => {
+    const entry = { classKey, slot: index + 1 }
+    poe2AscendancyLookup.set(id.toLowerCase(), entry)
+    if (name) poe2AscendancyLookup.set(name.toLowerCase(), entry)
   })
 }
 
@@ -95,12 +97,12 @@ export function getPoePortrait(
   }
 
   const classKey = className?.trim().toLowerCase() ?? ''
-  const named = poe2NamedAscendancies.get(classKey)
-  const sheet = poe2ClassSheets.get(named?.classKey ?? classKey)
+  const ascendancyMatch = poe2AscendancyLookup.get(classKey)
+  const sheet = poe2ClassSheets.get(ascendancyMatch?.classKey ?? classKey)
   if (!sheet) return { game, className, ascendancy: null, image: null }
 
-  const requestedSlot = named?.slot ?? ascendancyClass ?? 0
-  const ascendancy = sheet.ascendancies[requestedSlot - 1] ?? null
+  const requestedSlot = ascendancyMatch?.slot ?? ascendancyClass ?? 0
+  const ascendancy = sheet.ascendancies[requestedSlot - 1]?.[1] ?? null
   const slot = ascendancy ? requestedSlot : 0
   const { columns, rows, src } = sheet
 

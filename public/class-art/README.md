@@ -41,6 +41,6 @@ Behavior:
 
 ## Path of Exile 2
 
-The app loads official class and ascendancy artwork from the [GGG 1.0 passive-tree export](https://github.com/grindinggear/poe2-skilltree-export/tree/73854d1d3484e99dac5a4f82f3b6e0ab9ee45c18). The portrait manifest pairs the class names and ascendancy slots in `data.json` with frames in `assets/background-*.json`. The frame shows class initials and a gradient when the artwork is unavailable.
+The app loads official class and ascendancy artwork from the [GGG 1.0 passive-tree export](https://github.com/grindinggear/poe2-skilltree-export/tree/73854d1d3484e99dac5a4f82f3b6e0ab9ee45c18). The portrait manifest pairs the class names, ascendancy IDs and display names in `data.json` with frames in `assets/background-*.json`. The frame shows class initials and a gradient when the artwork is unavailable.
 
 Grinding Gear Games retains the rights to the artwork. The repository license covers PoE Party source code.
